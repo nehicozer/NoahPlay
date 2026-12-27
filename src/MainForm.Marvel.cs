@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
@@ -22,7 +23,10 @@ namespace NoahPlay
         const float SplashArtSeconds = 2.2f;   // tempo exibindo as capas ja carregadas
         double artReadyAt = -1;
         bool initialAssetsReady = false;
+        bool splashTilesReady = false;
+        int splashWarmIndex = 0;
         const float SplashFadeSeconds = 0.36f;
+        static readonly Color OfficialCyan = Color.FromArgb(88, 226, 241);
 
         bool InSplashGuard()
         {
@@ -39,7 +43,7 @@ namespace NoahPlay
 
         void EndSplash(bool guard)
         {
-            if (!splashActive || !initialAssetsReady) return;
+            if (!splashActive || !initialAssetsReady || !splashTilesReady) return;
             splashActive = false;
             splashFadeAt = time;
             if (guard) splashGuardUntil = DateTime.Now.AddMilliseconds(500);
@@ -49,7 +53,7 @@ namespace NoahPlay
 
         void SkipSplash()
         {
-            if (initialAssetsReady) EndSplash(true);
+            if (initialAssetsReady && splashTilesReady) EndSplash(true);
         }
 
         float SceneScale()
@@ -66,8 +70,56 @@ namespace NoahPlay
                 if (scanning) return "Procurando jogos instalados...";
                 return "Preparando o Noah Play...";
             }
-            if (!initialAssetsReady || scanning || artLoading) return "Preparando jogos, capas e ícones...";
+            if (!initialAssetsReady || scanning || artLoading || !splashTilesReady) return "Preparando jogos, capas e ícones...";
             return "Biblioteca pronta!";
+        }
+
+        // Prepara os bitmaps finais do mosaico antes de liberar a biblioteca.
+        // O trabalho e dividido em pequenos lotes na thread da interface para evitar travadas.
+        void PreloadSplashTilesStep()
+        {
+            if (!initialAssetsReady || splashTilesReady) return;
+            List<Game> list = splashArt != null && splashArt.Count > 0 ? splashArt : allGames;
+            if (list == null || list.Count == 0) { splashTilesReady = true; return; }
+            float k = SceneScale();
+            int cellW = Math.Max(8, (int)Math.Round(220f * k));
+            int cellH = Math.Max(8, (int)Math.Round(205f * k));
+            int budget = 2;
+            while (budget-- > 0 && splashWarmIndex < list.Count)
+            {
+                Game game = list[splashWarmIndex];
+                if (game != null) GetArtTile(game, 0, splashWarmIndex % 3, cellW, cellH, k);
+                splashWarmIndex++;
+            }
+            if (splashWarmIndex >= list.Count) splashTilesReady = true;
+        }
+
+        // Fundo oficial em azul-petroleo, com grade tecnica e brilho ciano.
+        void DrawOfficialLogoBackground(Graphics g)
+        {
+            DrawBackground(g);
+            using (var shade = new SolidBrush(Color.FromArgb(112, 1, 10, 19)))
+                g.FillRectangle(shade, 0, 0, W, H);
+            float k = SceneScale();
+            float spacing = Math.Max(34f, 88f * k);
+            float offset = (float)((time * 2.2) % spacing);
+            using (var grid = new Pen(Color.FromArgb(34, 75, 218, 232), Math.Max(0.7f, 0.8f * k)))
+            {
+                for (float x = -spacing + offset; x < W + spacing; x += spacing)
+                    g.DrawLine(grid, x, 0, x, H);
+                for (float y = -spacing + offset; y < H + spacing; y += spacing)
+                    g.DrawLine(grid, 0, y, W, y);
+            }
+            using (var glowPath = new GraphicsPath())
+            {
+                glowPath.AddEllipse(W * 0.22f, H * 0.06f, W * 0.56f, H * 0.86f);
+                using (var glow = new PathGradientBrush(glowPath))
+                {
+                    glow.CenterColor = Color.FromArgb(30, 18, 190, 211);
+                    glow.SurroundColors = new Color[] { Color.FromArgb(0, 3, 15, 24) };
+                    g.FillPath(glow, glowPath);
+                }
+            }
         }
 
         // ================= texto com espacamento (tracking) =================
@@ -157,19 +209,18 @@ namespace NoahPlay
 
         void DrawSplash(Graphics g)
         {
-            DrawBackground(g);
+            DrawOfficialLogoBackground(g);
             float k = SceneScale();
             float cx = W / 2f, cy = H / 2f;
 
-            RectangleF wr = markSkin == 2
-                ? new RectangleF(cx - 320f*k, cy + (150f - 540f)*k, 640f*k, 634f*k)
-                : new RectangleF(cx + (465f - 960f) * k, cy + (150f - 540f) * k, 990f * k, 634f * k);
-            DrawNLoader(g, wr, k, null, 20f, 9f, time); 
+            // Proporcao e recorte do simbolo oficial enviado: duas laminas diagonais.
+            RectangleF wr = new RectangleF(cx - 445f * k, cy - 380f * k, 890f * k, 760f * k);
+            DrawNLoader(g, wr, k, null, 36f, 13f, time); 
             DrawBrandLight(g, wr, k, false);
             DrawNSparkles(g, wr, k);
 
             string status = SplashStatusText();
-            bool busy = scanning || artLoading;
+            bool busy = scanning || artLoading || !splashTilesReady;
             LayerEntry le = EnsureSplashLayer(status, k, cx, cy);
             if (le != null) g.DrawImageUnscaled(le.Bmp, le.X, le.Y);
 
@@ -191,9 +242,9 @@ namespace NoahPlay
             string key = "splash|" + (int)Math.Round(W) + "x" + (int)Math.Round(H) + "|" + msg;
             if (splashLayer != null && splashLayerKey == key) return splashLayer;
 
-            int bx = (int)Math.Floor(cx - 600f * k - 4f), by = (int)Math.Floor(cy + (804f - 540f) * k);
+            int bx = (int)Math.Floor(cx - 600f * k - 4f), by = (int)Math.Floor(cy + 380f * k);
             int bw = Math.Max(16, (int)Math.Ceiling(cx + 600f * k + 4f) - bx);
-            int bh = Math.Max(16, (int)Math.Ceiling(cy + (1062f - 540f) * k) - by);
+            int bh = Math.Max(16, (int)Math.Ceiling(cy + 520f * k) - by);
             Bitmap bmp = new Bitmap(bw, bh, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
             using (Graphics g = Graphics.FromImage(bmp))
             {
@@ -205,11 +256,11 @@ namespace NoahPlay
 
                 // marca NOAH PLAY
                 string title = "NOAH PLAY";
-                float fs = Math.Max(10f, 46f * k);
+                float fs = Math.Max(10f, 42f * k);
                 Font tf = F("Segoe UI", fs, FontStyle.Bold);
                 float track = 13f * k;
                 float tw = TrackedWidth(g, title, tf, track);
-                float ty = cy + (820f - 540f) * k;
+                float ty = cy + 385f * k;
                 using (var br = TitleBrush(new RectangleF(cx - tw / 2f - 4f * k, ty, tw + 8f * k, Math.Max(8f, 62f * k))))
                     DrawTracked(g, title, tf, br, cx, ty, track);
 
@@ -217,7 +268,7 @@ namespace NoahPlay
                 string tag = "TODOS OS SEUS JOGOS EM UM SÓ LUGAR";
                 Font tagF = F("Segoe UI", Math.Max(6f, 15f * k), FontStyle.Regular);
                 using (var b = new SolidBrush(Color.FromArgb(215, 176, 186, 224)))
-                    DrawTracked(g, tag, tagF, b, cx, cy + (892f - 540f) * k, 4f * k);
+                    DrawTracked(g, tag, tagF, b, cx, cy + 425f * k, 3f * k);
 
                 // mensagem de status (o pontinho e desenhado a parte, porque pulsa)
                 if (!string.IsNullOrEmpty(msg))
@@ -228,7 +279,7 @@ namespace NoahPlay
                     float total = dotR * 2f + gap + mw;
                     float x = cx - total / 2f;
                     float rectH = 24f * k;
-                    float y = cy + (988f - 540f) * k;
+                    float y = cy + 465f * k;
                     splashDotR = dotR;
                     splashDotCx = x + dotR;
                     splashDotCy = y + rectH / 2f;
@@ -240,7 +291,7 @@ namespace NoahPlay
                 string hint = initialAssetsReady ? "Aperte qualquer botão para entrar" : "Aguarde: preparando sua biblioteca e carregando as imagens";
                 Font hf = F("Segoe UI", Math.Max(6f, 12.5f * k), FontStyle.Regular);
                 using (var hb = new SolidBrush(Color.FromArgb(158, 140, 152, 196)))
-                    DrawTracked(g, hint, hf, hb, cx, cy + (1026f - 540f) * k, 1f * k);
+                    DrawTracked(g, hint, hf, hb, cx, cy + 500f * k, 1f * k);
             }
             if (splashLayer != null) { try { splashLayer.Bmp.Dispose(); } catch { } }
             splashLayer = new LayerEntry();
@@ -452,32 +503,20 @@ namespace NoahPlay
 
         static GraphicsPath MakeNPath(RectangleF wr)
         {
-            var p = new GraphicsPath(FillMode.Alternate);
-            if (markSkin == 2)
-            {
-                p.StartFigure();
-                p.AddBezier(500, 0, 380, 245, 210, 444, 62, 603);
-                p.AddBezier(62, 603, 230, 551, 340, 470, 401, 361);
-                p.AddBezier(401, 361, 363, 470, 411, 550, 500, 590);
-                p.AddBezier(500, 590, 589, 550, 637, 470, 599, 361);
-                p.AddBezier(599, 361, 660, 470, 770, 551, 938, 603);
-                p.AddBezier(938, 603, 790, 444, 620, 245, 500, 0);
-                p.CloseFigure();
-            }
-            else if (markSkin == 6)
-            {
-                p.AddPolygon(new PointF[] { new PointF(90,80), new PointF(510,80), new PointF(405,245),
-                    new PointF(590,245), new PointF(450,390), new PointF(310,390), new PointF(190,220) });
-                p.AddPolygon(new PointF[] { new PointF(560,80), new PointF(945,80), new PointF(500,590),
-                    new PointF(570,355), new PointF(735,180), new PointF(495,180) });
-            }
-            else if (markSkin == 8)
-            {
-                p.AddPolygon(new PointF[] { new PointF(500,12), new PointF(960,310), new PointF(500,628), new PointF(40,310) });
-                p.AddPolygon(new PointF[] { new PointF(500,105), new PointF(815,310), new PointF(500,528), new PointF(185,310) });
-                p.AddPolygon(new PointF[] { new PointF(500,172), new PointF(602,310), new PointF(500,449), new PointF(398,310) });
-            }
-            else p.AddPolygon(NShape);
+            // Silhueta tracada a partir da logo oficial NOAH PLAY fornecida.
+            var p = new GraphicsPath(FillMode.Winding);
+            p.AddPolygon(new PointF[] {
+                new PointF(0,640), new PointF(312,44), new PointF(545,276),
+                new PointF(490,263), new PointF(461,265), new PointF(431,272),
+                new PointF(407,290), new PointF(382,319), new PointF(352,358),
+                new PointF(325,397), new PointF(295,477)
+            });
+            p.AddPolygon(new PointF[] {
+                new PointF(1000,0), new PointF(677,608), new PointF(440,372),
+                new PointF(474,383), new PointF(509,382), new PointF(542,368),
+                new PointF(576,341), new PointF(609,302), new PointF(647,244),
+                new PointF(687,178)
+            });
             using (var transform = new Matrix(wr.Width/1000f, 0, 0, wr.Height/640f, wr.X, wr.Y))
                 p.Transform(transform);
             return p;
@@ -518,12 +557,12 @@ namespace NoahPlay
                 {
                     SetupChromeGraphics(bg, bx, by);
                     // aura + brilho ao redor do W
-                    Blob(bg, wr.X + wr.Width / 2f, wr.Y + wr.Height / 2f, wr.Width * 0.56f, wr.Height * 0.62f, (markSkin == 2 ? Color.FromArgb(42, 215, 155, 69) : Color.FromArgb(46, 84, 108, 255)));
+                    Blob(bg, wr.X + wr.Width / 2f, wr.Y + wr.Height / 2f, wr.Width * 0.58f, wr.Height * 0.66f, Color.FromArgb(52, 18, 190, 215));
                     float[] gw = new float[] { 30f, 18f, 9f };
                     int[] ga = new int[] { 20, 40, 62 };
                     for (int i = 0; i < gw.Length; i++)
                     {
-                        using (var gp = new Pen((markSkin == 2 ? Color.FromArgb(ga[i], 223, 169, 87) : Color.FromArgb(ga[i], 110, 200, 255)), Math.Max(1f, gw[i] * k)))
+                        using (var gp = new Pen(Color.FromArgb(ga[i], 88, 226, 241), Math.Max(1f, gw[i] * k)))
                         {
                             gp.LineJoin = LineJoin.Round;
                             bg.DrawPath(gp, wp);
@@ -609,8 +648,8 @@ namespace NoahPlay
         {
             int count = (list != null) ? list.Count : 0;
             if (focus == null && count <= 0) return;
-            int cellW = Math.Max(8, (int)Math.Round(200f * k));
-            int cellH = Math.Max(8, (int)Math.Round(186f * k));
+            int cellW = Math.Max(8, (int)Math.Round(220f * k));
+            int cellH = Math.Max(8, (int)Math.Round(205f * k));
             int gap = Math.Max(1, (int)Math.Round(6f * k));
             int stepX = cellW + gap, stepY = cellH + gap;
             float scrollX = (t + 0.35f) * speedX * k;
@@ -669,51 +708,18 @@ namespace NoahPlay
 
         void DrawNRim(Graphics g, GraphicsPath wp, RectangleF wr, float k)
         {
-            if (markSkin == 2 || markSkin >= 5)
+            using (var shadow = new Pen(Color.FromArgb(230, 1, 8, 16), Math.Max(1f, 18f*k)))
+            using (var glow = new Pen(Color.FromArgb(72, 40, 220, 238), Math.Max(1f, 15f*k)))
+            using (var outer = new Pen(Color.FromArgb(190, 35, 202, 224), Math.Max(1f, 8f*k)))
+            using (var edge = new Pen(Color.FromArgb(255, 88, 226, 241), Math.Max(1f, 4f*k)))
+            using (var highlight = new Pen(Color.FromArgb(235, 205, 255, 255), Math.Max(1f, 1.25f*k)))
             {
-                Color edgeColor = markSkin == 2 ? Color.FromArgb(255, 210, 139) : Accent1;
-                using (var shadow = new Pen(Color.FromArgb(225, 24, 22, 29), Math.Max(1f, 15f*k)))
-                using (var bronze = new Pen(Color.FromArgb(210, edgeColor), Math.Max(1f, 9f*k)))
-                using (var edge = new Pen(edgeColor, Math.Max(1f, 4f*k)))
-                using (var glint = new Pen(Color.FromArgb(220, 255, 240, 211), Math.Max(1f, 1.2f*k)))
-                {
-                    shadow.LineJoin = bronze.LineJoin = edge.LineJoin = glint.LineJoin = LineJoin.Round;
-                    g.DrawPath(shadow, wp); g.DrawPath(bronze, wp); g.DrawPath(edge, wp); g.DrawPath(glint, wp);
-                }
-                return;
-            }
-            using (var p = new Pen(Color.FromArgb(150, 3, 4, 14), Math.Max(1f, 16f * k)))
-            {
-                p.LineJoin = LineJoin.Round;
-                g.DrawPath(p, wp);
-            }
-            using (var p = new Pen(Color.FromArgb(255, 9, 11, 30), Math.Max(1f, 10f * k)))
-            {
-                p.LineJoin = LineJoin.Round;
-                g.DrawPath(p, wp);
-            }
-            using (var br = new LinearGradientBrush(new RectangleF(wr.X, wr.Y, Math.Max(4f, wr.Width), Math.Max(4f, wr.Height)), Color.FromArgb(255, 222, 246, 255), Color.FromArgb(255, 255, 255, 255), 90f))
-            {
-                var cb = new ColorBlend(5);
-                cb.Colors = new Color[] {
-                    Color.FromArgb(255, 120, 225, 255),
-                    Color.FromArgb(255, 245, 250, 255),
-                    Color.FromArgb(255, 167, 139, 250),
-                    Color.FromArgb(255, 255, 225, 250),
-                    Color.FromArgb(255, 120, 225, 255)
-                };
-                cb.Positions = new float[] { 0f, 0.26f, 0.52f, 0.77f, 1f };
-                br.InterpolationColors = cb;
-                using (var p = new Pen(br, Math.Max(1f, 5f * k)))
-                {
-                    p.LineJoin = LineJoin.Round;
-                    g.DrawPath(p, wp);
-                }
-            }
-            using (var p = new Pen(Color.FromArgb(190, 255, 255, 255), Math.Max(1f, 1.3f * k)))
-            {
-                p.LineJoin = LineJoin.Round;
-                g.DrawPath(p, wp);
+                shadow.LineJoin = glow.LineJoin = outer.LineJoin = edge.LineJoin = highlight.LineJoin = LineJoin.Round;
+                g.DrawPath(shadow, wp);
+                g.DrawPath(glow, wp);
+                g.DrawPath(outer, wp);
+                g.DrawPath(edge, wp);
+                g.DrawPath(highlight, wp);
             }
         }
 
