@@ -1,11 +1,7 @@
-// ============================================================
-// NOAH PLAY - desenho: pintura geral, abertura e confirmacao
-// ============================================================
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-
 namespace NoahPlay
 {
     public partial class MainForm
@@ -14,30 +10,22 @@ namespace NoahPlay
         Bitmap paintBuffer;
         int paintBufferW, paintBufferH;
         bool screenBuffered = true;
-
         void DisposePaintBuffer()
         {
             ReleaseFullGdi();
             if (paintBuffer != null) { try { paintBuffer.Dispose(); } catch { } paintBuffer = null; }
-            paintBufferW = 0;
-            paintBufferH = 0;
+            paintBufferW = 0; paintBufferH = 0;
         }
-
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics target = e.Graphics;
-            if (idleOnlyFrame && !screenBuffered)
-            {
-                PaintIdleStars(target);
-                return;
-            }
+            if (idleOnlyFrame && !screenBuffered) { PaintIdleStars(target); return; }
             int pw = Math.Max(1, ClientSize.Width), ph = Math.Max(1, ClientSize.Height);
             if (paintBuffer == null || paintBufferW != pw || paintBufferH != ph)
             {
                 DisposePaintBuffer();
                 paintBuffer = new Bitmap(pw, ph, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-                paintBufferW = pw;
-                paintBufferH = ph;
+                paintBufferW = pw; paintBufferH = ph;
             }
             if (chatOpen && chatOnlyFrame)
             {
@@ -51,13 +39,10 @@ namespace NoahPlay
                         bg.DrawImageUnscaled(fullCache, 0, 0);
                         DrawSceneStars(bg);
                         LayoutInfo l = GetLayout();
-                        DrawToast(bg, l);
-                        DrawChat(bg);
+                        DrawToast(bg, l); DrawChat(bg);
                     }
                     GraphicsState state = target.Save();
-                    target.SetClip(clip);
-                    target.DrawImageUnscaled(paintBuffer, 0, 0);
-                    target.Restore(state);
+                    target.SetClip(clip); target.DrawImageUnscaled(paintBuffer, 0, 0); target.Restore(state);
                     return;
                 }
                 chatOnlyFrame = false;
@@ -65,7 +50,6 @@ namespace NoahPlay
             using (Graphics bg = Graphics.FromImage(paintBuffer)) PaintScene(bg);
             target.DrawImageUnscaled(paintBuffer, 0, 0);
         }
-
         void PaintScene(Graphics g)
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -74,11 +58,7 @@ namespace NoahPlay
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
             if (splashActive) { DrawSplashRefined(g); return; }
             EnsureSceneCache();
-            if (fullCache != null)
-            {
-                g.DrawImageUnscaled(fullCache, 0, 0);
-                DrawSceneStars(g);
-            }
+            if (fullCache != null) { g.DrawImageUnscaled(fullCache, 0, 0); DrawSceneStars(g); }
             else
             {
                 g.Clear(Color.FromArgb(255, 10, 16, 29));
@@ -86,15 +66,13 @@ namespace NoahPlay
                 if (sceneCache != null) g.DrawImageUnscaled(sceneCache, 0, 0);
             }
             LayoutInfo l = GetLayout();
-            if (brandHover && !showHelp && !exitConfirm && launching == null)
-                DrawBrandLight(g, HeaderBrandRect(l), U, true);
+            if (brandHover && !showHelp && !exitConfirm && launching == null) DrawBrandLight(g, HeaderBrandRect(l), U, true);
             if (!chatOpen) DrawAiBarStatus(g, l);
             DrawToast(g, l);
             if (launching != null && (!launchPresented || closingGame)) DrawLaunchOverlay(g);
             DrawSplashFade(g);
             if (chatOpen) DrawChat(g);
         }
-
         void DrawPanelBox(Graphics g, RectangleF p, float rad, Color glowColor)
         {
             float u = U;
@@ -107,9 +85,7 @@ namespace NoahPlay
                 using (var pen = new Pen(A(glowColor, 95), Math.Max(1f, 1.4f * u))) g.DrawPath(pen, path);
             }
         }
-
-        void DrawLaunchOverlay(Graphics g) { DrawLaunchScene(g); }
-
+        void DrawLaunchOverlay(Graphics g) { DrawLaunchRefined(g); }
         void DrawExitConfirm(Graphics g)
         {
             float u = U;
@@ -122,8 +98,7 @@ namespace NoahPlay
             DrawText(g, "Os jogos que estiverem abertos continuam rodando. Você pode abrir o Noah Play de novo quando quiser.",
                 F("Segoe UI", 14f * u, FontStyle.Regular), TextSub,
                 new RectangleF(p.X + 40f * u, p.Y + 78f * u, pw - 80f * u, 64f * u), StringAlignment.Center, StringAlignment.Near, false);
-            float pad = 34f * u;
-            float bh = 52f * u;
+            float pad = 34f * u, bh = 52f * u;
             float bw = (pw - pad * 2f - 14f * u) / 2f;
             float by = p.Bottom - 28f * u - bh;
             confirmNoRect = new RectangleF(p.X + pad, by, bw, bh);
@@ -132,8 +107,7 @@ namespace NoahPlay
             StrokeRound(g, confirmNoRect, 15f * u, Color.FromArgb(64, 255, 255, 255), Math.Max(1f, 1.2f * u));
             DrawText(g, "Cancelar", F("Segoe UI", 16f * u, FontStyle.Bold), Color.FromArgb(228, 218, 226, 250), confirmNoRect, StringAlignment.Center, StringAlignment.Center, true);
             using (var bp = Round(confirmYesRect, 15f * u))
-            using (var br = new LinearGradientBrush(new RectangleF(confirmYesRect.X - 2f, confirmYesRect.Y, confirmYesRect.Width + 4f, confirmYesRect.Height), Color.FromArgb(255, 255, 110, 140), Color.FromArgb(255, 255, 160, 110), 0f))
-                g.FillPath(br, bp);
+            using (var br = new LinearGradientBrush(new RectangleF(confirmYesRect.X - 2f, confirmYesRect.Y, confirmYesRect.Width + 4f, confirmYesRect.Height), Color.FromArgb(255, 255, 110, 140), Color.FromArgb(255, 255, 160, 110), 0f)) g.FillPath(br, bp);
             DrawText(g, "Fechar", F("Segoe UI", 16f * u, FontStyle.Bold), Color.FromArgb(255, 28, 14, 34), confirmYesRect, StringAlignment.Center, StringAlignment.Center, true);
         }
     }

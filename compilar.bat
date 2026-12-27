@@ -17,7 +17,7 @@ for %%I in ("%CSC%") do set "NETFX=%%~dpI"
   /reference:"%NETFX%\System.Runtime.WindowsRuntime.dll" /reference:"%NETFX%\System.Runtime.dll" ^
   src\Log.cs src\Json.cs src\Game.cs src\Scanner.cs src\ScannerExtra.cs src\WebArt.cs src\ArtGen.cs src\Pad.cs ^
   src\MainForm.cs src\MainForm.Launch.cs src\MainForm.Draw.cs src\MainForm.DrawGrid.cs src\MainForm.Detail.cs ^
-  src\MainForm.Overlays.cs src\MainForm.SplashRefined.cs src\MainForm.Help.cs src\MainForm.Marvel.cs src\MainForm.Perf.cs src\MainForm.Noah.cs src\MainForm.Brand.cs ^
+  src\MainForm.Overlays.cs src\MainForm.SplashRefined.cs src\MainForm.LaunchRefined.cs src\MainForm.Help.cs src\MainForm.Marvel.cs src\MainForm.Perf.cs src\MainForm.Noah.cs src\MainForm.Brand.cs ^
   src\OpenCodeClient.cs src\VoiceInput.cs src\MainForm.Chat.cs src\Program.cs
 if errorlevel 1 (
   echo.
