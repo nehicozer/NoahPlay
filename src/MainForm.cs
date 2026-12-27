@@ -24,6 +24,8 @@ namespace NoahPlay
         [DllImport("user32.dll")] static extern bool IsWindow(IntPtr hWnd);
         [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr w, IntPtr l);
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern uint GetLongPathName(string shortPath, System.Text.StringBuilder longPath, uint bufferLength);
         const int ShowNormal = 9;
 
         class Hit { public RectangleF Rect; public int Index; public string Category = ""; }
@@ -44,7 +46,8 @@ namespace NoahPlay
         class LaunchSession
         {
             public volatile bool Cancelled;
-            public volatile string[] Names;
+            public volatile string[] Names;      // nomes de g.Watch (deteccao confiavel)
+            public volatile int[] ExtraPids = new int[0]; // processos aceitos pelo titulo (exe dentro de g.Dir)
             public HashSet<int> Existing = new HashSet<int>();
         }
         volatile LaunchSession launchSession;
@@ -62,6 +65,7 @@ namespace NoahPlay
         {
             LaunchSession session = launchSession;
             if (session == null || launching == null || launchPresented) return;
+            Game game = launching;
             session.Cancelled = true;
             launching = null;
             pendingGame = null;
@@ -93,6 +97,20 @@ namespace NoahPlay
                                     }
                                     catch { }
                                 }
+                            }
+                        }
+                        catch { }
+                    }
+                    foreach (int pid in session.ExtraPids)
+                    {
+                        try
+                        {
+                            using (Process p = Process.GetProcessById(pid))
+                            {
+                                if (session.Existing.Contains(p.Id) || requested.Contains(p.Id)) continue;
+                                // encontrado pelo titulo: so fecha se o caminho ainda puder ser lido e estiver em g.Dir
+                                if (!IsApprovedGameProcess(game, p.Id)) continue;
+                                if (p.MainWindowHandle != IntPtr.Zero && p.CloseMainWindow()) requested.Add(p.Id);
                             }
                         }
                         catch { }
@@ -725,10 +743,96 @@ namespace NoahPlay
             return false;
         }
 
-        static string MatchWindowTitle(string title)
+        // Processos que nunca sao tratados como o jogo, mesmo que o titulo cite o nome dele.
+        static readonly HashSet<string> NeverGameProcesses = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
+            "noahplay", "explorer",
+            "chrome", "msedge", "firefox", "brave", "opera", "operagx", "vivaldi", "iexplore", "chromium",
+            "waterfox", "librewolf", "palemoon", "tor", "avastbrowser", "yandex", "epicbrowser", "arc", "zen",
+            "floorp", "slimjet", "maxthon", "seamonkey", "safari", "msedgewebview2",
+            "discord", "discordptb", "discordcanary", "discorddevelopment", "slack", "teams", "ms-teams",
+            "telegram", "whatsapp", "skype", "zoom",
+            "steam", "steamwebhelper", "steamservice", "epicgameslauncher", "epicwebhelper",
+            "riotclientux", "riotclientservices", "riotclient",
+            "xboxpcapp", "xboxapp", "gamingapp", "eadesktop", "ealauncher", "eabackgroundservice", "origin",
+            "ubisoftconnect", "upc", "uplay", "galaxyclient", "goggalaxy", "battle.net", "battlenet", "blizzardbrowser",
+            "rockstargameslauncher", "rockstarservice", "bethesdanetlauncher", "paradoxlauncher", "itch", "heroic",
+            "playnite", "amazon games", "amazon games ui", "gameclientservice", "curseforge", "overwolf", "twitch",
+            "faceitclient", "sunshine", "moonlight"
+        };
+
+        static bool IsNeverGameProcess(string processName)
         {
-            if (string.IsNullOrWhiteSpace(title) || title.Trim().Length < 4) return null;
-            string wanted = title.Trim();
+            return !string.IsNullOrEmpty(processName) && NeverGameProcesses.Contains(processName);
+        }
+
+        // Le o caminho do executavel; devolve null quando nao da para ler.
+        static string ProcessExePath(Process p)
+        {
+            try
+            {
+                if (p == null) return null;
+                string path = p.MainModule.FileName;
+                return string.IsNullOrEmpty(path) ? null : Path.GetFullPath(path);
+            }
+            catch { return null; }
+        }
+
+        // Expande nomes curtos 8.3 (ex.: ADMINI~1) para o caminho longo, para que
+        // o caminho do processo e a pasta do jogo possam ser comparados.
+        static string ExpandShortPath(string path)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(path)) return path;
+                var sb = new System.Text.StringBuilder(1024);
+                uint n = GetLongPathName(path, sb, (uint)sb.Capacity);
+                if (n > 0 && n < sb.Capacity) return sb.ToString();
+            }
+            catch { }
+            return path;
+        }
+
+        static bool IsInsideDir(string file, string dir)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(file) || string.IsNullOrEmpty(dir)) return false;
+                string d = dir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (d.Length == 0) return false;
+                if (d.Length == 2 && d[1] == ':') d += Path.DirectorySeparatorChar;
+                string fullFile = Path.GetFullPath(ExpandShortPath(file));
+                string fullDir = Path.GetFullPath(ExpandShortPath(d));
+                if (!fullDir.EndsWith(Path.DirectorySeparatorChar.ToString())) fullDir += Path.DirectorySeparatorChar;
+                return fullFile.StartsWith(fullDir, StringComparison.OrdinalIgnoreCase);
+            }
+            catch { return false; }
+        }
+
+        // Processo aceito pelo titulo (ou lembrado): precisa ser um executavel de verdade
+        // dentro da pasta do jogo e nunca navegador, explorer, Discord, launcher ou o proprio app.
+        // Se o caminho nao puder ser lido, nao e aceito.
+        static bool IsApprovedGameProcess(Game g, int pid)
+        {
+            if (g == null || pid <= 0) return false;
+            try
+            {
+                using (Process p = Process.GetProcessById(pid))
+                {
+                    if (p.HasExited) return false;
+                    if (IsNeverGameProcess(p.ProcessName)) return false;
+                    return IsInsideDir(ProcessExePath(p), g.Dir);
+                }
+            }
+            catch { return false; }
+        }
+
+        // Devolve o PID de uma janela cujo titulo cita o jogo, somente quando o
+        // executavel esta dentro de g.Dir. Se o caminho nao puder ser lido, ignora.
+        static int MatchWindowTitle(Game g)
+        {
+            if (g == null || string.IsNullOrWhiteSpace(g.Title) || g.Title.Trim().Length < 4) return 0;
+            if (string.IsNullOrWhiteSpace(g.Dir)) return 0;
+            string wanted = g.Title.Trim();
             foreach (Process p in Process.GetProcesses())
             {
                 using (p)
@@ -736,14 +840,43 @@ namespace NoahPlay
                     try
                     {
                         string caption = p.MainWindowTitle;
-                        if (caption.IndexOf(wanted, StringComparison.OrdinalIgnoreCase) >= 0 &&
-                            p.MainWindowHandle != IntPtr.Zero && p.Responding)
-                            return p.ProcessName;
+                        if (caption.IndexOf(wanted, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                        if (p.MainWindowHandle == IntPtr.Zero || !p.Responding) continue;
+                        if (IsNeverGameProcess(p.ProcessName)) continue;
+                        if (!IsInsideDir(ProcessExePath(p), g.Dir)) continue;
+                        return p.Id;
                     }
                     catch { }
                 }
             }
-            return null;
+            return 0;
+        }
+
+        static bool HasApprovedGameWindow(Game g, int[] pids)
+        {
+            if (pids == null) return false;
+            foreach (int pid in pids)
+            {
+                try
+                {
+                    using (Process p = Process.GetProcessById(pid))
+                    {
+                        if (!IsApprovedGameProcess(g, pid)) continue;
+                        try { if (p.MainWindowHandle != IntPtr.Zero && p.Responding) return true; }
+                        catch { }
+                    }
+                }
+                catch { }
+            }
+            return false;
+        }
+
+        static bool AnyApprovedRunning(Game g, int[] pids)
+        {
+            if (pids == null) return false;
+            foreach (int pid in pids)
+                if (IsApprovedGameProcess(g, pid)) return true;
+            return false;
         }
 
         void WatchGame(Game g, LaunchSession session)
@@ -758,19 +891,20 @@ namespace NoahPlay
                 while ((DateTime.UtcNow - start).TotalSeconds < 360)
                 {
                     if (session.Cancelled) return;
+                    int[] extra = session.ExtraPids;
                     if (DateTime.UtcNow >= nextTitleCheck)
                     {
                         nextTitleCheck = DateTime.UtcNow.AddSeconds(3);
-                        string match = MatchWindowTitle(g.Title);
-                        if (match != null && Array.IndexOf(names, match) < 0)
+                        int match = MatchWindowTitle(g);
+                        if (match != 0 && Array.IndexOf(extra, match) < 0)
                         {
-                            var expanded = new List<string>(names);
+                            var expanded = new List<int>(extra);
                             expanded.Add(match);
-                            names = expanded.ToArray();
-                            session.Names = names;
+                            extra = expanded.ToArray();
+                            session.ExtraPids = extra;
                         }
                     }
-                    if (HasGameWindow(names))
+                    if (HasGameWindow(names) || HasApprovedGameWindow(g, extra))
                     {
                         if (stable == DateTime.MinValue) stable = DateTime.UtcNow;
                         if ((DateTime.UtcNow - stable).TotalSeconds >= 2.0) { ready = true; break; }
@@ -809,7 +943,7 @@ namespace NoahPlay
                 {
                     Thread.Sleep(2000);
                     if (session.Cancelled) return;
-                    if (!AnyRunning(names))
+                    if (!AnyRunning(names) && !AnyApprovedRunning(g, session.ExtraPids))
                     {
                         if (gone == DateTime.MinValue)
                         {
@@ -916,10 +1050,19 @@ namespace NoahPlay
                 (launchSession != null ? launchSession.Names : WatchNames(launching));
         }
 
-        // guarda a janela que estava na frente quando o menu foi chamado (normalmente, o jogo)
+        int[] CurrentExtraPids()
+        {
+            if (launching == null || launchSession == null) return new int[0];
+            return launchSession.ExtraPids ?? new int[0];
+        }
+
+        // guarda a janela que estava na frente quando o menu foi chamado (normalmente, o jogo).
+        // Nunca guarda navegadores, explorer, Discord, launchers ou o proprio Noah Play,
+        // e so aceita executavel dentro de g.Dir quando o processo nao e um dos nomes de g.Watch.
         void RememberGameWindow()
         {
-            if (launching == null) return;
+            Game game = launching;
+            if (game == null) return;
             try
             {
                 IntPtr h = GetForegroundWindow();
@@ -928,9 +1071,12 @@ namespace NoahPlay
                 GetWindowThreadProcessId(h, out pid);
                 using (Process p = Process.GetProcessById((int)pid))
                 {
-                    string n = p.ProcessName.ToLowerInvariant();
-                    string[] notGames = { "explorer", "chrome", "msedge", "steam", "steamwebhelper", "epicgameslauncher", "riotclientux", "xboxpcapp", "sunshine", "noahplay" };
-                    if (Array.IndexOf(notGames, n) < 0) gameWindow = h;
+                    if (IsNeverGameProcess(p.ProcessName)) return;
+                    bool trustedName = false;
+                    foreach (string n in CurrentGameProcesses())
+                        if (string.Equals(n, p.ProcessName, StringComparison.OrdinalIgnoreCase)) { trustedName = true; break; }
+                    if (!trustedName && !IsInsideDir(ProcessExePath(p), game.Dir)) return;
+                    gameWindow = h;
                 }
             }
             catch { }
@@ -947,6 +1093,25 @@ namespace NoahPlay
                         using (p) if (p.MainWindowHandle != IntPtr.Zero) list.Add(p.MainWindowHandle);
                 }
                 catch { }
+            }
+            Game active = launching;
+            if (active != null)
+            {
+                // processos aceitos pelo titulo: a janela so entra se o caminho ainda estiver em g.Dir
+                foreach (int pid in CurrentExtraPids())
+                {
+                    try
+                    {
+                        using (Process p = Process.GetProcessById(pid))
+                        {
+                            IntPtr h = p.MainWindowHandle;
+                            if (h == IntPtr.Zero || list.Contains(h)) continue;
+                            if (!IsApprovedGameProcess(active, pid)) continue;
+                            list.Add(h);
+                        }
+                    }
+                    catch { }
+                }
             }
             if (list.Count == 0 && launching != null && gameWindow != IntPtr.Zero && IsWindow(gameWindow)) list.Add(gameWindow);
             return list;
@@ -999,6 +1164,26 @@ namespace NoahPlay
             else if (launching == null) RestoreMain();
         }
 
+        // So fecha ou mata janela de processo do jogo: nomes de g.Watch, ou executavel
+        // dentro de g.Dir encontrado pelo titulo. Se o caminho nao puder ser lido, nao faz nada.
+        bool IsClosableGameProcess(Game game, uint pid)
+        {
+            if (game == null || pid == 0) return false;
+            try
+            {
+                using (Process p = Process.GetProcessById((int)pid))
+                {
+                    if (p.HasExited) return false;
+                    if (IsNeverGameProcess(p.ProcessName)) return false;
+                    string[] names = launchSession != null && launchSession.Names != null ? launchSession.Names : WatchNames(game);
+                    foreach (string n in names)
+                        if (string.Equals(n, p.ProcessName, StringComparison.OrdinalIgnoreCase)) return true;
+                    return IsInsideDir(ProcessExePath(p), game.Dir);
+                }
+            }
+            catch { return false; }
+        }
+
         void ChooseOtherGame()
         {
             Game game = launching;
@@ -1016,10 +1201,11 @@ namespace NoahPlay
             {
                 try
                 {
+                    uint pid;
+                    GetWindowThreadProcessId(h, out pid);
+                    if (!IsClosableGameProcess(game, pid)) continue;
                     if (force)
                     {
-                        uint pid;
-                        GetWindowThreadProcessId(h, out pid);
                         using (Process p = Process.GetProcessById((int)pid)) p.Kill();
                         sent = true;
                     }
