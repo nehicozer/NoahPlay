@@ -350,23 +350,15 @@ namespace NoahPlay
             float u = U;
             float cx = l.Margin + 25f * u, cy = l.Header.Y + 35f * u, R = 24f * u;
 
-            // Simbolo da skin ativa.
-            var srect = new RectangleF(cx - R, cy - R, R * 2f, R * 2f);
+            // Simbolo oficial NoahPlay, sempre na proporcao original e em ciano.
+            float logoW = R * 2.34f;
+            var srect = new RectangleF(cx - logoW / 2f, cy - R, logoW, R * 2f);
             using (var path = MakeNPath(srect))
-            using (var br = new LinearGradientBrush(srect, Accent1, Accent3, 40f))
-            using (var rim = new Pen(markSkin == 2 ? Color.FromArgb(255, 225, 167) : Color.FromArgb(220, 245, 255), Math.Max(1f, 1.1f*u)))
+            using (var br = new LinearGradientBrush(srect, Color.FromArgb(30, 178, 198), Color.FromArgb(100, 238, 246), 40f))
+            using (var rim = new Pen(OfficialCyan, Math.Max(1f, 1.25f*u)))
             {
                 g.FillPath(br, path);
                 g.DrawPath(rim, path);
-            }
-            if (markSkin == 2)
-            {
-                using (var line = new Pen(Color.FromArgb(120, 223, 181, 107), Math.Max(1f, u)))
-                {
-                    float x = l.Margin + 62f*u;
-                    g.DrawLine(line, x, cy + 36f*u, x + 118f*u, cy + 36f*u);
-                    g.DrawLine(line, x + 118f*u, cy + 36f*u, x + 128f*u, cy + 26f*u);
-                }
             }
 
             // titulo
