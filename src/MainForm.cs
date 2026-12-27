@@ -430,6 +430,7 @@ namespace NoahPlay
         {
             if (!categories.Contains(cat) || cat == category) return;
             category = cat;
+            Sounds.Play("aba");
             config.LastCategory = category;
             RebuildView(null);
             Toast(category + " - " + viewGames.Count + (viewGames.Count == 1 ? " jogo" : " jogos"));
@@ -946,8 +947,8 @@ namespace NoahPlay
                 case Pad.Btn.B: Sounds.Play("voltar"); exitConfirm = true; break;
                 case Pad.Btn.X: Sounds.Play("favoritar"); ToggleFavorite(); break;
                 case Pad.Btn.Y: Sounds.Play("confirmar"); RefreshLibrary(); break;
-                case Pad.Btn.LB: Sounds.Play("categoria"); CycleCategory(-1); break;
-                case Pad.Btn.RB: Sounds.Play("categoria"); CycleCategory(1); break;
+                case Pad.Btn.LB: CycleCategory(-1); break;
+                case Pad.Btn.RB: CycleCategory(1); break;
                 case Pad.Btn.Start: Sounds.Play("confirmar"); sunshineOn = DetectSunshine(); showHelp = true; break;
                 case Pad.Btn.Back: Sounds.Play("voltar"); exitConfirm = true; break;
             }
