@@ -939,7 +939,7 @@ namespace NoahPlay
                 case Pad.Btn.Down: Sounds.Play("mover"); MoveSelection(0, 1, l); break;
                 case Pad.Btn.Left: Sounds.Play("mover"); MoveSelection(-1, 0, l); break;
                 case Pad.Btn.Right: Sounds.Play("mover"); MoveSelection(1, 0, l); break;
-                case Pad.Btn.A: Sounds.Play("confirmar"); StartGame(Current); break;
+                case Pad.Btn.A: Sounds.Play("abrir"); StartGame(Current); break;
                 case Pad.Btn.B: Sounds.Play("voltar"); exitConfirm = true; break;
                 case Pad.Btn.X: Sounds.Play("favoritar"); ToggleFavorite(); break;
                 case Pad.Btn.Y: Sounds.Play("confirmar"); RefreshLibrary(); break;

@@ -58,6 +58,8 @@ namespace NoahPlay
                 try { player.Stop(); player.Dispose(); } catch { }
             }
             Players.Clear();
+            foreach (MemoryStream stream in Streams) try { stream.Dispose(); } catch { }
+            Streams.Clear();
             Build();
         }
 
@@ -90,7 +92,7 @@ namespace NoahPlay
                     if (!Players.TryGetValue(name, out player)) return;
                     int now = Environment.TickCount;
                     int previous;
-                    int cooldown = string.Equals(name, "mover", StringComparison.OrdinalIgnoreCase) ? 30 : 28;
+                    int cooldown = string.Equals(name, "mover", StringComparison.OrdinalIgnoreCase) ? 24 : 28;
                     if (LastPlayed.TryGetValue(name, out previous) && unchecked(now - previous) >= 0 &&
                         unchecked(now - previous) < cooldown) return;
                     LastPlayed[name] = now;
