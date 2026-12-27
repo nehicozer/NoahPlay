@@ -504,6 +504,7 @@ namespace NoahPlay
         void MoveSelection(int dx, int dy, LayoutInfo l)
         {
             if (viewGames.Count == 0) return;
+            int previousSelection = selected;
             if (dx != 0)
             {
                 int idx = selected + dx;
@@ -520,6 +521,7 @@ namespace NoahPlay
                 if (idx >= viewGames.Count) idx = viewGames.Count - 1;
                 selected = idx;
             }
+            if (selected != previousSelection) Sounds.Play("selecionar");
             UpdateScrollTarget(l);
         }
 
@@ -936,11 +938,11 @@ namespace NoahPlay
             LayoutInfo l = GetLayout();
             switch (b)
             {
-                case Pad.Btn.Up: Sounds.Play("mover"); MoveSelection(0, -1, l); break;
-                case Pad.Btn.Down: Sounds.Play("mover"); MoveSelection(0, 1, l); break;
-                case Pad.Btn.Left: Sounds.Play("mover"); MoveSelection(-1, 0, l); break;
-                case Pad.Btn.Right: Sounds.Play("mover"); MoveSelection(1, 0, l); break;
-                case Pad.Btn.A: Sounds.Play("abrir"); StartGame(Current); break;
+                case Pad.Btn.Up: MoveSelection(0, -1, l); break;
+                case Pad.Btn.Down: MoveSelection(0, 1, l); break;
+                case Pad.Btn.Left: MoveSelection(-1, 0, l); break;
+                case Pad.Btn.Right: MoveSelection(1, 0, l); break;
+                case Pad.Btn.A: StartGame(Current); break;
                 case Pad.Btn.B: Sounds.Play("voltar"); exitConfirm = true; break;
                 case Pad.Btn.X: Sounds.Play("favoritar"); ToggleFavorite(); break;
                 case Pad.Btn.Y: Sounds.Play("confirmar"); RefreshLibrary(); break;
@@ -1054,6 +1056,7 @@ namespace NoahPlay
                     if (tileHits[i].Index != selected)
                     {
                         selected = tileHits[i].Index;
+                        Sounds.Play("selecionar");
                         UpdateScrollTarget(GetLayout());
                         Invalidate();
                     }
