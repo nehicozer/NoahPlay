@@ -91,6 +91,7 @@ namespace NoahPlay
         public MainForm()
         {
             AutoScaleMode = AutoScaleMode.None;
+            Sounds.Initialize(); // prepara os efeitos durante a tela de abertura
             LoadSkin();
             config = AppConfig.Load();
             LoadChatStore();
@@ -148,7 +149,6 @@ namespace NoahPlay
                 allGames = cached;
                 foreach (var g in cached) ApplyConfigToGame(g);
                 RebuildCategories(string.IsNullOrEmpty(config.LastSelected) ? null : config.LastSelected);
-                PreloadArt(cached);
             }
             RefreshLibrary();
         }
@@ -267,7 +267,7 @@ namespace NoahPlay
         {
             if (scanning) return;
             scanning = true;
-            artLoading = false;
+            artLoading = true;
             // jogos ja carregados: as capas sao reaproveitadas, sem piscar nem decodificar de novo
             var old = new Dictionary<string, Game>(StringComparer.OrdinalIgnoreCase);
             foreach (var o in allGames) old[o.Id] = o;
@@ -299,6 +299,7 @@ namespace NoahPlay
                 Ui(delegate
                 {
                     scanning = false; artLoading = false;
+                    initialAssetsReady = true;
                     sceneArtEpoch++;
                     Invalidate();
                     Toast("Biblioteca atualizada: " + list.Count + (list.Count == 1 ? " jogo" : " jogos"));
@@ -934,18 +935,18 @@ namespace NoahPlay
             LayoutInfo l = GetLayout();
             switch (b)
             {
-                case Pad.Btn.Up: MoveSelection(0, -1, l); break;
-                case Pad.Btn.Down: MoveSelection(0, 1, l); break;
-                case Pad.Btn.Left: MoveSelection(-1, 0, l); break;
-                case Pad.Btn.Right: MoveSelection(1, 0, l); break;
-                case Pad.Btn.A: StartGame(Current); break;
-                case Pad.Btn.B: exitConfirm = true; break;
-                case Pad.Btn.X: ToggleFavorite(); break;
-                case Pad.Btn.Y: RefreshLibrary(); break;
-                case Pad.Btn.LB: CycleCategory(-1); break;
-                case Pad.Btn.RB: CycleCategory(1); break;
-                case Pad.Btn.Start: sunshineOn = DetectSunshine(); showHelp = true; break;
-                case Pad.Btn.Back: exitConfirm = true; break;
+                case Pad.Btn.Up: Sounds.Play("mover"); MoveSelection(0, -1, l); break;
+                case Pad.Btn.Down: Sounds.Play("mover"); MoveSelection(0, 1, l); break;
+                case Pad.Btn.Left: Sounds.Play("mover"); MoveSelection(-1, 0, l); break;
+                case Pad.Btn.Right: Sounds.Play("mover"); MoveSelection(1, 0, l); break;
+                case Pad.Btn.A: Sounds.Play("confirmar"); StartGame(Current); break;
+                case Pad.Btn.B: Sounds.Play("voltar"); exitConfirm = true; break;
+                case Pad.Btn.X: Sounds.Play("favoritar"); ToggleFavorite(); break;
+                case Pad.Btn.Y: Sounds.Play("confirmar"); RefreshLibrary(); break;
+                case Pad.Btn.LB: Sounds.Play("categoria"); CycleCategory(-1); break;
+                case Pad.Btn.RB: Sounds.Play("categoria"); CycleCategory(1); break;
+                case Pad.Btn.Start: Sounds.Play("confirmar"); sunshineOn = DetectSunshine(); showHelp = true; break;
+                case Pad.Btn.Back: Sounds.Play("voltar"); exitConfirm = true; break;
             }
             Invalidate();
         }
@@ -1178,9 +1179,11 @@ namespace NoahPlay
             if (splashActive)
             {
                 double elapsed = (DateTime.Now - appStart).TotalSeconds;
-                bool artReady = !artLoading && (allGames.Count > 0 ? allGames.TrueForAll(delegate(Game x) { return x.Banner != null; }) || !scanning : !scanning);
+                // Aguarda o scan e a decodificacao de todas as artes locais; sem timeout de saida.
+                bool artReady = initialAssetsReady && !scanning && !artLoading;
                 if (artReady && artReadyAt < 0) artReadyAt = elapsed;
-                if ((splashArt.Count > 0 && elapsed >= SplashMinSeconds && allGames.Count > 0) || elapsed >= SplashMaxSeconds || (elapsed >= SplashMinSeconds && artReadyAt >= 0 && elapsed - artReadyAt >= SplashArtSeconds))
+                if (artReady && elapsed >= SplashMinSeconds && artReadyAt >= 0 &&
+                    elapsed - artReadyAt >= SplashArtSeconds)
                     EndSplash(true);
             }
 

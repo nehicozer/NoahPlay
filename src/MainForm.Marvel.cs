@@ -19,9 +19,9 @@ namespace NoahPlay
         float splashFadeAt = -1f;
         DateTime splashGuardUntil = DateTime.MinValue;
         const float SplashMinSeconds = 3.2f;
-        const float SplashMaxSeconds = 12f;
         const float SplashArtSeconds = 2.2f;   // tempo exibindo as capas ja carregadas
         double artReadyAt = -1;
+        bool initialAssetsReady = false;
         const float SplashFadeSeconds = 0.36f;
 
         bool InSplashGuard()
@@ -39,7 +39,7 @@ namespace NoahPlay
 
         void EndSplash(bool guard)
         {
-            if (!splashActive) return;
+            if (!splashActive || !initialAssetsReady) return;
             splashActive = false;
             splashFadeAt = time;
             if (guard) splashGuardUntil = DateTime.Now.AddMilliseconds(500);
@@ -49,7 +49,7 @@ namespace NoahPlay
 
         void SkipSplash()
         {
-            EndSplash(true);
+            if (initialAssetsReady) EndSplash(true);
         }
 
         float SceneScale()
@@ -66,8 +66,8 @@ namespace NoahPlay
                 if (scanning) return "Procurando jogos instalados...";
                 return "Preparando o Noah Play...";
             }
-            if (scanning || artLoading) return "Carregando capas e ícones...";
-            return "Tudo pronto! Abrindo sua biblioteca...";
+            if (!initialAssetsReady || scanning || artLoading) return "Preparando jogos, capas e ícones...";
+            return "Biblioteca pronta!";
         }
 
         // ================= texto com espacamento (tracking) =================
@@ -237,7 +237,7 @@ namespace NoahPlay
                 }
 
                 // dica para pular
-                string hint = "Aperte qualquer botão para entrar";
+                string hint = initialAssetsReady ? "Aperte qualquer botão para entrar" : "Aguarde: preparando sua biblioteca e carregando as imagens";
                 Font hf = F("Segoe UI", Math.Max(6f, 12.5f * k), FontStyle.Regular);
                 using (var hb = new SolidBrush(Color.FromArgb(158, 140, 152, 196)))
                     DrawTracked(g, hint, hf, hb, cx, cy + (1026f - 540f) * k, 1f * k);
