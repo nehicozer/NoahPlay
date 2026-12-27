@@ -227,12 +227,12 @@ namespace NoahPlay
             // pontinho pulsante antes da mensagem de status
             float pulse = 0.55f + 0.45f * (float)Math.Sin(time * 5.5f);
             int da = busy ? (int)(120 + 130 * pulse) : 235;
-            using (var db = new SolidBrush(A(Accent1, da)))
+            using (var db = new SolidBrush(Color.FromArgb(da, OfficialCyan)))
                 g.FillEllipse(db, splashDotCx - splashDotR, splashDotCy - splashDotR, splashDotR * 2f, splashDotR * 2f);
             if (busy)
             {
                 float hr = splashDotR + 3f * k * pulse;
-                using (var halo = new Pen(A(Accent1, (int)(80 * (1f - pulse))), Math.Max(1f, 1.2f * k)))
+                using (var halo = new Pen(Color.FromArgb((int)(80 * (1f - pulse)), OfficialCyan), Math.Max(1f, 1.2f * k)))
                     g.DrawEllipse(halo, splashDotCx - hr, splashDotCy - hr, hr * 2f, hr * 2f);
             }
         }
@@ -288,7 +288,7 @@ namespace NoahPlay
                 }
 
                 // dica para pular
-                string hint = initialAssetsReady ? "Aperte qualquer botão para entrar" : "Aguarde: preparando sua biblioteca e carregando as imagens";
+                string hint = initialAssetsReady && splashTilesReady ? "Aperte qualquer botão para entrar" : "Aguarde: preparando sua biblioteca e carregando as imagens";
                 Font hf = F("Segoe UI", Math.Max(6f, 12.5f * k), FontStyle.Regular);
                 using (var hb = new SolidBrush(Color.FromArgb(158, 140, 152, 196)))
                     DrawTracked(g, hint, hf, hb, cx, cy + 500f * k, 1f * k);
@@ -339,13 +339,11 @@ namespace NoahPlay
             using (var dim = new SolidBrush(Color.FromArgb(214, 5, 7, 20))) g.FillRectangle(dim, 0, 0, W, H);
             float k = SceneScale();
             float cx = W / 2f, cy = H / 2f;
-            Blob(g, cx, cy - 20f * k, W * 0.36f, H * 0.48f, Color.FromArgb(44, 84, 108, 255));
+            Blob(g, cx, cy - 20f * k, W * 0.36f, H * 0.48f, Color.FromArgb(48, 18, 190, 215));
 
-            RectangleF wr = markSkin == 2
-                ? new RectangleF(cx - 310f*k, cy + (120f - 540f)*k, 620f*k, 596f*k)
-                : new RectangleF(cx + (495f - 960f) * k, cy + (120f - 540f) * k, 930f * k, 596f * k);
-            DrawNLoader(g, wr, k, null, 34f, 14f, time); 
-            DrawBrandLight(g, wr, k, false); // o mesmo W da abertura, com todos os jogos
+            RectangleF wr = new RectangleF(cx - 445f * k, cy - 380f * k, 890f * k, 760f * k);
+            DrawNLoader(g, wr, k, null, 36f, 13f, time);
+            DrawBrandLight(g, wr, k, false); // simbolo oficial com o mosaico de jogos
             DrawNSparkles(g, wr, k);
 
             LayerEntry le = EnsureLaunchLayer(gm, k, cx, cy);
