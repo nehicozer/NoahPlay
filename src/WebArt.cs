@@ -59,7 +59,7 @@ namespace NoahPlay
                             if (parts[0] == "Steam") catalog["Steam:" + parts[1]] = file;
                         }
                     }
-                    catch { }
+                    catch (Exception ex) { Log.Error("catalogo: ler index.tsv", ex); }
                 }
                 string found;
                 if (catalog.TryGetValue(g.Id ?? "", out found) ||
@@ -129,7 +129,7 @@ namespace NoahPlay
                 g.BannerPath = art;
                 g.LogoPath = ""; // a capa ja traz o nome do jogo
             }
-            catch { }
+            catch (Exception ex) { Log.Error("capa: aplicar capa guardada", ex); }
         }
 
         // miniaturas fixas para o W: carregam na hora, sem esperar a biblioteca
@@ -146,7 +146,7 @@ namespace NoahPlay
                     if (list.Count >= 40) break;
                 }
             }
-            catch { }
+            catch (Exception ex) { Log.Error("capas: carregar miniaturas", ex); }
             return list;
         }
 
@@ -170,13 +170,13 @@ namespace NoahPlay
                         using (Bitmap b = Scanner.LoadScaled(src, 420))
                             if (b != null) b.Save(dest, System.Drawing.Imaging.ImageFormat.Jpeg);
                     }
-                    catch { }
+                    catch (Exception ex) { Log.Error("salvar miniatura", ex); }
                 }
                 if (keep.Count > 0)
                     foreach (string f in Directory.GetFiles(ThumbDir, "*.jpg"))
                         if (!keep.Contains(f)) try { File.Delete(f); } catch { }
             }
-            catch { }
+            catch (Exception ex) { Log.Error("salvar miniaturas", ex); }
         }
 
         // baixa a arte de um jogo; devolve true se chegou algo novo
@@ -202,7 +202,7 @@ namespace NoahPlay
                 }
                 File.WriteAllText(miss, "");
             }
-            catch { } // sem internet: tenta de novo na proxima abertura
+            catch (Exception ex) { Log.Error("download da capa oficial", ex); } // sem internet: tenta de novo na proxima abertura
             return false;
         }
 
@@ -243,7 +243,7 @@ namespace NoahPlay
                 if (r != null && r.StatusCode == HttpStatusCode.NotFound) return false;
                 throw;
             }
-            finally { try { File.Delete(tmp); } catch { } }
+            finally { try { File.Delete(tmp); } catch (Exception ex) { Log.Error("salvar capa: remover temporario", ex); } }
         }
 
         static string Norm(string s)

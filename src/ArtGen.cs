@@ -135,7 +135,7 @@ namespace NoahPlay
                             Bitmap made = null;
                             try { made = Compose(g, src); } catch { made = null; }
                             if (made == null) return;
-                            try { SaveAtomic(made, path); } catch { }
+                            try { SaveAtomic(made, path); } catch (Exception ex) { Log.Error("salvar arte do cartao", ex); }
                             try { made.Dispose(); } catch { }
                             if (!File.Exists(path)) return;
                             CleanupOld(prefix, name);
@@ -149,7 +149,7 @@ namespace NoahPlay
                     }
                     finally { try { src.Dispose(); } catch { } }
                 }
-                catch { }
+                catch (Exception ex) { Log.Error("gerar arte do cartao", ex); }
             }
         }
 
@@ -187,7 +187,7 @@ namespace NoahPlay
                             }
                             catch { made = null; }
                             if (made == null) return;
-                            try { SaveAtomic(made, path); } catch { }
+                            try { SaveAtomic(made, path); } catch (Exception ex) { Log.Error("salvar capa adaptada", ex); }
                             try { made.Dispose(); } catch { }
                             if (!File.Exists(path)) return;
                             CleanupOld(prefix, name);
@@ -201,7 +201,7 @@ namespace NoahPlay
                     }
                     finally { try { own.Dispose(); } catch { } }
                 }
-                catch { }
+                catch (Exception ex) { Log.Error("adaptar capa", ex); }
             }
         }
 

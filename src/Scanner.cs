@@ -310,13 +310,13 @@ namespace NoahPlay
         {
             ProbeDrives();
             var games = new List<Game>();
-            TryRun(delegate { ScanSteam(games); });
-            TryRun(delegate { ScanRiot(games); });
-            TryRun(delegate { ScanEpic(games); });
-            TryRun(delegate { ScanGog(games); });
-            TryRun(delegate { ScanXbox(games); });
-            TryRun(delegate { ScanStandalone(games); });
-            TryRun(delegate { ScanCustom(games); });
+            TryRun("Steam", delegate { ScanSteam(games); });
+            TryRun("Riot", delegate { ScanRiot(games); });
+            TryRun("Epic", delegate { ScanEpic(games); });
+            TryRun("GOG", delegate { ScanGog(games); });
+            TryRun("Xbox", delegate { ScanXbox(games); });
+            TryRun("pastas soltas", delegate { ScanStandalone(games); });
+            TryRun("atalhos do usuario", delegate { ScanCustom(games); });
             // remove ids repetidos
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var final = new List<Game>();
@@ -330,9 +330,9 @@ namespace NoahPlay
             return final;
         }
 
-        static void TryRun(Action a)
+        static void TryRun(string name, Action a)
         {
-            try { a(); } catch { }
+            try { a(); } catch (Exception ex) { Log.Error("varredura: " + name, ex); }
         }
 
         // ---------------- Steam ----------------
@@ -407,7 +407,7 @@ namespace NoahPlay
                         if (!has && Directory.Exists(p)) libs.Add(p);
                     }
                 }
-                catch { }
+                catch (Exception ex) { Log.Error("varredura Steam: libraryfolders.vdf", ex); }
             }
 
             foreach (var lib in libs)
@@ -459,7 +459,7 @@ namespace NoahPlay
                         g.DriveLabel = DriveLabelFor(dir);
                         games.Add(g);
                     }
-                    catch { }
+                    catch (Exception ex) { Log.Error("varredura Steam: manifesto " + Path.GetFileName(acf), ex); }
                 }
             }
         }
@@ -562,7 +562,7 @@ namespace NoahPlay
                 g.DriveLabel = DriveLabelFor(productDir);
                 games.Add(g);
             }
-            catch { }
+            catch (Exception ex) { Log.Error("varredura Riot: " + title, ex); }
         }
 
         // ---------------- pastas/arquivos auxiliares ----------------

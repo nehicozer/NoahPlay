@@ -141,7 +141,7 @@ namespace NoahPlay
                     Directory.CreateDirectory(Path.GetDirectoryName(SkinPreferencePath));
                     File.WriteAllText(SkinPreferencePath, skinMode == 0 ? "random" : SkinKeys[skinMode - 1]);
                 }
-                catch { }
+                catch (Exception ex) { Log.Error("salvar preferencia de skin", ex); }
                 ApplySkin(skinMode == 0 ? RandomSkin() : skinMode - 1);
                 ClearBackdropCaches();
                 Invalidate();
@@ -222,7 +222,7 @@ namespace NoahPlay
                     Directory.CreateDirectory(Path.GetDirectoryName(DisplayPreferencePath));
                     File.WriteAllText(DisplayPreferencePath, target.DeviceName);
                 }
-                catch { }
+                catch (Exception ex) { Log.Error("salvar preferencia de tela", ex); }
                 WindowState = FormWindowState.Normal;
                 Bounds = target.Bounds;
                 WindowState = FormWindowState.Maximized;

@@ -99,7 +99,7 @@ namespace NoahPlay
                 }
                 return best;
             }
-            catch { return null; }
+            catch (Exception ex) { Log.Error("varredura: escolher executavel em " + root, ex); return null; }
         }
 
         static string CleanTitle(string folderName)
@@ -153,7 +153,7 @@ namespace NoahPlay
                     g.DriveLabel = DriveLabelFor(loc);
                     games.Add(g);
                 }
-                catch { }
+                catch (Exception ex) { Log.Error("varredura Epic: manifesto " + Path.GetFileName(f), ex); }
             }
         }
 
@@ -197,11 +197,11 @@ namespace NoahPlay
                                         games.Add(g);
                                     }
                                 }
-                                catch { }
+                                catch (Exception ex) { Log.Error("varredura GOG: entrada " + name, ex); }
                             }
                         }
                     }
-                    catch { }
+                    catch (Exception ex) { Log.Error("varredura GOG: registro " + sub, ex); }
                 }
             }
         }
@@ -240,7 +240,7 @@ namespace NoahPlay
                     catch { }
                 }
             }
-            catch { }
+            catch (Exception ex) { Log.Error("varredura Xbox: AppsFolder", ex); }
             return res;
         }
 
@@ -469,7 +469,7 @@ namespace NoahPlay
                         already.Add(exeFull);
                         games.Add(g);
                     }
-                    catch { }
+                    catch (Exception ex) { Log.Error("varredura Xbox: jogo em " + gd, ex); }
                 }
             }
         }
@@ -551,7 +551,7 @@ namespace NoahPlay
                         usedDir.Add(nd);
                         games.Add(g);
                     }
-                    catch { }
+                    catch (Exception ex) { Log.Error("varredura de pastas: " + gd, ex); }
                 }
             }
         }
@@ -570,7 +570,7 @@ namespace NoahPlay
                 object tp = sc.GetType().InvokeMember("TargetPath", BindingFlags.GetProperty, null, sc, null);
                 return Convert.ToString(tp);
             }
-            catch { return ""; }
+            catch (Exception ex) { Log.Error("varredura: atalho " + lnk, ex); return ""; }
         }
 
         static void ScanCustom(List<Game> games)
@@ -578,7 +578,8 @@ namespace NoahPlay
             string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NoahPlay", "Jogos");
             if (!Directory.Exists(dir)) return;
             var files = new List<string>();
-            try { files.AddRange(Directory.GetFiles(dir, "*.lnk")); files.AddRange(Directory.GetFiles(dir, "*.exe")); files.AddRange(Directory.GetFiles(dir, "*.url")); } catch { return; }
+            try { files.AddRange(Directory.GetFiles(dir, "*.lnk")); files.AddRange(Directory.GetFiles(dir, "*.exe")); files.AddRange(Directory.GetFiles(dir, "*.url")); }
+            catch (Exception ex) { Log.Error("varredura: ler atalhos do usuario", ex); return; }
             foreach (var f in files)
             {
                 try
@@ -621,7 +622,7 @@ namespace NoahPlay
                     }
                     games.Add(g);
                 }
-                catch { }
+                catch (Exception ex) { Log.Error("varredura: atalho do usuario " + Path.GetFileName(f), ex); }
             }
         }
     }

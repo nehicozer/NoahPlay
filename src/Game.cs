@@ -103,7 +103,7 @@ namespace NoahPlay
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { Log.Error("carregar configuracao", ex); }
             return c;
         }
 
@@ -126,7 +126,7 @@ namespace NoahPlay
                 root["lastCategory"] = LastCategory ?? "Todos";
                 File.WriteAllText(ConfigPath, Json.Stringify(root), Encoding.UTF8);
             }
-            catch { }
+            catch (Exception ex) { Log.Error("salvar configuracao", ex); }
         }
 
         public void SaveCache(List<Game> games)
@@ -140,7 +140,7 @@ namespace NoahPlay
                 root["games"] = arr;
                 File.WriteAllText(CachePath, Json.Stringify(root), Encoding.UTF8);
             }
-            catch { }
+            catch (Exception ex) { Log.Error("salvar cache de jogos", ex); }
         }
 
         public List<Game> LoadCache()
@@ -158,7 +158,7 @@ namespace NoahPlay
                     if (gd != null) { var g = Game.FromDict(gd); if (!string.IsNullOrEmpty(g.Id)) list.Add(g); }
                 }
             }
-            catch { }
+            catch (Exception ex) { Log.Error("carregar cache de jogos", ex); }
             return list;
         }
     }
