@@ -474,10 +474,12 @@ namespace NoahPlay
                     return;
                 }
                 if (games.Count == 0) return;
+                int previousIndex = index;
                 if (b == Pad.Btn.Left) index = Math.Max(0, index - 1);
                 if (b == Pad.Btn.Right) index = Math.Min(games.Count - 1, index + 1);
                 if (b == Pad.Btn.LB) index = Math.Max(0, index - Slots);
                 if (b == Pad.Btn.RB) index = Math.Min(games.Count - 1, index + Slots);
+                if (index != previousIndex) Sounds.Play("selecionar");
                 UpdateScrollTarget();
                 motion.Start();
                 Invalidate();
@@ -513,7 +515,7 @@ namespace NoahPlay
                     {
                         int chosen = cardIndices[i];
                         if (index == chosen) SelectGame();
-                        else { index = chosen; UpdateScrollTarget(); motion.Start(); Invalidate(); }
+                        else { index = chosen; Sounds.Play("selecionar"); UpdateScrollTarget(); motion.Start(); Invalidate(); }
                         return;
                     }
             }
