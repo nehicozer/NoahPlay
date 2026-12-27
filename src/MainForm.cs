@@ -299,6 +299,7 @@ namespace NoahPlay
                 try { config.SaveCache(list); } catch { }
                 Ui(delegate
                 {
+                    SetSplashArt(list);
                     scanning = false; artLoading = false;
                     initialAssetsReady = true;
                     sceneArtEpoch++;
@@ -359,17 +360,6 @@ namespace NoahPlay
         void ApplyScan(List<Game> list)
         {
             string keepId = Current != null ? Current.Id : null;
-            if (splashArt != null)
-            {
-                foreach (Game cachedThumb in splashArt)
-                    if (cachedThumb != null && cachedThumb.Id != null &&
-                        cachedThumb.Id.StartsWith("w:", StringComparison.OrdinalIgnoreCase) && cachedThumb.Banner != null)
-                        try { cachedThumb.Banner.Dispose(); } catch { }
-            }
-            splashArt = list;
-            splashWarmIndex = 0;
-            splashTilesReady = list == null || list.Count == 0;
-            ClearTileCache();
             ClearCardCache();
             allGames = list;
             foreach (var g in list) ApplyConfigToGame(g);
