@@ -94,6 +94,23 @@ namespace NoahPlay
             if (splashWarmIndex >= list.Count) splashTilesReady = true;
         }
 
+        // Troca as miniaturas temporarias pelas capas originais em alta resolucao
+        // somente depois que o scanner terminou de decodificar toda a biblioteca.
+        void SetSplashArt(List<Game> list)
+        {
+            if (splashArt != null)
+            {
+                foreach (Game cachedThumb in splashArt)
+                    if (cachedThumb != null && cachedThumb.Id != null &&
+                        cachedThumb.Id.StartsWith("w:", StringComparison.OrdinalIgnoreCase) && cachedThumb.Banner != null)
+                        try { cachedThumb.Banner.Dispose(); } catch { }
+            }
+            splashArt = list ?? new List<Game>();
+            splashWarmIndex = 0;
+            splashTilesReady = !splashActive || splashArt.Count == 0;
+            ClearTileCache();
+        }
+
         // Fundo oficial em azul-petroleo, com grade tecnica e brilho ciano.
         void DrawOfficialLogoBackground(Graphics g)
         {
@@ -215,7 +232,7 @@ namespace NoahPlay
 
             // Proporcao e recorte do simbolo oficial enviado: duas laminas diagonais.
             RectangleF wr = new RectangleF(cx - 445f * k, cy - 380f * k, 890f * k, 760f * k);
-            DrawNLoader(g, wr, k, null, 36f, 13f, time); 
+            DrawNLoader(g, wr, k, null, 58f, 21f, time); 
             DrawBrandLight(g, wr, k, false);
             DrawNSparkles(g, wr, k);
 
@@ -342,7 +359,7 @@ namespace NoahPlay
             Blob(g, cx, cy - 20f * k, W * 0.36f, H * 0.48f, Color.FromArgb(48, 18, 190, 215));
 
             RectangleF wr = new RectangleF(cx - 445f * k, cy - 380f * k, 890f * k, 760f * k);
-            DrawNLoader(g, wr, k, null, 36f, 13f, time);
+            DrawNLoader(g, wr, k, null, 58f, 21f, time);
             DrawBrandLight(g, wr, k, false); // simbolo oficial com o mosaico de jogos
             DrawNSparkles(g, wr, k);
 
