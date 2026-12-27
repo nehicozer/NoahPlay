@@ -359,8 +359,19 @@ namespace NoahPlay
         void ApplyScan(List<Game> list)
         {
             string keepId = Current != null ? Current.Id : null;
-            allGames = list;
+            if (splashArt != null)
+            {
+                foreach (Game cachedThumb in splashArt)
+                    if (cachedThumb != null && cachedThumb.Id != null &&
+                        cachedThumb.Id.StartsWith("w:", StringComparison.OrdinalIgnoreCase) && cachedThumb.Banner != null)
+                        try { cachedThumb.Banner.Dispose(); } catch { }
+            }
+            splashArt = list;
+            splashWarmIndex = 0;
+            splashTilesReady = list == null || list.Count == 0;
+            ClearTileCache();
             ClearCardCache();
+            allGames = list;
             foreach (var g in list) ApplyConfigToGame(g);
             config.SaveCache(list);
             sceneArtEpoch++;
@@ -1184,8 +1195,9 @@ namespace NoahPlay
             if (splashActive)
             {
                 double elapsed = (DateTime.Now - appStart).TotalSeconds;
-                // Aguarda o scan e a decodificacao de todas as artes locais; sem timeout de saida.
-                bool artReady = initialAssetsReady && !scanning && !artLoading;
+                PreloadSplashTilesStep();
+                // So libera a biblioteca quando scan, artes e miniaturas finais estiverem prontas.
+                bool artReady = initialAssetsReady && !scanning && !artLoading && splashTilesReady;
                 if (artReady && artReadyAt < 0) artReadyAt = elapsed;
                 if (artReady && elapsed >= SplashMinSeconds && artReadyAt >= 0 &&
                     elapsed - artReadyAt >= SplashArtSeconds)
