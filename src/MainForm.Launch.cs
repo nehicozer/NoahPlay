@@ -1307,6 +1307,7 @@ namespace NoahPlay
         void RestoreAfterGame()
         {
             if (IsDisposed) return;
+            Sounds.Play("encerrar");
             Log.WriteLine("[Launch] jogo encerrado/nao encontrado; voltando a biblioteca: " + (launching != null ? launching.Title : "?"));
             launching = null;
             launchReady = false;
