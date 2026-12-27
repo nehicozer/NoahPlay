@@ -10,9 +10,9 @@ namespace NoahPlay
     {
         private const int SampleRate = 22050;
         private static readonly object Sync = new object();
-        private static readonly string[] Names = { "mover", "confirmar", "voltar", "categoria", "favoritar", "abrir", "aviso", "erro", "selecionar", "jogar", "inicio" };
-        private static readonly int[] Durations = { 38, 95, 85, 78, 125, 170, 160, 185, 42, 135, 520 };
-        private static readonly double[] Frequencies = { 720, 740, 440, 570, 880, 520, 690, 310, 980, 610, 185 };
+        private static readonly string[] Names = { "mover", "confirmar", "voltar", "categoria", "favoritar", "abrir", "aviso", "erro", "selecionar", "jogar", "inicio", "aba", "encerrar" };
+        private static readonly int[] Durations = { 38, 95, 85, 78, 125, 170, 160, 185, 42, 135, 520, 115, 340 };
+        private static readonly double[] Frequencies = { 720, 740, 440, 570, 880, 520, 690, 310, 980, 610, 185, 560, 480 };
         private static readonly Dictionary<string, SoundPlayer> Players = new Dictionary<string, SoundPlayer>(StringComparer.OrdinalIgnoreCase);
         private static readonly List<MemoryStream> Streams = new List<MemoryStream>();
         private static readonly Dictionary<string, int> LastPlayed = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -119,13 +119,13 @@ namespace NoahPlay
             writer.Write(dataBytes);
 
             double duration = (double)count / SampleRate;
-            double gain = (index == 10 ? 0.23 : 0.18) * level / 100.0;
+            double gain = (index == 10 || index == 12 ? 0.23 : 0.18) * level / 100.0;
             for (int i = 0; i < count; i++)
             {
                 double t = (double)i / SampleRate;
                 double progress = t / duration;
                 double attack = Math.Min(1.0, t / 0.004);
-                double release = index == 10 ? Math.Pow(Math.Max(0.0, 1.0 - progress), 1.45) * Math.Min(1.0, progress * 9.0) : Math.Pow(Math.Max(0.0, 1.0 - progress), 2.0);
+                double release = (index == 10 || index == 12) ? Math.Pow(Math.Max(0.0, 1.0 - progress), 1.45) * Math.Min(1.0, progress * 9.0) : Math.Pow(Math.Max(0.0, 1.0 - progress), 2.0);
                 double frequency = Frequencies[index];
                 double wave;
                 if (index == 0) wave = Math.Sin(2.0 * Math.PI * (frequency * t - 85.0 * t * t));
@@ -143,6 +143,19 @@ namespace NoahPlay
                     double note = progress < 0.42 ? frequency : frequency * 1.34;
                     wave = Math.Sin(2.0 * Math.PI * note * t);
                 }
+                else if (index == 11)
+                {
+                    double note = frequency * (1.0 - 0.22 * progress);
+                    wave = Math.Sin(2.0 * Math.PI * note * t) * 0.72 +
+                        Math.Sin(2.0 * Math.PI * note * 1.5 * t) * 0.28;
+                }
+                else if (index == 12)
+                {
+                    double sweep = frequency - 260.0 * progress;
+                    double low = Math.Sin(2.0 * Math.PI * (frequency * t - 130.0 * t * t));
+                    double chime = Math.Sin(2.0 * Math.PI * (sweep * 1.5) * t);
+                    wave = low * 0.68 + chime * 0.32;
+                }
                 else if (index == 10)
                 {
                     // Assinatura original: grave ascendente e brilho de interface se abrindo.
@@ -159,7 +172,7 @@ namespace NoahPlay
                 }
                 else wave = Math.Sin(2.0 * Math.PI * frequency * t) * (progress < 0.4 || progress > 0.58 ? 1.0 : 0.15);
 
-                double overtone = index == 10 ? 0.12 * Math.Sin(2.0 * Math.PI * (frequency + 760.0 * progress) * 2.0 * t) : 0.14 * Math.Sin(2.0 * Math.PI * frequency * 2.0 * t);
+                double overtone = (index == 10 || index == 12) ? 0.12 * Math.Sin(2.0 * Math.PI * (frequency + 760.0 * progress) * 2.0 * t) : 0.14 * Math.Sin(2.0 * Math.PI * frequency * 2.0 * t);
                 double sample = (wave + overtone) * attack * release * gain;
                 sample = Math.Max(-1.0, Math.Min(1.0, sample));
                 writer.Write((short)(sample * 32767.0));
