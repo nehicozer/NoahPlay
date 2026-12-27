@@ -10,9 +10,9 @@ namespace NoahPlay
     {
         private const int SampleRate = 22050;
         private static readonly object Sync = new object();
-        private static readonly string[] Names = { "mover", "confirmar", "voltar", "categoria", "favoritar", "abrir", "aviso", "erro" };
-        private static readonly int[] Durations = { 42, 95, 85, 78, 125, 170, 160, 185 };
-        private static readonly double[] Frequencies = { 660, 740, 440, 570, 880, 520, 690, 310 };
+        private static readonly string[] Names = { "mover", "confirmar", "voltar", "categoria", "favoritar", "abrir", "aviso", "erro", "selecionar", "jogar", "inicio" };
+        private static readonly int[] Durations = { 38, 95, 85, 78, 125, 170, 160, 185, 42, 135, 520 };
+        private static readonly double[] Frequencies = { 720, 740, 440, 570, 880, 520, 690, 310, 980, 610, 185 };
         private static readonly Dictionary<string, SoundPlayer> Players = new Dictionary<string, SoundPlayer>(StringComparer.OrdinalIgnoreCase);
         private static readonly List<MemoryStream> Streams = new List<MemoryStream>();
         private static readonly Dictionary<string, int> LastPlayed = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -90,12 +90,8 @@ namespace NoahPlay
                     if (!enabled || volume == 0) return;
                     SoundPlayer player;
                     if (!Players.TryGetValue(name, out player)) return;
-                    int now = Environment.TickCount;
-                    int previous;
-                    int cooldown = string.Equals(name, "mover", StringComparison.OrdinalIgnoreCase) ? 24 : 28;
-                    if (LastPlayed.TryGetValue(name, out previous) && unchecked(now - previous) >= 0 &&
-                        unchecked(now - previous) < cooldown) return;
-                    LastPlayed[name] = now;
+                    // Sem cooldown: a navegacao responde a cada toque, mesmo em trocas rapidas.
+                    LastPlayed[name] = Environment.TickCount;
                     player.Play();
                 }
             }
@@ -123,13 +119,13 @@ namespace NoahPlay
             writer.Write(dataBytes);
 
             double duration = (double)count / SampleRate;
-            double gain = 0.15 * level / 100.0;
+            double gain = (index == 10 ? 0.23 : 0.18) * level / 100.0;
             for (int i = 0; i < count; i++)
             {
                 double t = (double)i / SampleRate;
                 double progress = t / duration;
                 double attack = Math.Min(1.0, t / 0.004);
-                double release = Math.Pow(Math.Max(0.0, 1.0 - progress), 2.0);
+                double release = index == 10 ? Math.Pow(Math.Max(0.0, 1.0 - progress), 1.45) * Math.Min(1.0, progress * 9.0) : Math.Pow(Math.Max(0.0, 1.0 - progress), 2.0);
                 double frequency = Frequencies[index];
                 double wave;
                 if (index == 0) wave = Math.Sin(2.0 * Math.PI * (frequency * t - 85.0 * t * t));
@@ -141,6 +137,21 @@ namespace NoahPlay
                 else if (index == 2 || index == 7)
                     wave = Math.Sin(2.0 * Math.PI * (frequency * t - (index == 7 ? 230.0 : 110.0) * t * t));
                 else if (index == 3) wave = Math.Sin(2.0 * Math.PI * (frequency * t + 160.0 * t * t));
+                else if (index == 8) wave = Math.Sin(2.0 * Math.PI * frequency * t);
+                else if (index == 9)
+                {
+                    double note = progress < 0.42 ? frequency : frequency * 1.34;
+                    wave = Math.Sin(2.0 * Math.PI * note * t);
+                }
+                else if (index == 10)
+                {
+                    // Assinatura original: grave ascendente e brilho de interface se abrindo.
+                    double sweep = 185.0 + 620.0 * progress * progress;
+                    double low = Math.Sin(2.0 * Math.PI * (185.0 * t + 210.0 * t * t));
+                    double high = Math.Sin(2.0 * Math.PI * sweep * t);
+                    double shimmer = Math.Sin(2.0 * Math.PI * (sweep * 1.51) * t);
+                    wave = low * 0.52 + high * 0.38 + shimmer * 0.10;
+                }
                 else if (index == 5)
                 {
                     double note = progress < 0.52 ? frequency : frequency * 1.5;
@@ -148,7 +159,7 @@ namespace NoahPlay
                 }
                 else wave = Math.Sin(2.0 * Math.PI * frequency * t) * (progress < 0.4 || progress > 0.58 ? 1.0 : 0.15);
 
-                double overtone = 0.14 * Math.Sin(2.0 * Math.PI * frequency * 2.0 * t);
+                double overtone = index == 10 ? 0.12 * Math.Sin(2.0 * Math.PI * (frequency + 760.0 * progress) * 2.0 * t) : 0.14 * Math.Sin(2.0 * Math.PI * frequency * 2.0 * t);
                 double sample = (wave + overtone) * attack * release * gain;
                 sample = Math.Max(-1.0, Math.Min(1.0, sample));
                 writer.Write((short)(sample * 32767.0));
