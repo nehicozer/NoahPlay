@@ -1,7 +1,7 @@
-﻿// ============================================================
-//  NOAH PLAY - ponto de entrada
-//  Uso normal: NoahPlay.exe
-//  Diagnostico: NoahPlay.exe --scan relatorio.txt
+// ============================================================
+// NOAH PLAY - ponto de entrada
+// Uso normal: NoahPlay.exe
+// Diagnostico: NoahPlay.exe --scan relatorio.txt
 // ============================================================
 using System;
 using System.Drawing;
@@ -20,10 +20,7 @@ namespace NoahPlay
             if (args != null && args.Length > 0 && args[0] == "--scan")
             {
                 string outPath = args.Length > 1 ? args[1] : Path.Combine(Path.GetTempPath(), "noah-scan.txt");
-                try
-                {
-                    WriteScanReport(outPath);
-                }
+                try { WriteScanReport(outPath); }
                 catch (Exception ex)
                 {
                     try { File.WriteAllText(outPath + ".erro.txt", ex.ToString()); } catch { }
@@ -39,7 +36,19 @@ namespace NoahPlay
                 };
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                Application.Run(new MainForm());
+                MainForm form = new MainForm();
+                // A barra de tarefas do Windows usa o Icon da janela principal.
+                // O executavel recebe noah.ico pelo parametro /win32icon em compilar.bat.
+                try
+                {
+                    using (Icon exeIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath))
+                    {
+                        if (exeIcon != null) form.Icon = (Icon)exeIcon.Clone();
+                    }
+                }
+                catch (Exception) { /* Mantem o icone padrao se nao houver recurso. */ }
+                form.ShowIcon = true;
+                Application.Run(form);
             }
             catch (Exception ex)
             {
