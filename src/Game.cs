@@ -1,0 +1,165 @@
+﻿// ============================================================
+//  NOAH PLAY - modelo de jogo e configuracao salva
+// ============================================================
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Text;
+
+namespace NoahPlay
+{
+    public class Game
+    {
+        public string Id = "", Title = "", Source = "PC", Badge = "";
+        public string Exe = "", Dir = "", Args = "", Url = "", Product = "", Patchline = "";
+        public string BannerPath = "", LogoPath = "", IconExe = "", IconPng = "";
+        public string Watch = "";       // nomes de processo separados por ;
+        public string Note = "", DriveLabel = "", Desc = "";
+        public int LaunchMode = 0;      // 0 exe direto | 1 shell/url | 2 riot | 3 explorer shell:AppsFolder
+        public int Tint = -1;           // matiz (0-359) para o cartao quando nao ha banner; -1 = automatico
+
+        // runtime (nao vai para o cache)
+        public Bitmap Icon, Banner, Logo;
+        public bool Favorite;
+        public int PlayCount;
+        public long LastPlayed;
+
+        public Dictionary<string, object> ToDict()
+        {
+            var d = new Dictionary<string, object>();
+            d["id"] = Id; d["title"] = Title; d["source"] = Source; d["badge"] = Badge;
+            d["exe"] = Exe; d["dir"] = Dir; d["args"] = Args; d["url"] = Url;
+            d["product"] = Product; d["patchline"] = Patchline;
+            d["banner"] = BannerPath; d["logo"] = LogoPath; d["iconexe"] = IconExe; d["iconpng"] = IconPng;
+            d["watch"] = Watch; d["note"] = Note; d["drive"] = DriveLabel; d["desc"] = Desc;
+            d["mode"] = LaunchMode; d["tint"] = Tint;
+            return d;
+        }
+
+        public static Game FromDict(Dictionary<string, object> d)
+        {
+            var g = new Game();
+            if (d == null) return g;
+            g.Id = Json.S(d, "id", "");
+            g.Title = Json.S(d, "title", "");
+            g.Source = Json.S(d, "source", "PC");
+            g.Badge = Json.S(d, "badge", "");
+            g.Exe = Json.S(d, "exe", "");
+            g.Dir = Json.S(d, "dir", "");
+            g.Args = Json.S(d, "args", "");
+            g.Url = Json.S(d, "url", "");
+            g.Product = Json.S(d, "product", "");
+            g.Patchline = Json.S(d, "patchline", "");
+            g.BannerPath = Json.S(d, "banner", "");
+            g.LogoPath = Json.S(d, "logo", "");
+            g.IconExe = Json.S(d, "iconexe", "");
+            g.IconPng = Json.S(d, "iconpng", "");
+            g.Watch = Json.S(d, "watch", "");
+            g.Note = Json.S(d, "note", "");
+            g.DriveLabel = Json.S(d, "drive", "");
+            g.Desc = Json.S(d, "desc", "");
+            g.LaunchMode = Json.I(d, "mode", 0);
+            g.Tint = Json.I(d, "tint", -1);
+            return g;
+        }
+    }
+
+    public class AppConfig
+    {
+        public string Dir = "";
+        public Dictionary<string, bool> Favorites = new Dictionary<string, bool>();
+        public Dictionary<string, int> Plays = new Dictionary<string, int>();
+        public Dictionary<string, long> LastPlayed = new Dictionary<string, long>();
+        public string LastSelected = "";
+        public string LastCategory = "Todos";
+
+        public string ConfigPath { get { return Path.Combine(Dir, "config.json"); } }
+        public string CachePath { get { return Path.Combine(Dir, "cache.json"); } }
+        public string CustomDir { get { return Path.Combine(Dir, "Jogos"); } }
+
+        public static AppConfig Load()
+        {
+            var c = new AppConfig();
+            // Perfil isolado para a copia editavel: favoritos, cache e artes
+            // nao sobrescrevem os dados da instalacao original.
+            c.Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NoahPlay");
+            try
+            {
+                if (File.Exists(c.ConfigPath))
+                {
+                    var d = Json.Obj(File.ReadAllText(c.ConfigPath, Encoding.UTF8));
+                    if (d != null)
+                    {
+                        var favs = Json.GetList(d, "favorites");
+                        if (favs != null) foreach (var o in favs) { string id = o as string; if (id != null) c.Favorites[id] = true; }
+                        var plays = Json.GetDict(d, "plays");
+                        if (plays != null) foreach (var kv in plays) { try { c.Plays[kv.Key] = (int)Math.Round(Convert.ToDouble(kv.Value, CultureInfo.InvariantCulture)); } catch { } }
+                        var last = Json.GetDict(d, "lastPlayed");
+                        if (last != null) foreach (var kv in last) { try { c.LastPlayed[kv.Key] = (long)Math.Round(Convert.ToDouble(kv.Value, CultureInfo.InvariantCulture)); } catch { } }
+                        c.LastSelected = Json.S(d, "lastSelected", "");
+                        c.LastCategory = Json.S(d, "lastCategory", "Todos");
+                    }
+                }
+            }
+            catch { }
+            return c;
+        }
+
+        public void Save()
+        {
+            try
+            {
+                Directory.CreateDirectory(Dir);
+                var favs = new List<object>();
+                foreach (var kv in Favorites) if (kv.Value) favs.Add(kv.Key);
+                var plays = new Dictionary<string, object>();
+                foreach (var kv in Plays) plays[kv.Key] = kv.Value;
+                var last = new Dictionary<string, object>();
+                foreach (var kv in LastPlayed) last[kv.Key] = kv.Value;
+                var root = new Dictionary<string, object>();
+                root["favorites"] = favs;
+                root["plays"] = plays;
+                root["lastPlayed"] = last;
+                root["lastSelected"] = LastSelected ?? "";
+                root["lastCategory"] = LastCategory ?? "Todos";
+                File.WriteAllText(ConfigPath, Json.Stringify(root), Encoding.UTF8);
+            }
+            catch { }
+        }
+
+        public void SaveCache(List<Game> games)
+        {
+            try
+            {
+                Directory.CreateDirectory(Dir);
+                var arr = new List<object>();
+                foreach (var g in games) arr.Add(g.ToDict());
+                var root = new Dictionary<string, object>();
+                root["games"] = arr;
+                File.WriteAllText(CachePath, Json.Stringify(root), Encoding.UTF8);
+            }
+            catch { }
+        }
+
+        public List<Game> LoadCache()
+        {
+            var list = new List<Game>();
+            try
+            {
+                if (!File.Exists(CachePath)) return list;
+                var d = Json.Obj(File.ReadAllText(CachePath, Encoding.UTF8));
+                var arr = Json.GetList(d, "games");
+                if (arr == null) return list;
+                foreach (var o in arr)
+                {
+                    var gd = o as Dictionary<string, object>;
+                    if (gd != null) { var g = Game.FromDict(gd); if (!string.IsNullOrEmpty(g.Id)) list.Add(g); }
+                }
+            }
+            catch { }
+            return list;
+        }
+    }
+}
