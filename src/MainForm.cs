@@ -92,6 +92,7 @@ namespace NoahPlay
         {
             AutoScaleMode = AutoScaleMode.None;
             Sounds.Initialize(); // prepara os efeitos durante a tela de abertura
+            Sounds.Play("inicio");
             LoadSkin();
             config = AppConfig.Load();
             LoadChatStore();
