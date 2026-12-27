@@ -1,5 +1,5 @@
 // ============================================================
-//  NOAH PLAY - desenho: pintura geral, abertura e confirmacao
+// NOAH PLAY - desenho: pintura geral, abertura e confirmacao
 // ============================================================
 using System;
 using System.Drawing;
@@ -11,12 +11,6 @@ namespace NoahPlay
     public partial class MainForm
     {
         RectangleF confirmNoRect = RectangleF.Empty;
-
-        // ================= pintura com buffer proprio =================
-        // Animacoes desenham o quadro inteiro em um bitmap e copiam de uma vez (sem tremor).
-        // Parado, os pequenos retangulos das estrelas sao desenhados direto na tela,
-        // sem recriar o buffer de 1920x1080 a cada quadro.
-
         Bitmap paintBuffer;
         int paintBufferW, paintBufferH;
         bool screenBuffered = true;
@@ -32,13 +26,11 @@ namespace NoahPlay
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics target = e.Graphics;
-            // parado: so os retangulos das estrelas sao refeitos, direto na tela
             if (idleOnlyFrame && !screenBuffered)
             {
                 PaintIdleStars(target);
                 return;
             }
-            // animacoes e quadros inteiros: desenha em um bitmap e copia de uma vez (sem tremor)
             int pw = Math.Max(1, ClientSize.Width), ph = Math.Max(1, ClientSize.Height);
             if (paintBuffer == null || paintBufferW != pw || paintBufferH != ph)
             {
@@ -47,7 +39,6 @@ namespace NoahPlay
                 paintBufferW = pw;
                 paintBufferH = ph;
             }
-            // chat aberto: enquanto so ele anima, recompinta apenas o painel sobre a cena
             if (chatOpen && chatOnlyFrame)
             {
                 Rectangle clip = ChatInvalidateRect();
@@ -69,12 +60,9 @@ namespace NoahPlay
                     target.Restore(state);
                     return;
                 }
-                chatOnlyFrame = false; // precisa de um quadro inteiro
+                chatOnlyFrame = false;
             }
-            using (Graphics bg = Graphics.FromImage(paintBuffer))
-            {
-                PaintScene(bg);
-            }
+            using (Graphics bg = Graphics.FromImage(paintBuffer)) PaintScene(bg);
             target.DrawImageUnscaled(paintBuffer, 0, 0);
         }
 
@@ -84,11 +72,7 @@ namespace NoahPlay
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
-
-            // tela de abertura (W gigante com as artes dos jogos)
-            if (splashActive) { DrawSplash(g); return; }
-
-            // cena completa em cache + estrelas dos espacos vazios (o resto fica guardado no bitmap)
+            if (splashActive) { DrawSplashRefined(g); return; }
             EnsureSceneCache();
             if (fullCache != null)
             {
@@ -101,7 +85,6 @@ namespace NoahPlay
                 DrawBackground(g);
                 if (sceneCache != null) g.DrawImageUnscaled(sceneCache, 0, 0);
             }
-
             LayoutInfo l = GetLayout();
             if (brandHover && !showHelp && !exitConfirm && launching == null)
                 DrawBrandLight(g, HeaderBrandRect(l), U, true);
@@ -125,14 +108,7 @@ namespace NoahPlay
             }
         }
 
-        // ================= abrindo o jogo =================
-
-        void DrawLaunchOverlay(Graphics g)
-        {
-            DrawLaunchScene(g);
-        }
-
-        // ================= confirmar saida =================
+        void DrawLaunchOverlay(Graphics g) { DrawLaunchScene(g); }
 
         void DrawExitConfirm(Graphics g)
         {
@@ -141,24 +117,20 @@ namespace NoahPlay
             float pw = Math.Min(W - 60f * u, 590f * u), ph = 272f * u;
             var p = new RectangleF((W - pw) / 2f, (H - ph) / 2f, pw, ph);
             DrawPanelBox(g, p, 28f * u, Accent3);
-
             DrawText(g, "Fechar o Noah Play?", F("Segoe UI", 26f * u, FontStyle.Bold), TextMain,
                 new RectangleF(p.X + 24f * u, p.Y + 28f * u, pw - 48f * u, 40f * u), StringAlignment.Center, StringAlignment.Center, true);
             DrawText(g, "Os jogos que estiverem abertos continuam rodando. Você pode abrir o Noah Play de novo quando quiser.",
                 F("Segoe UI", 14f * u, FontStyle.Regular), TextSub,
                 new RectangleF(p.X + 40f * u, p.Y + 78f * u, pw - 80f * u, 64f * u), StringAlignment.Center, StringAlignment.Near, false);
-
             float pad = 34f * u;
             float bh = 52f * u;
             float bw = (pw - pad * 2f - 14f * u) / 2f;
             float by = p.Bottom - 28f * u - bh;
             confirmNoRect = new RectangleF(p.X + pad, by, bw, bh);
             confirmYesRect = new RectangleF(p.X + pad + bw + 14f * u, by, bw, bh);
-
             FillRound(g, confirmNoRect, 15f * u, Color.FromArgb(20, 255, 255, 255));
             StrokeRound(g, confirmNoRect, 15f * u, Color.FromArgb(64, 255, 255, 255), Math.Max(1f, 1.2f * u));
             DrawText(g, "Cancelar", F("Segoe UI", 16f * u, FontStyle.Bold), Color.FromArgb(228, 218, 226, 250), confirmNoRect, StringAlignment.Center, StringAlignment.Center, true);
-
             using (var bp = Round(confirmYesRect, 15f * u))
             using (var br = new LinearGradientBrush(new RectangleF(confirmYesRect.X - 2f, confirmYesRect.Y, confirmYesRect.Width + 4f, confirmYesRect.Height), Color.FromArgb(255, 255, 110, 140), Color.FromArgb(255, 255, 160, 110), 0f))
                 g.FillPath(br, bp);
