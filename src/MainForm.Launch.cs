@@ -741,6 +741,7 @@ namespace NoahPlay
         void StartGame(Game g)
         {
             if (g == null || launching != null) return;
+            Sounds.Play("jogar");
             LaunchSession session = BuildLaunchSession(g);
             foreach (ProcEntry pe in SnapshotProcesses()) session.Existing.Add(pe.Pid);
             session.Diag = new LaunchDiagnostics(g, session.Names, session.TrustedDirs, session.GameNames, session.InitiatorName);
