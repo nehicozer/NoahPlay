@@ -253,26 +253,6 @@ namespace NoahPlay
             return sb.ToString();
         }
 
-        static string FindAppId(string title)
-        {
-            string want = Norm(title);
-            if (want.Length < 2) return null;
-            var root = Json.Obj(Text("https://store.steampowered.com/api/storesearch/?l=english&cc=US&term=" + Uri.EscapeDataString(title)));
-            var items = Json.GetList(root, "items");
-            if (items == null) return null;
-            string close = null;
-            foreach (var o in items)
-            {
-                var d = o as Dictionary<string, object>;
-                if (d == null) continue;
-                string name = Norm(Json.S(d, "name", ""));
-                string id = Json.I(d, "id", 0).ToString();
-                if (name == want) return id;
-                if (close == null && want.Length >= 6 && name.StartsWith(want)) close = id;
-            }
-            return close;
-        }
-
         // jogos novos guardam a capa em outro endereco, informado pela loja
         static string HeaderUrl(string id)
         {
