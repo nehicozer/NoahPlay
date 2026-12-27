@@ -259,6 +259,90 @@ namespace NoahPlay
             return "";
         }
 
+        // Pasta onde o pacote Xbox/Store esta registrado para o usuario atual.
+        // O AUMID tem o formato "Nome_PublisherId!AppId"; o pacote registrado
+        // (WindowsApps) e o que o Xbox abre de verdade, mesmo quando existe uma
+        // copia antiga em X:\XboxGames.
+        public static string RegisteredPackageRoot(string aumid)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(aumid)) return "";
+                int bang = aumid.IndexOf('!');
+                string family = bang > 0 ? aumid.Substring(0, bang) : aumid;
+                int us = family.LastIndexOf('_');
+                if (us <= 0 || us >= family.Length - 1) return "";
+                string name = family.Substring(0, us);
+                string pub = family.Substring(us + 1);
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages"))
+                {
+                    if (key == null) return "";
+                    foreach (string sub in key.GetSubKeyNames())
+                    {
+                        if (!sub.StartsWith(name + "_", StringComparison.OrdinalIgnoreCase)) continue;
+                        if (!sub.EndsWith("_" + pub, StringComparison.OrdinalIgnoreCase)) continue;
+                        try
+                        {
+                            using (RegistryKey pk = key.OpenSubKey(sub))
+                            {
+                                string root = pk != null ? pk.GetValue("PackageRootFolder") as string : null;
+                                if (!string.IsNullOrEmpty(root) && Directory.Exists(root)) return root;
+                            }
+                        }
+                        catch { }
+                    }
+                }
+            }
+            catch { }
+            return "";
+        }
+
+        static string CompanionExeOk(string exeName)
+        {
+            string n = (exeName ?? "").ToLowerInvariant();
+            if (n.Length == 0) return "";
+            if (BadExe.IsMatch(n)) return "";
+            string[] extra = { "launcher", "handler", "gamingservices", "xbox", "gamebar" };
+            foreach (string b in extra) if (n.Contains(b)) return "";
+            return n;
+        }
+
+        // Nomes confiaveis para reconhecer o jogo: o exe principal e os outros
+        // executaveis grandes da mesma pasta (ex.: Fallout4Launcher -> Fallout4).
+        static string BuildWatchList(string exe, string dir)
+        {
+            string main = Path.GetFileNameWithoutExtension(exe ?? "");
+            var list = new List<string>();
+            if (main.Length > 0) list.Add(main);
+            try
+            {
+                if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
+                {
+                    var files = new List<string>(Directory.GetFiles(dir, "*.exe"));
+                    files.Sort(delegate(string a, string b)
+                    {
+                        long la = 0, lb = 0;
+                        try { la = new FileInfo(a).Length; } catch { }
+                        try { lb = new FileInfo(b).Length; } catch { }
+                        return lb.CompareTo(la);
+                    });
+                    foreach (string f in files)
+                    {
+                        if (list.Count >= 5) break;
+                        string n = Path.GetFileNameWithoutExtension(f);
+                        if (string.Equals(n, main, StringComparison.OrdinalIgnoreCase)) continue;
+                        if (CompanionExeOk(n).Length == 0) continue;
+                        try { if (new FileInfo(f).Length < 200 * 1024) continue; } catch { continue; }
+                        bool dup = false;
+                        foreach (string e in list) if (string.Equals(e, n, StringComparison.OrdinalIgnoreCase)) { dup = true; break; }
+                        if (!dup) list.Add(n);
+                    }
+                }
+            }
+            catch { }
+            return string.Join(";", list.ToArray());
+        }
+
         static bool GoodBannerAspect(string path)
         {
             try
@@ -417,13 +501,7 @@ namespace NoahPlay
                         string exeRel = Attr("Executable", "Name", txt);
                         if (string.IsNullOrEmpty(display) || display.StartsWith("ms-resource:", StringComparison.OrdinalIgnoreCase)) display = CleanTitle(gname);
                         string contentDir = Path.GetDirectoryName(cfg);
-                        string exeFull = "";
-                        if (!string.IsNullOrEmpty(exeRel))
-                        {
-                            string cand = Path.Combine(contentDir, exeRel.Replace('/', '\\'));
-                            if (File.Exists(cand)) exeFull = cand;
-                        }
-                        if (exeFull == "" || already.Contains(exeFull)) continue;
+                        string scanContentDir = contentDir;
 
                         if (apps == null) apps = ShellApps();
                         string aumid = null;
@@ -444,11 +522,47 @@ namespace NoahPlay
                                 if (string.Equals(kv.Value, display, StringComparison.OrdinalIgnoreCase)) { aumid = kv.Key; break; }
                         }
 
+                        // Se o pacote estiver registrado (WindowsApps), usa o exe e a pasta dele:
+                        // e de la que o Xbox/Store abre o jogo. A copia em X:\XboxGames fica de reserva.
+                        try
+                        {
+                            string regRoot = aumid != null ? RegisteredPackageRoot(aumid) : "";
+                            if (regRoot.Length > 0)
+                            {
+                                string regCfg = PickFile(regRoot, "MicrosoftGame.config", "MicrosoftGame.Config");
+                                string rtxt = "";
+                                if (regCfg != "") { try { rtxt = File.ReadAllText(regCfg); } catch { } }
+                                string rExeRel = rtxt.Length > 0 ? Attr("Executable", "Name", rtxt) : null;
+                                if (string.IsNullOrEmpty(rExeRel)) rExeRel = exeRel;
+                                string rDisplay = rtxt.Length > 0 ? Attr("ShellVisuals", "DefaultDisplayName", rtxt) : null;
+                                if (!string.IsNullOrEmpty(rDisplay) && !rDisplay.StartsWith("ms-resource:", StringComparison.OrdinalIgnoreCase)) display = rDisplay;
+                                if (!string.IsNullOrEmpty(rExeRel))
+                                {
+                                    string rCand = Path.Combine(regRoot, rExeRel.Replace('/', '\\'));
+                                    if (File.Exists(rCand)) { contentDir = regRoot; exeRel = rExeRel; }
+                                }
+                            }
+                        }
+                        catch { }
+
+                        if (string.IsNullOrEmpty(display) || display.StartsWith("ms-resource:", StringComparison.OrdinalIgnoreCase)) display = CleanTitle(gname);
+                        string exeFull = "";
+                        if (!string.IsNullOrEmpty(exeRel))
+                        {
+                            string cand = Path.Combine(contentDir, exeRel.Replace('/', '\\'));
+                            if (File.Exists(cand)) exeFull = cand;
+                        }
+                        if (exeFull == "" || already.Contains(exeFull)) continue;
+
                         // Resources\SplashScreen.png e a arte de abertura de verdade; SplashScreen.png na raiz
                         // costuma ser so a tela da publisher (ex.: logo da Gameloft), entao fica de fora.
                         string banner = PickFile(contentDir, @"Resources\SplashScreen.png", "SplashScreenImage.png", @"Resources\SplashScreenImage.png", @"Resources\SplashScreen.jpg");
+                        bool sameDir = string.Equals(contentDir, scanContentDir, StringComparison.OrdinalIgnoreCase);
+                        if (banner == "" && !sameDir) banner = PickFile(scanContentDir, @"Resources\SplashScreen.png", "SplashScreenImage.png", @"Resources\SplashScreenImage.png", @"Resources\SplashScreen.jpg");
                         if (banner != "" && !GoodBannerAspect(banner)) banner = "";
-                        string iconPng = PickFile(contentDir, @"Resources\Square480x480Logo.png", "Square480x480Logo.png", @"Resources\Logo.png", "Logo.png", @"Resources\StoreLogo.png", "StoreLogo.png", "LogoFile480x480.png", @"Resources\Square150x150Logo.png", "Square150x150Logo.png", "Square150x150Logo.scale-200.png", "StoreLogoFile.png");
+                        string[] iconRels = { @"Resources\Square480x480Logo.png", "Square480x480Logo.png", @"Resources\Logo.png", "Logo.png", @"Resources\StoreLogo.png", "StoreLogo.png", "LogoFile480x480.png", @"Resources\Square150x150Logo.png", "Square150x150Logo.png", "Square150x150Logo.scale-200.png", "StoreLogoFile.png" };
+                        string iconPng = PickFile(contentDir, iconRels);
+                        if (iconPng == "" && !sameDir) iconPng = PickFile(scanContentDir, iconRels);
 
                         var g = new Game();
                         g.Id = "Xbox:" + (string.IsNullOrEmpty(idName) ? gname : idName);
@@ -460,10 +574,10 @@ namespace NoahPlay
                         g.IconExe = exeFull;
                         g.IconPng = iconPng;
                         g.BannerPath = banner;
-                        g.Watch = Path.GetFileNameWithoutExtension(exeFull);
+                        g.Watch = BuildWatchList(exeFull, contentDir);
                         g.Note = "Xbox";
                         g.Desc = "Jogo Xbox / Microsoft Store";
-                        g.DriveLabel = DriveLabelFor(gd);
+                        g.DriveLabel = DriveLabelFor(contentDir);
                         if (aumid != null) { g.LaunchMode = 3; g.Url = aumid; }
                         else { g.LaunchMode = 0; }
                         already.Add(exeFull);

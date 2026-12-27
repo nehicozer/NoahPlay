@@ -305,6 +305,8 @@ namespace NoahPlay
                 items = new string[][] { new string[] { "A / Enter", "Fechar" }, new string[] { "B / Esc", "Cancelar" } };
             else if (showHelp)
                 items = new string[][] { new string[] { "A / B / Esc", "Fechar ajuda" } };
+            else if (launching != null && launchPresented && launchReady && !closingGame)
+                items = new string[][] { new string[] { "A / Enter", "Voltar ao jogo" } };
             else if (launching != null)
                 items = new string[][] { new string[] { "Aguarde", "abrindo o jogo..." } };
             else

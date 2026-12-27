@@ -74,6 +74,11 @@ namespace NoahPlay
         public Dictionary<string, long> LastPlayed = new Dictionary<string, long>();
         public string LastSelected = "";
         public string LastCategory = "Todos";
+        // Tempo de cada etapa da ultima abertura (segundos): pedido -> iniciador,
+        // iniciador -> processo do jogo, processo -> janela respondendo, janela -> primeiro plano.
+        public Dictionary<string, double[]> LaunchTimes = new Dictionary<string, double[]>();
+        // Clicar automaticamente em JOGAR na janela do iniciador (ex.: launcher do Fallout 4).
+        public bool SkipLauncher = true;
 
         public string ConfigPath { get { return Path.Combine(Dir, "config.json"); } }
         public string CachePath { get { return Path.Combine(Dir, "cache.json"); } }
@@ -100,6 +105,36 @@ namespace NoahPlay
                         if (last != null) foreach (var kv in last) { try { c.LastPlayed[kv.Key] = (long)Math.Round(Convert.ToDouble(kv.Value, CultureInfo.InvariantCulture)); } catch { } }
                         c.LastSelected = Json.S(d, "lastSelected", "");
                         c.LastCategory = Json.S(d, "lastCategory", "Todos");
+                        object sl;
+                        if (d.TryGetValue("skipLauncher", out sl) && sl != null)
+                        {
+                            if (sl is bool) c.SkipLauncher = (bool)sl;
+                            else
+                            {
+                                bool sb;
+                                if (bool.TryParse(Convert.ToString(sl, CultureInfo.InvariantCulture), out sb)) c.SkipLauncher = sb;
+                            }
+                        }
+                        var times = Json.GetDict(d, "launchTimes");
+                        if (times != null)
+                        {
+                            foreach (var kv in times)
+                            {
+                                var arr = kv.Value as List<object>;
+                                if (arr == null || arr.Count == 0) continue;
+                                var vals = new double[4];
+                                for (int i = 0; i < 4; i++)
+                                {
+                                    double v = 0;
+                                    if (i < arr.Count && arr[i] != null)
+                                    {
+                                        try { v = Convert.ToDouble(arr[i], CultureInfo.InvariantCulture); } catch { }
+                                    }
+                                    vals[i] = v;
+                                }
+                                c.LaunchTimes[kv.Key] = vals;
+                            }
+                        }
                     }
                 }
             }
@@ -124,6 +159,21 @@ namespace NoahPlay
                 root["lastPlayed"] = last;
                 root["lastSelected"] = LastSelected ?? "";
                 root["lastCategory"] = LastCategory ?? "Todos";
+                root["skipLauncher"] = SkipLauncher;
+                var times = new Dictionary<string, object>();
+                foreach (var kv in LaunchTimes)
+                {
+                    if (kv.Value == null) continue;
+                    var arr = new List<object>();
+                    for (int i = 0; i < kv.Value.Length; i++)
+                    {
+                        double v = kv.Value[i];
+                        if (double.IsNaN(v) || double.IsInfinity(v) || v < 0) v = 0;
+                        arr.Add(Math.Round(v, 2));
+                    }
+                    times[kv.Key] = arr;
+                }
+                root["launchTimes"] = times;
                 File.WriteAllText(ConfigPath, Json.Stringify(root), Encoding.UTF8);
             }
             catch (Exception ex) { Log.Error("salvar configuracao", ex); }

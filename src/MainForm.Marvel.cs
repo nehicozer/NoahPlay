@@ -312,9 +312,7 @@ namespace NoahPlay
                 RectangleF fill = new RectangleF(bar.X, bar.Y, Math.Max(barH, bar.Width * progress), barH);
                 FillRound(g, fill, barH / 2f, Accent1);
             }
-            string status = closingGame ? "Aguardando o encerramento..." : launchReady ? "100%  ·  Jogo prestes a abrir" :
-                (progress >= 0.90f ? "Aguardando a janela do jogo..." :
-                "Estimativa  ·  " + ((int)(progress * 100)).ToString() + "%");
+            string status = LaunchStatusText();
             DrawText(g, status, F("Segoe UI", Math.Max(7f, 14f * k), FontStyle.Bold),
                 Color.FromArgb(230, 176, 238, 255),
                 new RectangleF(cx - W * 0.4f, bar.Bottom + 5f * k, W * 0.8f, 25f * k),

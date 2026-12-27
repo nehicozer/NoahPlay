@@ -43,102 +43,16 @@ namespace NoahPlay
         bool exitConfirm = false;
         Game launching = null;
         Game pendingGame;
-        class LaunchSession
-        {
-            public volatile bool Cancelled;
-            public volatile string[] Names;      // nomes de g.Watch (deteccao confiavel)
-            public volatile int[] ExtraPids = new int[0]; // processos aceitos pelo titulo (exe dentro de g.Dir)
-            public HashSet<int> Existing = new HashSet<int>();
-        }
         volatile LaunchSession launchSession;
 
-        static string[] WatchNames(Game g)
-        {
-            string[] names = (g.Watch ?? "").Split(new char[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
-            for (int i = 0; i < names.Length; i++) names[i] = names[i].Trim();
-            if (names.Length == 0 && g.LaunchMode == 0 && !string.IsNullOrEmpty(g.Exe))
-                names = new string[] { Path.GetFileNameWithoutExtension(g.Exe) };
-            return names;
-        }
 
-        void CancelLaunch()
-        {
-            LaunchSession session = launchSession;
-            if (session == null || launching == null || launchPresented) return;
-            Game game = launching;
-            session.Cancelled = true;
-            launching = null;
-            pendingGame = null;
-            TopMost = true;
-            WindowState = FormWindowState.Maximized;
-            Activate();
-            Toast("Abertura cancelada. Tentando fechar o jogo, se ele aparecer.");
-            Invalidate();
-            Thread cleanup = new Thread(delegate()
-            {
-                DateTime until = DateTime.UtcNow.AddSeconds(45);
-                var requested = new HashSet<int>();
-                while (DateTime.UtcNow < until && launchSession == session)
-                {
-                    foreach (string name in session.Names)
-                    {
-                        try
-                        {
-                            foreach (Process p in Process.GetProcessesByName(name))
-                            {
-                                using (p)
-                                {
-                                    try
-                                    {
-                                        if (!session.Existing.Contains(p.Id) && !requested.Contains(p.Id) && p.MainWindowHandle != IntPtr.Zero)
-                                        {
-                                            if (p.CloseMainWindow()) requested.Add(p.Id);
-                                        }
-                                    }
-                                    catch { }
-                                }
-                            }
-                        }
-                        catch { }
-                    }
-                    foreach (int pid in session.ExtraPids)
-                    {
-                        try
-                        {
-                            using (Process p = Process.GetProcessById(pid))
-                            {
-                                if (session.Existing.Contains(p.Id) || requested.Contains(p.Id)) continue;
-                                // encontrado pelo titulo: so fecha se o caminho ainda puder ser lido e estiver em g.Dir
-                                if (!IsApprovedGameProcess(game, p.Id)) continue;
-                                if (p.MainWindowHandle != IntPtr.Zero && p.CloseMainWindow()) requested.Add(p.Id);
-                            }
-                        }
-                        catch { }
-                    }
-                    Thread.Sleep(500);
-                }
-            });
-            cleanup.IsBackground = true;
-            cleanup.Start();
-        }
+        // Estado da abertura (a logica fica em MainForm.Launch.cs).
         DateTime launchStartedUtc;
         bool launchReady;
         bool handoffWaiting;
         bool launchPresented;
         bool closingGame;
-        readonly Dictionary<string, double> launchDurations = new Dictionary<string, double>();
 
-        // Sem uma API do launcher, o tempo decorrido fornece apenas uma estimativa.
-        float LaunchProgress()
-        {
-            if (launchReady) return 1f;
-            double expected = 25;
-            double previous;
-            if (launching != null && launchDurations.TryGetValue(launching.Id, out previous))
-                expected = Math.Max(3, previous);
-            double elapsed = Math.Max(0, (DateTime.UtcNow - launchStartedUtc).TotalSeconds);
-            return (float)Math.Min(0.90, 0.90 * elapsed / expected);
-        }
         System.Windows.Forms.Timer timer;
         System.Windows.Forms.Timer padTimer;
         Pad pad;
@@ -639,80 +553,12 @@ namespace NoahPlay
             Process.Start(psi);
         }
 
-        void StartGame(Game g)
-        {
-            if (g == null || launching != null) return;
-            var session = new LaunchSession();
-            session.Names = WatchNames(g);
-            foreach (string name in session.Names)
-            {
-                try
-                {
-                    foreach (Process p in Process.GetProcessesByName(name))
-                        using (p) session.Existing.Add(p.Id);
-                }
-                catch { }
-            }
-            launchSession = session;
-            launching = g;
-            launchStartedUtc = DateTime.UtcNow;
-            launchReady = false;
-            handoffWaiting = false;
-            launchPresented = false;
-            closingGame = false;
-            closeRequested = null;
-            chooseOther = false;
-            gameWindow = IntPtr.Zero;
-            // Deixa o Noah Play visivel durante a inicializacao. So minimiza
-            // quando o processo real do jogo aparecer, para a tela de abertura
-            // lenta do launcher nao deixar a TV vazia.
-            TopMost = true;
-            Activate();
-            BringToFront();
-            try { LaunchProcess(g); }
-            catch (Exception ex)
-            {
-                launching = null;
-                TopMost = true;
-                Toast("Não foi possível abrir: " + ex.Message);
-                Invalidate();
-                return;
-            }
-            StartWatch(g, session);
-            long now = NowUnix();
-            int pc;
-            if (!config.Plays.TryGetValue(g.Id, out pc)) pc = 0;
-            config.Plays[g.Id] = pc + 1;
-            config.LastPlayed[g.Id] = now;
-            g.PlayCount = pc + 1;
-            g.LastPlayed = now;
-            config.LastSelected = g.Id;
-            config.LastCategory = category;
-            config.Save();
-            Invalidate();
-        }
 
         static long NowUnix()
         {
             return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
         }
 
-        static bool AnyRunning(string[] names)
-        {
-            foreach (var n in names)
-            {
-                if (string.IsNullOrEmpty(n)) continue;
-                try
-                {
-                    var ps = Process.GetProcessesByName(n);
-                    bool any = ps.Length > 0;
-                    foreach (var p in ps) p.Dispose();
-                    if (any) return true;
-                }
-                catch { }
-            }
-            return false;
-        }
 
         void StartWatch(Game g, LaunchSession session)
         {
@@ -721,26 +567,11 @@ namespace NoahPlay
             t.Start();
         }
 
-        // A janela responsiva e um sinal observavel de abertura. Nao indica
-        // que o carregamento interno do jogo terminou.
-        static bool HasGameWindow(string[] names)
+        void StartMonitor(Game g, LaunchSession session)
         {
-            foreach (string name in names)
-            {
-                try
-                {
-                    foreach (Process p in Process.GetProcessesByName(name))
-                    {
-                        using (p)
-                        {
-                            try { if (p.MainWindowHandle != IntPtr.Zero && p.Responding) return true; }
-                            catch { }
-                        }
-                    }
-                }
-                catch { }
-            }
-            return false;
+            Thread t = new Thread(delegate() { MonitorGame(g, session); });
+            t.IsBackground = true;
+            t.Start();
         }
 
         // Processos que nunca sao tratados como o jogo, mesmo que o titulo cite o nome dele.
@@ -757,7 +588,9 @@ namespace NoahPlay
             "ubisoftconnect", "upc", "uplay", "galaxyclient", "goggalaxy", "battle.net", "battlenet", "blizzardbrowser",
             "rockstargameslauncher", "rockstarservice", "bethesdanetlauncher", "paradoxlauncher", "itch", "heroic",
             "playnite", "amazon games", "amazon games ui", "gameclientservice", "curseforge", "overwolf", "twitch",
-            "faceitclient", "sunshine", "moonlight"
+            "faceitclient", "sunshine", "moonlight",
+            "gamelaunchhelper", "gamingservicesui", "gamingservices", "gamebar", "gamebarftserver",
+            "gamingoverlay", "xboxgamebar", "xboxgamingoverlay", "xboxpctray"
         };
 
         static bool IsNeverGameProcess(string processName)
@@ -808,232 +641,14 @@ namespace NoahPlay
             catch { return false; }
         }
 
-        // Processo aceito pelo titulo (ou lembrado): precisa ser um executavel de verdade
-        // dentro da pasta do jogo e nunca navegador, explorer, Discord, launcher ou o proprio app.
-        // Se o caminho nao puder ser lido, nao e aceito.
-        static bool IsApprovedGameProcess(Game g, int pid)
+        // O executavel esta em uma das pastas confiaveis do jogo (pasta do jogo,
+        // pasta do exe ou pasta do pacote Xbox registrado)?
+        static bool IsInsideAnyDir(string file, string[] dirs)
         {
-            if (g == null || pid <= 0) return false;
-            try
-            {
-                using (Process p = Process.GetProcessById(pid))
-                {
-                    if (p.HasExited) return false;
-                    if (IsNeverGameProcess(p.ProcessName)) return false;
-                    return IsInsideDir(ProcessExePath(p), g.Dir);
-                }
-            }
-            catch { return false; }
-        }
-
-        // Devolve o PID de uma janela cujo titulo cita o jogo, somente quando o
-        // executavel esta dentro de g.Dir. Se o caminho nao puder ser lido, ignora.
-        static int MatchWindowTitle(Game g)
-        {
-            if (g == null || string.IsNullOrWhiteSpace(g.Title) || g.Title.Trim().Length < 4) return 0;
-            if (string.IsNullOrWhiteSpace(g.Dir)) return 0;
-            string wanted = g.Title.Trim();
-            foreach (Process p in Process.GetProcesses())
-            {
-                using (p)
-                {
-                    try
-                    {
-                        string caption = p.MainWindowTitle;
-                        if (caption.IndexOf(wanted, StringComparison.OrdinalIgnoreCase) < 0) continue;
-                        if (p.MainWindowHandle == IntPtr.Zero || !p.Responding) continue;
-                        if (IsNeverGameProcess(p.ProcessName)) continue;
-                        if (!IsInsideDir(ProcessExePath(p), g.Dir)) continue;
-                        return p.Id;
-                    }
-                    catch { }
-                }
-            }
-            return 0;
-        }
-
-        static bool HasApprovedGameWindow(Game g, int[] pids)
-        {
-            if (pids == null) return false;
-            foreach (int pid in pids)
-            {
-                try
-                {
-                    using (Process p = Process.GetProcessById(pid))
-                    {
-                        if (!IsApprovedGameProcess(g, pid)) continue;
-                        try { if (p.MainWindowHandle != IntPtr.Zero && p.Responding) return true; }
-                        catch { }
-                    }
-                }
-                catch { }
-            }
+            if (dirs == null || dirs.Length == 0) return false;
+            foreach (string d in dirs)
+                if (IsInsideDir(file, d)) return true;
             return false;
-        }
-
-        static bool AnyApprovedRunning(Game g, int[] pids)
-        {
-            if (pids == null) return false;
-            foreach (int pid in pids)
-                if (IsApprovedGameProcess(g, pid)) return true;
-            return false;
-        }
-
-        void WatchGame(Game g, LaunchSession session)
-        {
-            string[] names = session.Names;
-            try
-            {
-                DateTime start = DateTime.UtcNow;
-                DateTime stable = DateTime.MinValue;
-                DateTime nextTitleCheck = start;
-                bool ready = false;
-                while ((DateTime.UtcNow - start).TotalSeconds < 360)
-                {
-                    if (session.Cancelled) return;
-                    int[] extra = session.ExtraPids;
-                    if (DateTime.UtcNow >= nextTitleCheck)
-                    {
-                        nextTitleCheck = DateTime.UtcNow.AddSeconds(3);
-                        int match = MatchWindowTitle(g);
-                        if (match != 0 && Array.IndexOf(extra, match) < 0)
-                        {
-                            var expanded = new List<int>(extra);
-                            expanded.Add(match);
-                            extra = expanded.ToArray();
-                            session.ExtraPids = extra;
-                        }
-                    }
-                    if (HasGameWindow(names) || HasApprovedGameWindow(g, extra))
-                    {
-                        if (stable == DateTime.MinValue) stable = DateTime.UtcNow;
-                        if ((DateTime.UtcNow - stable).TotalSeconds >= 2.0) { ready = true; break; }
-                    }
-                    else stable = DateTime.MinValue;
-                    Thread.Sleep(400);
-                }
-                if (session.Cancelled) return;
-                if (!ready)
-                {
-                    Ui(delegate
-                    {
-                        if (launchSession != session || launching != g || session.Cancelled) return;
-                        if (launchPresented)
-                        {
-                            launching = null;
-                            TopMost = false;
-                            return;
-                        }
-                        LaunchNotDetected();
-                    });
-                    return;
-                }
-                DateTime detected = DateTime.UtcNow;
-                Ui(delegate
-                {
-                    if (launchSession != session || session.Cancelled || launching != g) return;
-                    launchReady = true;
-                    launchDurations[g.Id] = Math.Max(3, (detected - launchStartedUtc).TotalSeconds);
-                    Invalidate();
-                });
-                if (session.Cancelled) return;
-                Ui(delegate { if (launchSession == session && !session.Cancelled && launching == g && !launchPresented) MinimizeForGame(); });
-                DateTime gone = DateTime.MinValue;
-                while ((DateTime.UtcNow - start).TotalHours < 10)
-                {
-                    Thread.Sleep(2000);
-                    if (session.Cancelled) return;
-                    if (!AnyRunning(names) && !AnyApprovedRunning(g, session.ExtraPids))
-                    {
-                        if (gone == DateTime.MinValue)
-                        {
-                            gone = DateTime.UtcNow;
-                            Ui(delegate
-                            {
-                                if (launchSession != session || launching != g) return;
-                                closingGame = true;
-                                TopMost = true;
-                                Activate();
-                                Invalidate();
-                            });
-                        }
-                        if ((DateTime.UtcNow - gone).TotalSeconds > 3.5) break;
-                    }
-                    else
-                    {
-                        if (gone != DateTime.MinValue)
-                            Ui(delegate
-                            {
-                                if (launchSession != session || launching != g || closeRequested != null) return;
-                                closingGame = false;
-                                TopMost = false;
-                                Invalidate();
-                            });
-                        gone = DateTime.MinValue;
-                    }
-                }
-                Ui(delegate { if (launchSession == session && !session.Cancelled && launching == g) RestoreAfterGame(); });
-            }
-            catch { Ui(delegate { if (launchSession == session && !session.Cancelled && launching == g) LaunchNotDetected(); }); }
-        }
-        void MinimizeForGame()
-        {
-            if (IsDisposed || launching == null) return;
-            foreach (IntPtr window in GameWindows())
-            {
-                if (!IsWindow(window)) continue;
-                // Retira o carregamento antes de entregar o foco ao jogo.
-                launchPresented = true;
-                handoffWaiting = false;
-                TopMost = false;
-                Invalidate();
-                if (IsIconic(window)) ShowWindow(window, ShowNormal);
-                SetForegroundWindow(window);
-                SendToBack();
-                ClearBackdropCaches();
-                return;
-            }
-            handoffWaiting = true;
-            Invalidate();
-        }
-
-        void LaunchNotDetected()
-        {
-            if (IsDisposed) return;
-            launching = null;
-            TopMost = true;
-            WindowState = FormWindowState.Normal;
-            Bounds = Screen.FromControl(this).Bounds;
-            WindowState = FormWindowState.Maximized;
-            Activate();
-            BringToFront();
-            Invalidate();
-            Toast("O jogo não foi detectado. Noah Play continua pronto para outro jogo.");
-        }
-
-        void RestoreAfterGame()
-        {
-            if (IsDisposed) return;
-            launching = null;
-            closingGame = false;
-            launchPresented = false;
-            CloseAssist();
-            closeRequested = null;
-            gameWindow = IntPtr.Zero;
-            if (chooseOther) { chooseOther = false; SetCategory("Todos"); }
-            WindowState = FormWindowState.Normal;
-            Bounds = Screen.FromControl(this).Bounds;
-            WindowState = FormWindowState.Maximized;
-            TopMost = true;
-            Activate();
-            BringToFront();
-            lastMousePos = Cursor.Position;
-            mousePosInit = true;
-            Invalidate();
-            Toast("De volta ao Noah Play");
-            Game next = pendingGame;
-            pendingGame = null;
-            if (next != null) StartGame(next);
         }
 
         // ================= menu rapido (Start + Y) =================
@@ -1046,23 +661,20 @@ namespace NoahPlay
 
         string[] CurrentGameProcesses()
         {
-            return launching == null ? new string[0] :
-                (launchSession != null ? launchSession.Names : WatchNames(launching));
-        }
-
-        int[] CurrentExtraPids()
-        {
-            if (launching == null || launchSession == null) return new int[0];
-            return launchSession.ExtraPids ?? new int[0];
+            if (launching == null) return new string[0];
+            LaunchSession session = launchSession;
+            if (session != null && session.GameNames != null && session.GameNames.Length > 0) return session.GameNames;
+            return WatchNames(launching);
         }
 
         // guarda a janela que estava na frente quando o menu foi chamado (normalmente, o jogo).
-        // Nunca guarda navegadores, explorer, Discord, launchers ou o proprio Noah Play,
-        // e so aceita executavel dentro de g.Dir quando o processo nao e um dos nomes de g.Watch.
+        // Nunca guarda navegadores, explorer, Discord, launchers ou o proprio Noah Play.
+        // Nome fora de g.Watch so entra se o executavel estiver em uma pasta confiavel do jogo.
         void RememberGameWindow()
         {
             Game game = launching;
             if (game == null) return;
+            LaunchSession session = launchSession;
             try
             {
                 IntPtr h = GetForegroundWindow();
@@ -1071,10 +683,21 @@ namespace NoahPlay
                 GetWindowThreadProcessId(h, out pid);
                 using (Process p = Process.GetProcessById((int)pid))
                 {
-                    if (IsNeverGameProcess(p.ProcessName)) return;
+                    string name = "";
+                    try { name = p.ProcessName; } catch { return; }
+                    if (IsNeverGameProcess(name)) return;
+                    if (session != null)
+                    {
+                        if (session.InitiatorIsLauncher && string.Equals(name, session.InitiatorName, StringComparison.OrdinalIgnoreCase)) return;
+                        if (ContainsName(session.GameWatchNames, name)) { gameWindow = h; return; }
+                        if (Array.IndexOf(session.GamePids ?? new int[0], (int)pid) >= 0 && IsSessionGameAlive(game, session, (int)pid)) { gameWindow = h; return; }
+                        string exe = ProcessExePath(p);
+                        if (exe != null && IsInsideAnyDir(exe, session.TrustedDirs) && TitleMatches(game.Title, WindowTextOf(h))) { gameWindow = h; return; }
+                        return;
+                    }
                     bool trustedName = false;
                     foreach (string n in CurrentGameProcesses())
-                        if (string.Equals(n, p.ProcessName, StringComparison.OrdinalIgnoreCase)) { trustedName = true; break; }
+                        if (string.Equals(n, name, StringComparison.OrdinalIgnoreCase)) { trustedName = true; break; }
                     if (!trustedName && !IsInsideDir(ProcessExePath(p), game.Dir)) return;
                     gameWindow = h;
                 }
@@ -1082,38 +705,30 @@ namespace NoahPlay
             catch { }
         }
 
+        // Janelas dos processos do jogo acompanhados nesta abertura (nunca a do iniciador).
         List<IntPtr> GameWindows()
         {
             var list = new List<IntPtr>();
-            foreach (string name in CurrentGameProcesses())
-            {
-                try
-                {
-                    foreach (Process p in Process.GetProcessesByName(name))
-                        using (p) if (p.MainWindowHandle != IntPtr.Zero) list.Add(p.MainWindowHandle);
-                }
-                catch { }
-            }
             Game active = launching;
-            if (active != null)
+            if (active == null) return list;
+            LaunchSession session = launchSession;
+            if (session != null)
             {
-                // processos aceitos pelo titulo: a janela so entra se o caminho ainda estiver em g.Dir
-                foreach (int pid in CurrentExtraPids())
+                foreach (int pid in (session.GamePids ?? new int[0]))
                 {
                     try
                     {
                         using (Process p = Process.GetProcessById(pid))
                         {
+                            if (p.HasExited || !IsSessionGameAlive(active, session, pid)) continue;
                             IntPtr h = p.MainWindowHandle;
-                            if (h == IntPtr.Zero || list.Contains(h)) continue;
-                            if (!IsApprovedGameProcess(active, pid)) continue;
-                            list.Add(h);
+                            if (h != IntPtr.Zero && !list.Contains(h)) list.Add(h);
                         }
                     }
                     catch { }
                 }
             }
-            if (list.Count == 0 && launching != null && gameWindow != IntPtr.Zero && IsWindow(gameWindow)) list.Add(gameWindow);
+            if (list.Count == 0 && gameWindow != IntPtr.Zero && IsWindow(gameWindow)) list.Add(gameWindow);
             return list;
         }
 
@@ -1157,27 +772,41 @@ namespace NoahPlay
             var windows = GameWindows();
             if (windows.Count > 0)
             {
-                if (IsIconic(windows[0])) ShowWindow(windows[0], ShowNormal);
+                LaunchSession session = launchSession;
                 TopMost = false;
-                SetForegroundWindow(windows[0]);
+                if (session != null) ForceForeground(windows[0], session);
+                else
+                {
+                    if (IsIconic(windows[0])) ShowWindow(windows[0], ShowNormal);
+                    SetForegroundWindow(windows[0]);
+                }
             }
             else if (launching == null) RestoreMain();
         }
 
-        // So fecha ou mata janela de processo do jogo: nomes de g.Watch, ou executavel
-        // dentro de g.Dir encontrado pelo titulo. Se o caminho nao puder ser lido, nao faz nada.
+        // So fecha ou mata janela de processo do jogo: nomes de g.Watch que sao o jogo,
+        // processos do jogo acompanhados ou executavel em pasta confiavel. Nunca o iniciador,
+        // navegador, explorer, Discord ou o proprio Noah Play. Caminho ilegivel nao e aceito.
         bool IsClosableGameProcess(Game game, uint pid)
         {
             if (game == null || pid == 0) return false;
+            LaunchSession session = launchSession;
             try
             {
                 using (Process p = Process.GetProcessById((int)pid))
                 {
                     if (p.HasExited) return false;
-                    if (IsNeverGameProcess(p.ProcessName)) return false;
-                    string[] names = launchSession != null && launchSession.Names != null ? launchSession.Names : WatchNames(game);
-                    foreach (string n in names)
-                        if (string.Equals(n, p.ProcessName, StringComparison.OrdinalIgnoreCase)) return true;
+                    string name = "";
+                    try { name = p.ProcessName; } catch { return false; }
+                    if (IsNeverGameProcess(name)) return false;
+                    if (session != null)
+                    {
+                        if (session.InitiatorIsLauncher && string.Equals(name, session.InitiatorName, StringComparison.OrdinalIgnoreCase)) return false;
+                        if (ContainsName(session.GameWatchNames, name)) return true;
+                        return IsSessionGameAlive(game, session, (int)pid);
+                    }
+                    foreach (string n in WatchNames(game))
+                        if (string.Equals(n, name, StringComparison.OrdinalIgnoreCase)) return true;
                     return IsInsideDir(ProcessExePath(p), game.Dir);
                 }
             }
@@ -1237,7 +866,8 @@ namespace NoahPlay
                 else
                 {
                     // o jogo sumiu, mas o processo nao era acompanhado: volta para a biblioteca
-                    bool running = AnyRunning((game.Watch ?? "").Split(new char[] { ';' }, StringSplitOptions.RemoveEmptyEntries));
+                    LaunchSession session = launchSession;
+                    bool running = session != null ? AnySessionGameAlive(session, game) : false;
                     if (!running) RestoreAfterGame();
                 }
             };
@@ -1282,6 +912,11 @@ namespace NoahPlay
             if (launching != null)
             {
                 if (b == Pad.Btn.B || b == Pad.Btn.Back) CancelLaunch();
+                else if (b == Pad.Btn.A && launchPresented && launchReady && !closingGame)
+                {
+                    // o jogo ja esta aberto: nao abre de novo, avisa e volta para ele
+                    ReturnToOpenedGame();
+                }
                 else if (b == Pad.Btn.A && !launchPresented &&
                     (handoffWaiting || (DateTime.UtcNow - launchStartedUtc).TotalSeconds >= 20))
                 {
@@ -1346,6 +981,11 @@ namespace NoahPlay
             }
             if (splashActive) { SkipSplash(); e.Handled = true; e.SuppressKeyPress = true; return; }
             if (InSplashGuard()) { e.Handled = true; e.SuppressKeyPress = true; return; }
+            if (showHelp && e.KeyCode == Keys.J && launching == null && settingsDialog == null && assist == null)
+            {
+                ToggleSkipLauncher();
+                e.Handled = true; e.SuppressKeyPress = true; return;
+            }
             Pad.Btn? b = null;
             switch (e.KeyCode)
             {
@@ -1433,7 +1073,13 @@ namespace NoahPlay
                 return;
             }
             if (showHelp) { showHelp = false; Invalidate(); return; }
-            if (launching != null) return;
+            if (launching != null)
+            {
+                // jogo ja aberto: clicar em JOGAR de novo so avisa e volta para ele
+                if (launchPresented && launchReady && !closingGame && e.Button == MouseButtons.Left && playButtonRect.Contains(e.Location))
+                    ReturnToOpenedGame();
+                return;
+            }
             LayoutInfo l = GetLayout();
             // barra do assistente no topo da coluna de detalhes
             if (e.Button == MouseButtons.Left && AiBarRect(l).Contains(e.Location))
