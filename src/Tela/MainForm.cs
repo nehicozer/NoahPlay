@@ -168,6 +168,39 @@ namespace NoahPlay
             WindowState = FormWindowState.Maximized;
             Activate();
             Sounds.Play("abertura");
+            // aberto de novo (atalho ou TV): mostra esta janela, sem passar por cima de um jogo aberto
+            Tv.OnShowRequest(delegate { Ui(delegate { if (launching == null) RestoreMain(); }); });
+        }
+
+        bool preparingTv;
+
+        // F7: deixa o Sunshine pronto para a TV (o Windows pede permissao)
+        void PrepareTv()
+        {
+            if (preparingTv) return;
+            preparingTv = true;
+            TopMost = false; // a pergunta do Windows precisa aparecer na frente
+            Toast("Preparando a TV. Se o Windows perguntar, escolha Sim.");
+            Invalidate();
+            Thread t = new Thread(delegate()
+            {
+                int result = Tv.Failed;
+                try { result = Tv.Prepare(); } catch (Exception ex) { Log.Error("preparar a TV", ex); }
+                Ui(delegate
+                {
+                    preparingTv = false;
+                    if (launching == null) RestoreMain();
+                    sunshineOn = DetectSunshine();
+                    Toast(result == Tv.Ok ? "TV pronta! No Moonlight, escolha Noah Play." :
+                        result == Tv.NotInstalled ? "Não encontrei o Sunshine instalado neste PC." :
+                        result == Tv.Cancelled ? "Permissão negada: a TV não foi configurada." :
+                        "Não consegui configurar a TV. Veja o log.txt.");
+                    toastUntil = time + 8f;
+                    Invalidate();
+                });
+            });
+            t.IsBackground = true;
+            t.Start();
         }
 
         protected override void OnResize(EventArgs e)
@@ -1029,6 +1062,11 @@ namespace NoahPlay
             if (e.KeyCode == Keys.F4 && launching == null)
             {
                 ChooseDisplay();
+                e.Handled = true; e.SuppressKeyPress = true; return;
+            }
+            if (e.KeyCode == Keys.F7 && launching == null)
+            {
+                PrepareTv();
                 e.Handled = true; e.SuppressKeyPress = true; return;
             }
             if (e.KeyCode == Keys.F6 && launching == null && !showHelp && !exitConfirm)

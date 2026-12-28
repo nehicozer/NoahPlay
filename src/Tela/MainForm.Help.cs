@@ -77,13 +77,14 @@ namespace NoahPlay
                 new string[] { "F3 / Y na ajuda", "Escolher skin" },
                 new string[] { "F4 / X na ajuda", "Escolher tela" },
                 new string[] { "F6", "Escolher capa local do jogo" },
+                new string[] { "F7", "Preparar o PC para jogar na TV" },
                 new string[] { "J (na ajuda)", config.SkipLauncher ? "Clique em JOGAR no iniciador: ligado" : "Clique em JOGAR no iniciador: desligado" }
             };
             var keyFont = F("Segoe UI", 11.5f * u, FontStyle.Bold);
             var labFont = F("Segoe UI", 13f * u, FontStyle.Regular);
             float keyColW = 0f;
             foreach (var row in rows) keyColW = Math.Max(keyColW, TextW(g, row[0], keyFont) + 22f * u);
-            float rowH = 27f * u, rowStep = 30f * u;
+            float rowH = 25f * u, rowStep = 28f * u;
             foreach (var row in rows)
             {
                 var kr = new RectangleF(c1, y, keyColW, rowH);
@@ -108,7 +109,7 @@ namespace NoahPlay
             // status do Sunshine
             Color stCol = sunshineOn ? Good : Warn;
             using (var b = new SolidBrush(stCol)) g.FillEllipse(b, c2, y2 + 6f * u, 9f * u, 9f * u);
-            string stTxt = sunshineOn ? "Sunshine ligado neste PC — pronto para o Moonlight." : "Sunshine desligado — abra o Sunshine no menu Iniciar deste PC.";
+            string stTxt = sunshineOn ? "Sunshine ligado neste PC — pronto para o Moonlight." : "Sunshine desligado — aperte F7 para preparar este PC.";
             DrawText(g, stTxt, F("Segoe UI", 13.5f * u, FontStyle.Bold), Mix(stCol, Color.White, 0.35f),
                 new RectangleF(c2 + 16f * u, y2, colW - 16f * u, 22f * u), StringAlignment.Near, StringAlignment.Center, true);
             y2 += 26f * u;
@@ -121,10 +122,10 @@ namespace NoahPlay
 
             // passos
             string[] steps = new string[] {
-                "No celular, tablet ou TV, abra o app Moonlight.",
-                "Escolha este PC na lista (o Sunshine já está ligado aqui).",
+                "Só na primeira vez: aperte F7 neste PC e escolha Sim.",
+                "Na TV, abra o Moonlight e escolha este PC.",
                 "Se o Moonlight pedir um PIN, digite o código que aparecer no Sunshine deste PC.",
-                "Pronto! O Noah Play aparece na TV e você navega com o controle."
+                "Escolha Noah Play. Pronto, é só jogar com o controle."
             };
             var stepFont = F("Segoe UI", 13f * u, FontStyle.Regular);
             var numFont = F("Segoe UI", 11f * u, FontStyle.Bold);
@@ -143,7 +144,7 @@ namespace NoahPlay
             }
 
             // caixa de dica
-            string tip = "Dica: o Moonlight mostra a tela deste PC. Deixe o Noah Play aberto em tela cheia e use o controle normalmente.";
+            string tip = "Dica: não precisa deixar o Noah Play aberto antes. Ao sair dele, a transmissão encerra junto.";
             float tipH = MeasureWrapped(g, tip, noteFont, colW - 24f * u) + 20f * u;
             var tipR = new RectangleF(c2, y2, colW, tipH);
             FillRound(g, tipR, 12f * u, A(Accent1, 15));

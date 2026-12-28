@@ -19,6 +19,9 @@ interface própria, com capas, sons e suporte a controle.
 
 ## Telas
 
+- **F7** prepara o PC para a TV, uma vez só: o Sunshine passa a ligar com o Windows e
+  "Noah Play" aparece no Moonlight. Trocar o Noah de pasta não quebra o atalho.
+- Fechar o Noah encerra a transmissão. Abrir de novo com ele aberto só traz a janela.
 - **F4** escolhe o monitor, a TV ou o projetor conectado.
 - O Noah adapta a interface à tela sem alterar a resolução do Windows ou os
   gráficos dos jogos.

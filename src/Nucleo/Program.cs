@@ -1,6 +1,7 @@
 // ============================================================
 // NOAH PLAY - ponto de entrada
 // Uso normal: NoahPlay.exe
+// Pela TV:    NoahTV.exe --tv (chamado pelo Sunshine; ver Tv.cs)
 // Diagnostico: NoahPlay.exe --scan relatorio.txt
 // ============================================================
 using System;
@@ -14,9 +15,11 @@ namespace NoahPlay
     static class Program
     {
         [STAThread]
-        static void Main(string[] args)
+        static int Main(string[] args)
         {
             MigrateProfile();
+            if (args != null && args.Length > 0 && args[0] == "--tv") { Tv.RunFromTv(); return 0; }
+            if (args != null && args.Length > 2 && args[0] == "--configurar-sunshine") return Tv.Configure(args[1], args[2]);
             if (args != null && args.Length > 0 && args[0] == "--scan")
             {
                 string outPath = args.Length > 1 ? args[1] : Path.Combine(Path.GetTempPath(), "noah-scan.txt");
@@ -25,9 +28,11 @@ namespace NoahPlay
                 {
                     try { File.WriteAllText(outPath + ".erro.txt", ex.ToString()); } catch { }
                 }
-                return;
+                return 0;
             }
 
+            if (!Tv.ClaimSingleInstance()) return 0; // ja esta aberto: so vem para a frente
+            Tv.RefreshStub();
             try
             {
                 AppDomain.CurrentDomain.UnhandledException += delegate(object sender, UnhandledExceptionEventArgs ue)
@@ -55,6 +60,7 @@ namespace NoahPlay
                 try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "noah-erro.txt"), ex.ToString()); } catch { }
                 MessageBox.Show("Ocorreu um erro ao abrir o Noah Play:\n\n" + ex.Message, "Noah Play", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+            return 0;
         }
 
         static void MigrateProfile()
