@@ -19,7 +19,7 @@ namespace NoahPlay
         {
             MigrateProfile();
             if (args != null && args.Length > 0 && args[0] == "--tv") { Tv.RunFromTv(); return 0; }
-            if (args != null && args.Length > 2 && args[0] == "--configurar-sunshine") return Tv.Configure(args[1], args[2]);
+            if (args != null && args.Length > 3 && args[0] == "--configurar-sunshine") return Tv.Configure(args[1], args[2], args[3]);
             if (args != null && args.Length > 0 && args[0] == "--scan")
             {
                 string outPath = args.Length > 1 ? args[1] : Path.Combine(Path.GetTempPath(), "noah-scan.txt");
@@ -32,6 +32,7 @@ namespace NoahPlay
             }
 
             if (!Tv.ClaimSingleInstance()) return 0; // ja esta aberto: so vem para a frente
+            Tv.OpenedFromTv = args != null && args.Length > 0 && args[0] == Tv.FromTvArg;
             Tv.RefreshStub();
             try
             {
