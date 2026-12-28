@@ -94,7 +94,7 @@ namespace NoahPlay
             bool partial = chrome == chromeKey && !showHelp && !exitConfirm && !scanning;
             chromeKey = (showHelp || exitConfirm) ? "" : chrome;
             Rectangle area = partial
-                ? Rectangle.FromLTRB((int)(l.Grid.X - FocusRoom) - 2, (int)(l.Grid.Y - FocusRoom), (int)(l.Detail.Right + 4f * U), (int)Math.Ceiling(l.Grid.Bottom + FocusRoom))
+                ? Rectangle.FromLTRB((int)(l.Grid.X - FocusRoom) - 2, (int)(l.Detail.Y - FocusRoom), (int)(l.Detail.Right + 4f * U), (int)Math.Ceiling(l.Grid.Bottom + FocusRoom))
                 : new Rectangle(0, 0, pw, ph);
 
             using (Graphics cg = Graphics.FromImage(sceneCache))

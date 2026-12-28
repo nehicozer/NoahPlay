@@ -81,7 +81,7 @@ namespace NoahPlay
 
         class LayoutInfo
         {
-            public RectangleF Header, Tabs, Grid, Detail, Hints;
+            public RectangleF Header, Tabs, Recent, Grid, Detail, Hints;
             public int Cols, TileW, TileH;
             public float GapX, GapY, Margin;
         }
@@ -506,6 +506,7 @@ namespace NoahPlay
             l.GapY = 18f * u;
             l.TileW = (int)Math.Max(120, (gridW - (l.Cols - 1) * l.GapX) / l.Cols);
             l.TileH = (int)Math.Max(80, l.TileW * CoverRatio);
+            PlaceRecent(l);
             return l;
         }
 

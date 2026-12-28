@@ -25,8 +25,8 @@ interface própria, com capas, sons e suporte a controle.
 
 ## Continuar jogando
 
-- Quando sobra espaço embaixo da grade, aparecem os últimos 3 jogos abertos.
-- Aperte para baixo na última fileira para chegar neles e A (ou Enter) para abrir.
+- Os últimos 3 jogos abertos ficam em cima da grade, em todas as abas.
+- Aperte para cima na primeira fileira para chegar neles e A (ou Enter) para abrir.
 
 ## Sons
 

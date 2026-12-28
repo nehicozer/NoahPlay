@@ -15,6 +15,7 @@ namespace NoahPlay
         {
             tileHits.Clear();
             recentHits.Clear();
+            DrawRecent(g, l);
             if (viewGames.Count == 0) { DrawEmptyGrid(g, l); return; }
             bool inRecent = InRecent;
             GraphicsState state = g.Save();
@@ -33,7 +34,6 @@ namespace NoahPlay
                     tileHits.Add(new Hit { Rect = r, Index = i });
             }
             g.Restore(state);
-            DrawRecent(g, l);
             DrawScrollbar(g, l);
         }
 

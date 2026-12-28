@@ -1,7 +1,7 @@
 // ============================================================
 //  NOAH PLAY - faixa "Continuar jogando"
-//  Aparece embaixo da grade so quando sobra espaco. Mostra os
-//  ultimos jogos abertos e aceita controle, teclado e mouse.
+//  Fica em cima da grade, em todas as abas, com os ultimos jogos
+//  abertos. Aceita controle, teclado e mouse.
 // ============================================================
 using System;
 using System.Collections.Generic;
@@ -21,7 +21,7 @@ namespace NoahPlay
         List<Game> RecentGames(LayoutInfo l)
         {
             var list = new List<Game>();
-            if (viewGames.Count == 0 || RecentTop(l) < 0f) return list;
+            if (l.Recent.Height <= 0f) return list;
             foreach (Game g in allGames) if (g.LastPlayed > 0) list.Add(g);
             list.Sort(delegate(Game a, Game b)
             {
@@ -38,16 +38,19 @@ namespace NoahPlay
             return list.FindIndex(delegate(Game g) { return g.Id == recentId; });
         }
 
-        // y da faixa, encostada na base da grade; -1 quando nao ha espaco
-        float RecentTop(LayoutInfo l)
+        // Reserva a faixa no topo e deixa a grade com fileiras inteiras, terminando junto com o painel.
+        void PlaceRecent(LayoutInfo l)
         {
-            int rows = (viewGames.Count + l.Cols - 1) / l.Cols;
-            float used = rows * (l.TileH + l.GapY);
-            float need = 114f * U;
-            return l.Grid.Height - used >= need ? l.Grid.Bottom - need : -1f;
+            if (!allGames.Exists(delegate(Game g) { return g.LastPlayed > 0; })) return;
+            float u = U, step = l.TileH + l.GapY, total = l.Grid.Height;
+            int rows = (int)Math.Floor((total - 126f * u + l.GapY) / step);
+            if (rows < 1) return; // tela baixa demais: fica so a grade
+            float strip = Math.Min(total - (rows * step - l.GapY), 160f * u);
+            l.Recent = new RectangleF(l.Grid.X, l.Grid.Y, l.Grid.Width, strip - l.GapY);
+            l.Grid = new RectangleF(l.Grid.X, l.Grid.Y + strip, l.Grid.Width, rows * step - l.GapY);
         }
 
-        // Trata o direcional entre a grade e a faixa. Devolve true quando ja resolveu o movimento.
+        // Trata o direcional entre a faixa e a grade. Devolve true quando ja resolveu o movimento.
         bool MoveRecent(int dx, int dy, LayoutInfo l)
         {
             var list = RecentGames(l);
@@ -55,12 +58,17 @@ namespace NoahPlay
             if (index < 0)
             {
                 recentId = "";
-                bool lastRow = selected / l.Cols == (viewGames.Count - 1) / l.Cols;
-                if (dy <= 0 || !lastRow || list.Count == 0) return false;
-                recentId = list[Math.Min(selected % l.Cols, list.Count - 1)].Id;
+                if (dy >= 0 || selected >= l.Cols || list.Count == 0) return false;
+                recentId = list[Math.Min(selected, list.Count - 1)].Id;
                 return true;
             }
-            if (dy < 0) recentId = "";
+            if (dy > 0)
+            {
+                if (viewGames.Count == 0) return true;
+                recentId = "";
+                selected = Math.Min(index, viewGames.Count - 1);
+                UpdateScrollTarget(l);
+            }
             else if (dx != 0) recentId = list[Math.Max(0, Math.Min(list.Count - 1, index + dx))].Id;
             return true;
         }
@@ -70,7 +78,7 @@ namespace NoahPlay
             recentHits.Clear();
             var list = RecentGames(l);
             if (list.Count == 0) return;
-            float u = U, top = RecentTop(l);
+            float u = U, top = l.Recent.Y;
             int focus = RecentIndex(list);
 
             DrawText(g, "CONTINUAR JOGANDO", F("Segoe UI", 12f * u, FontStyle.Bold), Mix(Accent1, Color.White, 0.35f),
@@ -78,7 +86,7 @@ namespace NoahPlay
             using (var line = new LinearGradientBrush(new RectangleF(l.Grid.X, top, Math.Max(4f, l.Grid.Width), 20f * u), A(Accent1, 110), A(Accent1, 0), 0f))
                 g.FillRectangle(line, l.Grid.X + 170f * u, top + 10f * u, l.Grid.Width - 170f * u, Math.Max(1f, 1f * u));
 
-            float h = 84f * u, y = top + 28f * u;
+            float y = top + 28f * u, h = l.Recent.Bottom - y;
             for (int i = 0; i < list.Count; i++)
             {
                 Game game = list[i];
