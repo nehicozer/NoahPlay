@@ -476,15 +476,15 @@ namespace NoahPlay
             float w = W, h = H, u = U;
             var l = new LayoutInfo();
             l.Margin = 56f * u;
-            float contentTop = 176f * u;
+            float contentTop = 184f * u;
             float hintH = 46f * u;
             float contentBottom = h - hintH - 26f * u; // sobra para o contorno do jogo selecionado
             float detailW = Math.Max(380f * u, Math.Min(w * 0.315f, 660f * u));
             float gap = 26f * u;
             float gridW = Math.Max(200f, w - l.Margin * 2 - detailW - gap);
             float gridH = Math.Max(150f, contentBottom - contentTop);
-            l.Header = new RectangleF(l.Margin, 18f * u, w - l.Margin * 2, 92f * u);
-            l.Tabs = new RectangleF(l.Margin, 118f * u, gridW, 44f * u);
+            l.Header = new RectangleF(l.Margin, 20f * u, w - l.Margin * 2, 104f * u);
+            l.Tabs = new RectangleF(l.Margin, 126f * u, gridW, 44f * u);
             l.Grid = new RectangleF(l.Margin, contentTop, gridW, gridH);
             l.Detail = new RectangleF(w - l.Margin - detailW, contentTop, detailW, gridH);
             l.Hints = new RectangleF(l.Margin, h - hintH - 10f * u, w - l.Margin * 2, hintH);

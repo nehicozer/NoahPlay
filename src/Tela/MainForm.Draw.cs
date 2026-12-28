@@ -368,35 +368,88 @@ namespace NoahPlay
             // para o cache (fica por baixo do escurecido); fora disso e animado por cima.
             if (showHelp || exitConfirm) DrawHeaderLogo(g, l);
 
-            // chips: linha 1 (hora, Sunshine, controle)
+            // linha 1: relogio em destaque
+            float left = DrawClock(g, l.Header.Right, l.Header.Y) - 12f * u;
+            float limit = HeaderLogoRect(l).Right + 24f * u;
+
+            // linha 2: demais informacoes, todas do mesmo tamanho
+            float h = 30f * u, y = l.Header.Bottom - h, upperY = l.Header.Y + (62f * u - h) / 2f;
+            var font = F("Segoe UI", 12.5f * u, FontStyle.Bold);
             float right = l.Header.Right;
-            float y1 = l.Header.Y + 2f * u, h1 = 34f * u;
-            var pt = new CultureInfo("pt-BR");
-            DateTime nowDt = DateTime.Now;
-            string day = nowDt.ToString("ddd", pt).TrimEnd('.');
-            string mon = nowDt.ToString("MMM", pt).TrimEnd('.');
-            string clock = nowDt.ToString("HH:mm") + " · " + day + ", " + nowDt.Day + " " + mon;
-
-            right = DrawChip(g, pad.Connected ? "Controle conectado" : "Controle: teclado", pad.Connected ? Good : Color.FromArgb(140, 152, 192), right, y1, h1, false);
-            right = DrawChip(g, sunshineOn ? "Sunshine ligado" : "Sunshine desligado", sunshineOn ? Good : Warn, right, y1, h1, !sunshineOn);
-            right = DrawChip(g, clock, Accent1, right, y1, h1, false);
-
-            // chips: linha 2 (discos + status de varredura)
-            float y2 = l.Header.Y + 46f * u, h2 = 30f * u;
-            right = l.Header.Right;
-            if (scanning && viewGames.Count > 0)
-            {
-                float pulse = 0.55f + 0.45f * (float)Math.Sin(time * 5f);
-                right = DrawChip(g, artLoading ? "Carregando capas..." : "Procurando jogos...", A(Accent1, (int)(120 + 135 * pulse)), right, y2, h2, false);
-            }
             for (int i = Scanner.DriveList.Count - 1; i >= 0; i--)
             {
                 DriveMeta dm = Scanner.DriveList[i];
                 Color dot = dm.Known ? (dm.IsSsd ? Accent1 : Warn) : Color.FromArgb(140, 152, 192);
-                float need = ChipWidth(g, dm.ChipText(), F("Segoe UI", 12.5f * u, FontStyle.Bold), true);
-                if (right - need < HeaderLogoRect(l).Right + 24f * u) break;
-                right = DrawChip(g, dm.ChipText(), dot, right, y2, h2, false);
+                HeaderChip(g, dm.ChipText(), dot, false, font, limit, y, upperY, h, ref right, ref left);
             }
+            HeaderChip(g, pad.Connected ? "Controle conectado" : "Controle: teclado", pad.Connected ? Good : Color.FromArgb(140, 152, 192), false, font, limit, y, upperY, h, ref right, ref left);
+            HeaderChip(g, sunshineOn ? "Sunshine ligado" : "Sunshine desligado", sunshineOn ? Good : Warn, !sunshineOn, font, limit, y, upperY, h, ref right, ref left);
+            if (scanning && viewGames.Count > 0)
+            {
+                float pulse = 0.55f + 0.45f * (float)Math.Sin(time * 5f);
+                HeaderChip(g, artLoading ? "Carregando capas..." : "Procurando jogos...", A(Accent1, (int)(120 + 135 * pulse)), false, font, limit, y, upperY, h, ref right, ref left);
+            }
+        }
+
+        // Coloca na linha de baixo; se nao couber (muitos discos), vai para o lado do relogio.
+        void HeaderChip(Graphics g, string text, Color dot, bool accent, Font font, float limit, float y, float upperY, float h, ref float right, ref float upperRight)
+        {
+            float need = ChipWidth(g, text, font, true);
+            if (right - need >= limit) right = DrawChip(g, text, dot, right, y, h, accent);
+            else if (upperRight - need >= limit) upperRight = DrawChip(g, text, dot, upperRight, upperY, h, accent);
+        }
+
+        int clockMinute = -1;
+
+        // Relogio: hora grande no degrade da skin, com o dia da semana e a data ao lado.
+        // Devolve o x da borda esquerda.
+        float DrawClock(Graphics g, float right, float top)
+        {
+            float u = U;
+            DateTime now = DateTime.Now;
+            clockMinute = now.Minute;
+            var pt = new CultureInfo("pt-BR");
+            string hour = now.ToString("HH:mm");
+            string week = now.ToString("dddd", pt);
+            week = char.ToUpper(week[0], pt) + week.Substring(1);
+            string date = now.Day + " de " + now.ToString("MMMM", pt);
+            Font hourFont = F("Segoe UI", 46f * u, FontStyle.Bold);
+            Font weekFont = F("Segoe UI", 17f * u, FontStyle.Bold);
+            Font dateFont = F("Segoe UI", 14f * u, FontStyle.Regular);
+            float hourW = TextW(g, hour, hourFont) + 4f * u;
+            float textW = Math.Max(TextW(g, week, weekFont), TextW(g, date, dateFont)) + 4f * u;
+            float side = 20f * u, gap = 16f * u, height = 62f * u;
+            float width = side + textW + gap * 2f + hourW + side;
+            var r = new RectangleF(right - width, top, width, height);
+
+            // placa com brilho leve na cor da skin
+            FillRound(g, RectangleF.Inflate(r, 4f * u, 4f * u), 20f * u, A(Accent1, 14));
+            using (var path = Round(r, 16f * u))
+            using (var fill = new LinearGradientBrush(new RectangleF(r.X - 1f, r.Y - 1f, r.Width + 2f, r.Height + 2f), A(Accent1, 16), A(Accent1, 58), 0f))
+            using (var line = new LinearGradientBrush(new RectangleF(r.X - 2f, r.Y - 2f, r.Width + 4f, r.Height + 4f), A(Accent2, 90), A(Accent1, 215), 0f))
+            using (var pen = new Pen(line, Math.Max(1f, 1.4f * u)))
+            {
+                g.FillPath(fill, path);
+                g.DrawPath(pen, path);
+            }
+
+            float x = r.X + side;
+            DrawText(g, week, weekFont, Color.FromArgb(250, 244, 248, 255), new RectangleF(x, r.Y + 9f * u, textW, 24f * u), StringAlignment.Far, StringAlignment.Center, true);
+            DrawText(g, date, dateFont, Mix(Accent1, Color.White, 0.45f), new RectangleF(x, r.Y + 32f * u, textW, 20f * u), StringAlignment.Far, StringAlignment.Center, true);
+            x += textW + gap;
+            using (var pen = new Pen(A(Accent1, 170), Math.Max(1f, 2f * u)))
+                g.DrawLine(pen, x, r.Y + 14f * u, x, r.Bottom - 14f * u);
+            x += gap;
+            var hr = new RectangleF(x, r.Y, hourW, r.Height);
+            using (var brush = new LinearGradientBrush(new RectangleF(hr.X, hr.Y, Math.Max(4f, hr.Width), hr.Height), Color.White, Mix(Accent1, Color.White, 0.12f), 90f))
+            using (var sf = new StringFormat(StringFormat.GenericTypographic))
+            {
+                sf.Alignment = StringAlignment.Center;
+                sf.LineAlignment = StringAlignment.Center;
+                sf.FormatFlags |= StringFormatFlags.NoWrap | StringFormatFlags.NoClip;
+                g.DrawString(hour, hourFont, brush, hr, sf);
+            }
+            return r.X;
         }
 
         // ================= abas de categoria =================

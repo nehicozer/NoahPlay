@@ -152,7 +152,7 @@ namespace NoahPlay
                     for (int row = 0; row < rows; row++)
                     {
                         int y = r.Y + row * (tileH + gap);
-                        float travel = (float)(LogoSeconds * step * (0.45 + 0.08 * (row % 3))) * (row % 2 == 0 ? 1f : -1f)
+                        float travel = (float)(LogoSeconds * step * (0.28 + 0.05 * (row % 3))) * (row % 2 == 0 ? 1f : -1f)
                             + row * step * 0.37f;
                         int shift = (int)Math.Floor(travel / step);
                         float offset = travel - shift * step;
@@ -231,6 +231,8 @@ namespace NoahPlay
             if (IsDisposed || !Visible || WindowState == System.Windows.Forms.FormWindowState.Minimized) return;
             if (screenBuffered || fullCache == null || !HeaderLogoLive) return; // a tela inteira ja esta sendo animada
             if (!Focused && (!TopMost || launching != null)) return;
+            // sem foco (ex.: TV ao lado) o relogio tambem precisa virar o minuto
+            if (!Focused && DateTime.Now.Minute != clockMinute) { Invalidate(); return; }
             base.Invalidate(LogoArea());
         }
 
@@ -251,8 +253,8 @@ namespace NoahPlay
         RectangleF HeaderLogoRect(LayoutInfo l)
         {
             float u = U;
-            float h = 108f * u, w = h * MarkW / MarkH;
-            return new RectangleF((W - w) / 2f, 5f * u, w, h);
+            float h = 104f * u, w = h * MarkW / MarkH;
+            return new RectangleF((W - w) / 2f, l.Header.Y, w, h); // mesma altura do bloco do relogio
         }
 
         void DrawHeaderLogo(Graphics g, LayoutInfo l)
