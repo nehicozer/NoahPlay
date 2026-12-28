@@ -23,6 +23,11 @@ interface própria, com capas, sons e suporte a controle.
 - O Noah adapta a interface à tela sem alterar a resolução do Windows ou os
   gráficos dos jogos.
 
+## Continuar jogando
+
+- Quando sobra espaço embaixo da grade, aparecem os últimos 3 jogos abertos.
+- Aperte para baixo na última fileira para chegar neles e A (ou Enter) para abrir.
+
 ## Sons
 
 - Sons na abertura do app, ao trocar de jogo e de aba, abrir e fechar jogo, confirmar,

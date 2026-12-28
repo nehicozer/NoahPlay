@@ -212,7 +212,19 @@ namespace NoahPlay
             base.OnFormClosing(e);
         }
 
-        Game Current { get { return (selected >= 0 && selected < viewGames.Count) ? viewGames[selected] : null; } }
+        Game Current
+        {
+            get
+            {
+                if (recentId.Length > 0)
+                {
+                    var recent = RecentGames(GetLayout());
+                    int index = RecentIndex(recent);
+                    if (index >= 0) return recent[index];
+                }
+                return (selected >= 0 && selected < viewGames.Count) ? viewGames[selected] : null;
+            }
+        }
 
         static bool DetectSunshine()
         {
@@ -424,6 +436,7 @@ namespace NoahPlay
             }
             SortView();
             selected = 0;
+            recentId = "";
             if (!string.IsNullOrEmpty(keepId))
                 for (int i = 0; i < viewGames.Count; i++) if (viewGames[i].Id == keepId) { selected = i; break; }
             scrollY = 0; scrollTarget = 0;
@@ -554,8 +567,9 @@ namespace NoahPlay
         void MoveSelection(int dx, int dy, LayoutInfo l)
         {
             int before = selected;
-            MoveSelectionCore(dx, dy, l);
-            if (selected != before) Sfx("mover");
+            string recentBefore = recentId;
+            if (!MoveRecent(dx, dy, l)) MoveSelectionCore(dx, dy, l);
+            if (selected != before || recentId != recentBefore) Sfx("mover");
         }
 
         void MoveSelectionCore(int dx, int dy, LayoutInfo l)
@@ -1075,12 +1089,19 @@ namespace NoahPlay
             if (cursorHidden) ShowCursorNow();
             if (splashActive || InSplashGuard()) return;
             if (showHelp || exitConfirm || launching != null) return;
+            Game over = RecentAt(e.Location);
+            if (over != null)
+            {
+                if (over.Id != recentId) { recentId = over.Id; Invalidate(); }
+                return;
+            }
             for (int i = 0; i < tileHits.Count; i++)
             {
                 if (tileHits[i].Rect.Contains(e.X, e.Y))
                 {
-                    if (tileHits[i].Index != selected)
+                    if (tileHits[i].Index != selected || recentId.Length > 0)
                     {
+                        recentId = "";
                         selected = tileHits[i].Index;
                         UpdateScrollTarget(GetLayout());
                         Invalidate();
@@ -1119,9 +1140,22 @@ namespace NoahPlay
             {
                 if (th.Rect.Contains(e.Location)) { SetCategory(th.Category); return; }
             }
+            Game recent = RecentAt(e.Location);
+            if (recent != null)
+            {
+                long ticks = DateTime.Now.Ticks;
+                bool again = recent.Id == recentId && ticks - lastClickTicks < 4500000L;
+                recentId = recent.Id;
+                lastClickTicks = ticks;
+                if (e.Button == MouseButtons.Right) ToggleFavorite();
+                else if (e.Button == MouseButtons.Left && again) StartGame(recent);
+                Invalidate();
+                return;
+            }
             foreach (var th in tileHits)
             {
                 if (!th.Rect.Contains(e.Location)) continue;
+                recentId = "";
                 if (e.Button == MouseButtons.Right)
                 {
                     selected = th.Index;

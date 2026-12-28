@@ -63,7 +63,7 @@ namespace NoahPlay
             Game c = Current;
             int sw = (int)Math.Round(scrollY * 3f);
             int minute = now.Hour * 60 + now.Minute;
-            return ((int)Math.Round(W)) + "x" + ((int)Math.Round(H)) + "|" + selected + "|" + viewGames.Count + "|" + allGames.Count +
+            return ((int)Math.Round(W)) + "x" + ((int)Math.Round(H)) + "|" + selected + "|" + recentId + "|" + viewGames.Count + "|" + allGames.Count +
                 "|" + (scanning ? 1 : 0) + (artLoading ? 2 : 0) + (showHelp ? 4 : 0) + (exitConfirm ? 8 : 0) +
                 (pad.Connected ? 16 : 0) + (sunshineOn ? 32 : 0) + (launching != null ? 64 : 0) +
                 "|" + sw + "|" + minute + "|" + category + "|" + categories.Count + "|" + config.Favorites.Count +

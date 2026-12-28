@@ -14,7 +14,9 @@ namespace NoahPlay
         void DrawGrid(Graphics g, LayoutInfo l)
         {
             tileHits.Clear();
+            recentHits.Clear();
             if (viewGames.Count == 0) { DrawEmptyGrid(g, l); return; }
+            bool inRecent = InRecent;
             GraphicsState state = g.Save();
             // a area de recorte tem folga para o contorno do jogo selecionado aparecer inteiro
             RectangleF view = RectangleF.Inflate(l.Grid, FocusRoom, FocusRoom);
@@ -26,11 +28,12 @@ namespace NoahPlay
                 float y = l.Grid.Y + row * (l.TileH + l.GapY) - scrollY;
                 var r = new RectangleF(x, y, l.TileW, l.TileH);
                 if (r.Bottom < view.Top || r.Top > view.Bottom) continue;
-                DrawCard(g, viewGames[i], r, i == selected);
+                DrawCard(g, viewGames[i], r, i == selected && !inRecent);
                 if (r.Bottom > l.Grid.Top && r.Top < l.Grid.Bottom)
                     tileHits.Add(new Hit { Rect = r, Index = i });
             }
             g.Restore(state);
+            DrawRecent(g, l);
             DrawScrollbar(g, l);
         }
 
