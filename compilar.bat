@@ -16,7 +16,7 @@ if not exist "%CSC%" (
   /resource:assets\sons\fechar.wav,som_fechar.wav /resource:assets\sons\confirmar.wav,som_confirmar.wav /resource:assets\sons\voltar.wav,som_voltar.wav ^
   /resource:assets\sons\favoritar.wav,som_favoritar.wav /resource:assets\sons\aviso.wav,som_aviso.wav /resource:assets\sons\erro.wav,som_erro.wav ^
   src\Nucleo\Program.cs src\Nucleo\Log.cs src\Nucleo\Json.cs src\Nucleo\Game.cs src\Nucleo\Pad.cs src\Nucleo\Sounds.cs ^
-  src\Jogos\Scanner.cs src\Jogos\ScannerExtra.cs src\Jogos\WebArt.cs src\Jogos\ArtGen.cs ^
+  src\Jogos\Scanner.cs src\Jogos\ScannerExtra.cs src\Jogos\WebArt.cs src\Jogos\HdArt.cs src\Jogos\ArtGen.cs ^
   src\Tela\MainForm.cs src\Tela\MainForm.Launch.cs src\Tela\MainForm.Draw.cs src\Tela\MainForm.DrawGrid.cs src\Tela\MainForm.DrawLaunch.cs ^
   src\Tela\MainForm.Detail.cs src\Tela\MainForm.Overlays.cs src\Tela\MainForm.Help.cs src\Tela\MainForm.Splash.cs src\Tela\MainForm.Perf.cs ^
   src\Tela\MainForm.Noah.cs src\Tela\MainForm.Brand.cs src\Tela\MainForm.Logo.cs

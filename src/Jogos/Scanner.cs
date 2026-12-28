@@ -358,6 +358,14 @@ namespace NoahPlay
             return null;
         }
 
+        static volatile string steamDir = "";
+
+        // arte que o cliente da Steam ja guardou no PC (null se nao houver)
+        public static string SteamCacheArt(string appid, string name)
+        {
+            return steamDir.Length == 0 ? null : SteamArt(Path.Combine(steamDir, @"appcache\librarycache", appid), name);
+        }
+
         static void ScanSteam(List<Game> games)
         {
             string steam = null;
@@ -367,6 +375,7 @@ namespace NoahPlay
             if (string.IsNullOrEmpty(steam) || !Directory.Exists(steam)) steam = @"C:\Program Files (x86)\Steam";
             if (!Directory.Exists(steam)) return;
             steam = steam.Replace('/', '\\');
+            steamDir = steam;
 
             var libs = new List<string>();
             libs.Add(steam);

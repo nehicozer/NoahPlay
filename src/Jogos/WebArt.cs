@@ -106,6 +106,12 @@ namespace NoahPlay
             return null;
         }
 
+        static string HdCover(Game g)
+        {
+            string file = HdArt.PathFor(Key(g));
+            return File.Exists(file) ? file : null;
+        }
+
         public static string SetCustomCover(Game g, string source)
         {
             Directory.CreateDirectory(CustomArtDir);
@@ -124,7 +130,7 @@ namespace NoahPlay
             try
             {
                 Directory.CreateDirectory(CustomArtDir);
-                string art = CustomCover(g) ?? BundledRiotArt(g) ?? CatalogArt(g) ?? Chosen(g);
+                string art = CustomCover(g) ?? HdCover(g) ?? BundledRiotArt(g) ?? CatalogArt(g) ?? Chosen(g);
                 if (art == null) return;
                 g.BannerPath = art;
                 g.LogoPath = ""; // a capa ja traz o nome do jogo
@@ -182,6 +188,12 @@ namespace NoahPlay
         // baixa a arte de um jogo; devolve true se chegou algo novo
         public static bool Download(Game g)
         {
+            if (CustomCover(g) != null) return false;
+            try
+            {
+                if (HdArt.Download(g, Key(g), BundledRiotArt(g) ?? CatalogArt(g))) return true;
+            }
+            catch (Exception ex) { Log.Error("download da capa em alta resolucao", ex); }
             if (BundledRiotArt(g) != null || CatalogArt(g) != null) return false;
             try
             {
@@ -246,7 +258,7 @@ namespace NoahPlay
             finally { try { File.Delete(tmp); } catch (Exception ex) { Log.Error("salvar capa: remover temporario", ex); } }
         }
 
-        static string Norm(string s)
+        internal static string Norm(string s)
         {
             var sb = new StringBuilder();
             foreach (char c in (s ?? "").ToLowerInvariant()) if (char.IsLetterOrDigit(c)) sb.Append(c);

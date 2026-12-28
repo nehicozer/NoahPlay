@@ -34,6 +34,10 @@ interface própria, com capas, sons e suporte a controle.
 ## Jogos
 
 - O catálogo é usado ao detectar jogos instalados.
+- Capas em alta resolução são baixadas da Steam em segundo plano, uma vez por jogo
+  (`%APPDATA%\NoahPlay\CapasHD`). Se não houver, fica a capa do catálogo.
+- `catalogo/steam-ids.tsv` liga jogos de outras lojas ao número deles na Steam. O app
+  confere o nome antes de usar a arte.
 - **F6** permite escolher uma capa local para o jogo selecionado.
 - As capas Riot incluem VALORANT, League of Legends, Teamfight Tactics e
   Legends of Runeterra. Capas personalizadas continuam tendo prioridade.
