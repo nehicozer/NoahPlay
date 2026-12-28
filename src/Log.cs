@@ -1,7 +1,7 @@
 // ============================================================
 //  NOAH PLAY - log simples de erros (%APPDATA%\NoahPlay\log.txt)
 //  Guarda so data, contexto e mensagem tecnica da excecao.
-//  Nunca registre senhas, mensagens do chat ou dados do usuario.
+//  Nunca registre senhas, dados do usuario.
 // ============================================================
 using System;
 using System.IO;

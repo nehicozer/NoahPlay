@@ -93,7 +93,8 @@ namespace NoahPlay
             AutoScaleMode = AutoScaleMode.None;
             LoadSkin();
             config = AppConfig.Load();
-            LoadChatStore();
+            Sounds.Enabled = config.SoundOn;
+            Sounds.Volume = config.SoundVolume;
             try { Directory.CreateDirectory(config.CustomDir); } catch { }
             category = string.IsNullOrEmpty(config.LastCategory) ? "Todos" : config.LastCategory;
             Scanner.ProbeDrives();
@@ -166,10 +167,8 @@ namespace NoahPlay
         {
             base.OnResize(e);
             idleOnlyFrame = false;
-            chatOnlyFrame = false;
             ClearBackdropCaches();
             ClearFonts();
-            LayoutChatInput();
             try { UpdateScrollTarget(GetLayout()); } catch { }
             Invalidate();
         }
@@ -187,7 +186,6 @@ namespace NoahPlay
             lastMousePos = Cursor.Position;
             mousePosInit = true;
             lastFrameMs = frameClock.Elapsed.TotalMilliseconds;
-            if (chatOpen) { LayoutChatInput(); FocusChatInput(); }
             Invalidate();
         }
 
@@ -196,11 +194,9 @@ namespace NoahPlay
             config.LastCategory = category;
             config.LastSelected = Current != null ? Current.Id : "";
             config.Save();
-            SaveChatStore();
             DisposePaintBuffer();
             ClearBackdropCaches();
             try { if (timer != null) timer.Stop(); if (padTimer != null) padTimer.Stop(); } catch { }
-            try { if (chatInput != null) { chatInput.Dispose(); chatInput = null; } } catch { }
             ShowCursorNow();
             base.OnFormClosing(e);
         }
@@ -238,6 +234,7 @@ namespace NoahPlay
         void Toast(string msg)
         {
             toastText = msg ?? "";
+            if (toastText.IndexOf("não", StringComparison.OrdinalIgnoreCase) >= 0) Sfx("erro");
             toastStart = time;
             toastUntil = time + 3.4f;
         }
@@ -428,6 +425,7 @@ namespace NoahPlay
         {
             if (!categories.Contains(cat) || cat == category) return;
             category = cat;
+            Sfx("categoria");
             config.LastCategory = category;
             RebuildView(null);
             Toast(category + " - " + viewGames.Count + (viewGames.Count == 1 ? " jogo" : " jogos"));
@@ -447,6 +445,7 @@ namespace NoahPlay
             Game g = Current;
             if (g == null) return;
             g.Favorite = !g.Favorite;
+            Sfx("favoritar");
             if (g.Favorite) { config.Favorites[g.Id] = true; Toast("Favorito: " + g.Title); }
             else { config.Favorites.Remove(g.Id); Toast("Saiu dos favoritos: " + g.Title); }
             config.Save();
@@ -499,7 +498,40 @@ namespace NoahPlay
             scrollTarget = t;
         }
 
+        // sons so tocam com o Noah na frente (nunca por cima de um jogo)
+        void Sfx(string name)
+        {
+            if (Focused || (assist != null && assist.ContainsFocus)) Sounds.Play(name);
+        }
+
+        void ToggleSounds()
+        {
+            config.SoundOn = !config.SoundOn;
+            Sounds.Enabled = config.SoundOn;
+            config.Save();
+            Toast(config.SoundOn ? "Sons ligados" : "Sons desligados");
+            Sfx("confirmar");
+            Invalidate();
+        }
+
+        void ChangeVolume(int step)
+        {
+            config.SoundVolume = Math.Max(0, Math.Min(100, config.SoundVolume + step));
+            Sounds.Volume = config.SoundVolume;
+            config.Save();
+            Toast("Volume dos sons: " + config.SoundVolume + "%");
+            Sfx("confirmar");
+            Invalidate();
+        }
+
         void MoveSelection(int dx, int dy, LayoutInfo l)
+        {
+            int before = selected;
+            MoveSelectionCore(dx, dy, l);
+            if (selected != before) Sfx("mover");
+        }
+
+        void MoveSelectionCore(int dx, int dy, LayoutInfo l)
         {
             if (viewGames.Count == 0) return;
             if (dx != 0)
@@ -879,7 +911,6 @@ namespace NoahPlay
         void HandleButton(Pad.Btn b)
         {
             if (settingsDialog != null) { NavigateSettings(b); return; }
-            if (chatOpen) { HandleChatButton(b); return; }
             if (assist != null)
             {
                 assist.Navigate(b);
@@ -890,23 +921,17 @@ namespace NoahPlay
             if (WindowState == FormWindowState.Minimized) return;
             if (splashActive) { SkipSplash(); return; }
             if (InSplashGuard()) return;
-            // Start + X no controle abre o assistente direto (na biblioteca)
-            if (b == Pad.Btn.Ai)
-            {
-                if (launching == null && !showHelp && !exitConfirm) OpenChat("");
-                return;
-            }
             if (exitConfirm)
             {
                 if (b == Pad.Btn.A) { Close(); return; }
-                if (b == Pad.Btn.B || b == Pad.Btn.Start || b == Pad.Btn.Back) { exitConfirm = false; Invalidate(); }
+                if (b == Pad.Btn.B || b == Pad.Btn.Start || b == Pad.Btn.Back) { exitConfirm = false; Sfx("voltar"); Invalidate(); }
                 return;
             }
             if (showHelp)
             {
                 if (b == Pad.Btn.Y) { ChooseSkin(); return; }
                 if (b == Pad.Btn.X) { ChooseDisplay(); return; }
-                if (b == Pad.Btn.B || b == Pad.Btn.A || b == Pad.Btn.Start || b == Pad.Btn.Back) { showHelp = false; Invalidate(); }
+                if (b == Pad.Btn.B || b == Pad.Btn.A || b == Pad.Btn.Start || b == Pad.Btn.Back) { showHelp = false; Sfx("voltar"); Invalidate(); }
                 return;
             }
             if (launching != null)
@@ -939,13 +964,13 @@ namespace NoahPlay
                 case Pad.Btn.Left: MoveSelection(-1, 0, l); break;
                 case Pad.Btn.Right: MoveSelection(1, 0, l); break;
                 case Pad.Btn.A: StartGame(Current); break;
-                case Pad.Btn.B: exitConfirm = true; break;
+                case Pad.Btn.B: exitConfirm = true; Sfx("aviso"); break;
                 case Pad.Btn.X: ToggleFavorite(); break;
                 case Pad.Btn.Y: RefreshLibrary(); break;
                 case Pad.Btn.LB: CycleCategory(-1); break;
                 case Pad.Btn.RB: CycleCategory(1); break;
-                case Pad.Btn.Start: sunshineOn = DetectSunshine(); showHelp = true; break;
-                case Pad.Btn.Back: exitConfirm = true; break;
+                case Pad.Btn.Start: sunshineOn = DetectSunshine(); showHelp = true; Sfx("confirmar"); break;
+                case Pad.Btn.Back: exitConfirm = true; Sfx("aviso"); break;
             }
             Invalidate();
         }
@@ -953,17 +978,6 @@ namespace NoahPlay
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
-            // com o chat aberto, o teclado pertence a caixa de digitacao
-            if (chatOpen)
-            {
-                if (e.KeyCode == Keys.Escape || e.KeyCode == Keys.F2 || e.KeyCode == Keys.F1)
-                {
-                    CloseChat();
-                    e.Handled = true;
-                    e.SuppressKeyPress = true;
-                }
-                return;
-            }
             if (e.KeyCode == Keys.F3 && launching == null)
             {
                 ChooseSkin();
@@ -985,6 +999,15 @@ namespace NoahPlay
             {
                 ToggleSkipLauncher();
                 e.Handled = true; e.SuppressKeyPress = true; return;
+            }
+            if (launching == null && !exitConfirm && settingsDialog == null && assist == null)
+            {
+                bool handled = true;
+                if (e.KeyCode == Keys.M) ToggleSounds();
+                else if (e.KeyCode == Keys.Oemplus || e.KeyCode == Keys.Add) ChangeVolume(10);
+                else if (e.KeyCode == Keys.OemMinus || e.KeyCode == Keys.Subtract) ChangeVolume(-10);
+                else handled = false;
+                if (handled) { e.Handled = true; e.SuppressKeyPress = true; return; }
             }
             Pad.Btn? b = null;
             switch (e.KeyCode)
@@ -1011,32 +1034,11 @@ namespace NoahPlay
             }
         }
 
-        protected override void OnKeyPress(KeyPressEventArgs e)
-        {
-            base.OnKeyPress(e);
-            // "/" abre o assistente (como a barra de cima)
-            if (e.KeyChar == '/' && !chatOpen && !splashActive && !InSplashGuard() && settingsDialog == null &&
-                assist == null && !showHelp && !exitConfirm && (launching == null || launchPresented))
-            {
-                e.Handled = true;
-                OpenChat("");
-            }
-        }
-
         // ================= mouse (apoio para testar no PC) =================
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            if (chatOpen)
-            {
-                int oldHover = chatHover;
-                UpdateChatPointer(e.Location);
-                if (oldHover != chatHover) Invalidate();
-                return;
-            }
-            bool overBrand = !splashActive && launching == null && HeaderBrandRect(GetLayout()).Contains(e.Location);
-            if (overBrand != brandHover) { brandHover = overBrand; Invalidate(); }
             Point cp = Cursor.Position;
             if (!mousePosInit || cp == lastMousePos) return;
             lastMousePos = cp;
@@ -1063,7 +1065,6 @@ namespace NoahPlay
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
-            if (chatOpen) { HandleChatClick(e); return; }
             if (splashActive) { SkipSplash(); return; }
             if (InSplashGuard()) return;
             if (exitConfirm)
@@ -1081,12 +1082,6 @@ namespace NoahPlay
                 return;
             }
             LayoutInfo l = GetLayout();
-            // barra do assistente no topo da coluna de detalhes
-            if (e.Button == MouseButtons.Left && AiBarRect(l).Contains(e.Location))
-            {
-                OpenChat("");
-                return;
-            }
             if (playButtonRect.Contains(e.Location))
             {
                 if (e.Button == MouseButtons.Left) StartGame(Current);
@@ -1127,7 +1122,6 @@ namespace NoahPlay
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             base.OnMouseWheel(e);
-            if (chatOpen) { ScrollChat(e.Delta > 0 ? 1 : -1); return; }
             if (splashActive || InSplashGuard()) return;
             if (showHelp || exitConfirm || launching != null) return;
             MoveSelection(0, e.Delta > 0 ? -1 : 1, GetLayout());
@@ -1187,18 +1181,6 @@ namespace NoahPlay
             if (Math.Abs(scrollTarget - scrollY) > 0.4f) scrollY += (scrollTarget - scrollY) * Math.Min(1f, dt * 18f);
             else scrollY = scrollTarget;
 
-            // rolagem suave do chat (independe da rolagem da biblioteca)
-            bool chatMoving = false;
-            if (chatOpen)
-            {
-                if (Math.Abs(chatScrollTarget - chatScroll) > 0.4f)
-                {
-                    chatScroll += (chatScrollTarget - chatScroll) * Math.Min(1f, dt * 16f);
-                    chatMoving = true;
-                }
-                else chatScroll = chatScrollTarget;
-            }
-
             if (toastText.Length > 0 && time > toastUntil) toastText = "";
             if (!cursorHidden && !splashActive && time - lastMouseMove > 3.0f && !showHelp && !exitConfirm && launching == null && Focused)
             {
@@ -1209,14 +1191,12 @@ namespace NoahPlay
             bool fading = splashFadeAt >= 0f && time - splashFadeAt < SplashFadeSeconds;
             bool toastOn = toastText.Length > 0 && time < toastUntil + 0.1f;
             bool backgroundGame = launchPresented && launching != null && !closingGame && !Focused;
-            bool otherBusy = (brandHover && !splashActive && launching == null) || splashActive || (launching != null && !backgroundGame) || Math.Abs(scrollTarget - scrollY) > 0.4f || fading || toastOn;
-            bool chatAnim = chatOpen && (chatBusy || voiceBusy || chatMoving);
-            bool busy = otherBusy || chatAnim;
-            int want = (minimized || backgroundGame || (!Focused && !busy && !splashActive)) ? HiddenInterval : (busy ? ActiveInterval : ((chatOpen || !Focused) ? HiddenInterval : IdleInterval));
+            bool otherBusy = splashActive || (launching != null && !backgroundGame) || Math.Abs(scrollTarget - scrollY) > 0.4f || fading || toastOn;
+            bool busy = otherBusy;
+            int want = (minimized || backgroundGame || (!Focused && !busy && !splashActive)) ? HiddenInterval : (busy ? ActiveInterval : (!Focused ? HiddenInterval : IdleInterval));
             if (timer.Interval != want) timer.Interval = want;
 
-            screenBuffered = splashActive || otherBusy || chatOpen;
-            chatOnlyFrame = false;
+            screenBuffered = splashActive || otherBusy;
             if (!minimized && !backgroundGame)
             {
                 if (splashActive || otherBusy)
@@ -1224,12 +1204,6 @@ namespace NoahPlay
                     // animacoes da tela toda ou avisos: um quadro inteiro
                     idleOnlyFrame = false;
                     base.Invalidate();
-                }
-                else if (chatOpen)
-                {
-                    // so o painel do chat e redesenhado, por cima da cena ja pintada
-                    idleOnlyFrame = false;
-                    if (chatAnim) { chatOnlyFrame = true; base.Invalidate(ChatInvalidateRect()); }
                 }
                 else if (Focused)
                 {

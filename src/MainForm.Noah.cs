@@ -99,10 +99,6 @@ namespace NoahPlay
                 using (var bg = new LinearGradientBrush(area, Color.FromArgb(16, 29, 42), Color.FromArgb(12, 23, 35), 35f))
                     g.FillRectangle(bg, area);
                 DrawMiragePattern(g, w, h);
-                using (var emblem = MakeNPath(new RectangleF(w * 0.53f, h * 0.02f, w * 0.40f, h * 0.72f)))
-                using (var ink = new SolidBrush(Color.FromArgb(15, 225, 181, 105)))
-                using (var edge = new Pen(Color.FromArgb(24, 225, 181, 105), Math.Max(1f, h / 900f)))
-                { g.FillPath(ink, emblem); g.DrawPath(edge, emblem); }
             }
             else DrawFuturePattern(g, w, h);
         }

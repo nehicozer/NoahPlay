@@ -317,7 +317,6 @@ namespace NoahPlay
                     new string[] { "LB / RB / Q E", "Categoria" },
                     new string[] { "Start / H", "Ajuda e TV" },
                     new string[] { "F3 / F4", "Skin / Tela" },
-                    new string[] { "/ ou Start+X", "Assistente" },
                     new string[] { "B / Esc", "Sair" }
                 };
 

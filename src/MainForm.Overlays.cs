@@ -19,33 +19,13 @@ namespace NoahPlay
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics target = e.Graphics;
-            if (idleOnlyFrame && !screenBuffered) { PaintIdleStars(target); return; }
+            if (idleOnlyFrame && !screenBuffered) { PaintIdleStars(target); PaintIdleLogo(target); return; }
             int pw = Math.Max(1, ClientSize.Width), ph = Math.Max(1, ClientSize.Height);
             if (paintBuffer == null || paintBufferW != pw || paintBufferH != ph)
             {
                 DisposePaintBuffer();
                 paintBuffer = new Bitmap(pw, ph, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
                 paintBufferW = pw; paintBufferH = ph;
-            }
-            if (chatOpen && chatOnlyFrame)
-            {
-                Rectangle clip = ChatInvalidateRect();
-                if (fullCache != null && clip.Contains(e.ClipRectangle))
-                {
-                    using (Graphics bg = Graphics.FromImage(paintBuffer))
-                    {
-                        bg.SetClip(clip);
-                        bg.SmoothingMode = SmoothingMode.AntiAlias;
-                        bg.DrawImageUnscaled(fullCache, 0, 0);
-                        DrawSceneStars(bg);
-                        LayoutInfo l = GetLayout();
-                        DrawToast(bg, l); DrawChat(bg);
-                    }
-                    GraphicsState state = target.Save();
-                    target.SetClip(clip); target.DrawImageUnscaled(paintBuffer, 0, 0); target.Restore(state);
-                    return;
-                }
-                chatOnlyFrame = false;
             }
             using (Graphics bg = Graphics.FromImage(paintBuffer)) PaintScene(bg);
             target.DrawImageUnscaled(paintBuffer, 0, 0);
@@ -66,12 +46,10 @@ namespace NoahPlay
                 if (sceneCache != null) g.DrawImageUnscaled(sceneCache, 0, 0);
             }
             LayoutInfo l = GetLayout();
-            if (brandHover && !showHelp && !exitConfirm && launching == null) DrawBrandLight(g, HeaderBrandRect(l), U, true);
-            if (!chatOpen) DrawAiBarStatus(g, l);
+            if (HeaderLogoLive) DrawHeaderLogo(g, l);
             DrawToast(g, l);
             if (launching != null && (!launchPresented || closingGame)) DrawLaunchOverlay(g);
             DrawSplashFade(g);
-            if (chatOpen) DrawChat(g);
         }
         void DrawPanelBox(Graphics g, RectangleF p, float rad, Color glowColor)
         {

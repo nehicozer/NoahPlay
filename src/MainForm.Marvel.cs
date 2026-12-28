@@ -165,7 +165,6 @@ namespace NoahPlay
                 ? new RectangleF(cx - 320f*k, cy + (150f - 540f)*k, 640f*k, 634f*k)
                 : new RectangleF(cx + (465f - 960f) * k, cy + (150f - 540f) * k, 990f * k, 634f * k);
             DrawNLoader(g, wr, k, null, 20f, 9f, time); 
-            DrawBrandLight(g, wr, k, false);
             DrawNSparkles(g, wr, k);
 
             string status = SplashStatusText();
@@ -294,7 +293,6 @@ namespace NoahPlay
                 ? new RectangleF(cx - 310f*k, cy + (120f - 540f)*k, 620f*k, 596f*k)
                 : new RectangleF(cx + (495f - 960f) * k, cy + (120f - 540f) * k, 930f * k, 596f * k);
             DrawNLoader(g, wr, k, null, 34f, 14f, time); 
-            DrawBrandLight(g, wr, k, false); // o mesmo W da abertura, com todos os jogos
             DrawNSparkles(g, wr, k);
 
             LayerEntry le = EnsureLaunchLayer(gm, k, cx, cy);
@@ -452,35 +450,7 @@ namespace NoahPlay
 
         static GraphicsPath MakeNPath(RectangleF wr)
         {
-            var p = new GraphicsPath(FillMode.Alternate);
-            if (markSkin == 2)
-            {
-                p.StartFigure();
-                p.AddBezier(500, 0, 380, 245, 210, 444, 62, 603);
-                p.AddBezier(62, 603, 230, 551, 340, 470, 401, 361);
-                p.AddBezier(401, 361, 363, 470, 411, 550, 500, 590);
-                p.AddBezier(500, 590, 589, 550, 637, 470, 599, 361);
-                p.AddBezier(599, 361, 660, 470, 770, 551, 938, 603);
-                p.AddBezier(938, 603, 790, 444, 620, 245, 500, 0);
-                p.CloseFigure();
-            }
-            else if (markSkin == 6)
-            {
-                p.AddPolygon(new PointF[] { new PointF(90,80), new PointF(510,80), new PointF(405,245),
-                    new PointF(590,245), new PointF(450,390), new PointF(310,390), new PointF(190,220) });
-                p.AddPolygon(new PointF[] { new PointF(560,80), new PointF(945,80), new PointF(500,590),
-                    new PointF(570,355), new PointF(735,180), new PointF(495,180) });
-            }
-            else if (markSkin == 8)
-            {
-                p.AddPolygon(new PointF[] { new PointF(500,12), new PointF(960,310), new PointF(500,628), new PointF(40,310) });
-                p.AddPolygon(new PointF[] { new PointF(500,105), new PointF(815,310), new PointF(500,528), new PointF(185,310) });
-                p.AddPolygon(new PointF[] { new PointF(500,172), new PointF(602,310), new PointF(500,449), new PointF(398,310) });
-            }
-            else p.AddPolygon(NShape);
-            using (var transform = new Matrix(wr.Width/1000f, 0, 0, wr.Height/640f, wr.X, wr.Y))
-                p.Transform(transform);
-            return p;
+            return MarkShape(wr);
         }
         static void SetupChromeGraphics(Graphics g, int bx, int by)
         {

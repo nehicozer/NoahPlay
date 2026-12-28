@@ -17,7 +17,7 @@ namespace NoahPlay
     public partial class MainForm
     {
         // intervalos do timer de desenho (ms)
-        const int ActiveInterval = 15;   // animacoes (abertura, abrindo jogo, rolagem, avisos, chat)
+        const int ActiveInterval = 15;   // animacoes (abertura, abrindo jogo, rolagem, avisos)
         const int IdleInterval = 100;    // parado: estrelas e relogio a 10 quadros por segundo
         const int PadFast = 15;          // leitura do controle na biblioteca
         const int PadSlow = 50;          // leitura do controle com um jogo aberto
@@ -40,7 +40,6 @@ namespace NoahPlay
         new void Invalidate()
         {
             idleOnlyFrame = false;
-            chatOnlyFrame = false;
             if (timer != null && timer.Interval > ActiveInterval) timer.Interval = ActiveInterval;
             base.Invalidate();
         }
@@ -110,7 +109,6 @@ namespace NoahPlay
                 {
                     DrawHeader(cg, l);
                     DrawTabs(cg, l);
-                    if (launching == null) DrawAiBar(cg, l);
                 }
                 DrawGrid(cg, l);
                 DrawDetail(cg, l);
@@ -162,7 +160,6 @@ namespace NoahPlay
         // um unico quadro inteiro e refeito.
         int lastIdleMinute = -1;
         bool idleOnlyFrame = false;   // o proximo OnPaint e so a atualizacao das estrelas
-        bool chatOnlyFrame = false;   // o proximo OnPaint e so o painel do chat (por cima da cena)
 
         // copia GDI da cena em cache: deixa repor os retangulos das estrelas com BitBlt rapido
         // (sem recriar o buffer de tela inteira a cada quadro parado)
@@ -228,6 +225,7 @@ namespace NoahPlay
                 Rectangle rc = StarRect(stars[sceneStars[k]], cw, ch, u);
                 if (rc.Width > 0 && rc.Height > 0) base.Invalidate(rc);
             }
+            if (HeaderLogoLive) base.Invalidate(Rectangle.Round(RectangleF.Inflate(HeaderLogoRect(GetLayout()), 2f, 2f)));
         }
 
         // atualizacao barata do quadro parado: repoe somente os retangulos das
@@ -337,10 +335,9 @@ namespace NoahPlay
                 new RectangleF(p.X + 26f * u, p.Y + 46f * u, pw - 52f * u, 32f * u), StringAlignment.Near, StringAlignment.Center, true);
             float rowY = p.Y + 94f * u;
             DrawAssistantAction(g, p.X + 26f * u, rowY, pw - 52f * u, "A", "VOLTAR AO JOGO", "Fecha este menu");
-            DrawAssistantAction(g, p.X + 26f * u, rowY + 42f * u, pw - 52f * u, "Y", "FALAR COM O ASSISTENTE", "Abre o chat aqui dentro do app");
-            DrawAssistantAction(g, p.X + 26f * u, rowY + 84f * u, pw - 52f * u, "X", "ESCOLHER OUTRO JOGO", "Fecha o jogo atual. Salve antes!");
+            DrawAssistantAction(g, p.X + 26f * u, rowY + 42f * u, pw - 52f * u, "X", "ESCOLHER OUTRO JOGO", "Fecha o jogo atual. Salve antes!");
             DrawText(g, assistNote, F("Segoe UI", 11f * u, FontStyle.Bold), Warn,
-                new RectangleF(p.X + 26f * u, rowY + 128f * u, pw - 52f * u, 22f * u), StringAlignment.Near, StringAlignment.Center, true);
+                new RectangleF(p.X + 26f * u, rowY + 86f * u, pw - 52f * u, 22f * u), StringAlignment.Near, StringAlignment.Center, true);
         }
 
         // Seletor de jogos em uma janela independente sobre o jogo atual.
@@ -358,26 +355,6 @@ namespace NoahPlay
             readonly List<int> cardIndices = new List<int>();
             readonly Bitmap headerMark;
 
-            static Bitmap CreateHeaderMark(float u)
-            {
-                int width = Math.Max(16, (int)Math.Ceiling(56*u));
-                int height = Math.Max(12, (int)Math.Ceiling(36*u));
-                var bmp = new Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-                using (Graphics g = Graphics.FromImage(bmp))
-                {
-                    g.SmoothingMode = SmoothingMode.AntiAlias;
-                    RectangleF bounds = new RectangleF(3*u, 3*u, width-6*u, height-6*u);
-                    using (var path = MakeNPath(bounds))
-                    using (var fill = new System.Drawing.Drawing2D.LinearGradientBrush(bounds,
-                        Accent1, Accent2, 65f))
-                    using (var rim = new Pen(Color.FromArgb(205, 232, 255), Math.Max(0.7f, u)))
-                    {
-                        g.FillPath(fill, path);
-                        g.DrawPath(rim, path);
-                    }
-                }
-                return bmp;
-            }
             readonly Dictionary<Game, Bitmap> thumbnails = new Dictionary<Game, Bitmap>();
 
             Image Thumbnail(Game game, float maxWidth, float maxHeight)
@@ -431,7 +408,7 @@ namespace NoahPlay
                 };
                 Rectangle screen = Screen.FromHandle(main.gameWindow != IntPtr.Zero ? main.gameWindow : main.Handle).Bounds;
                 scale = Math.Max(0.45f, Math.Min(screen.Width / 1500f, screen.Height / 900f));
-                headerMark = CreateHeaderMark(scale);
+                headerMark = owner.CreateSmallLogo(Math.Max(16, (int)Math.Ceiling(56 * scale)), Math.Max(12, (int)Math.Ceiling(36 * scale)));
                 FormBorderStyle = FormBorderStyle.None;
                 StartPosition = FormStartPosition.Manual;
                 ShowInTaskbar = false;
@@ -465,7 +442,6 @@ namespace NoahPlay
             public void Navigate(Pad.Btn b)
             {
                 if (b == Pad.Btn.B || b == Pad.Btn.Back || b == Pad.Btn.Assistant) { owner.ReturnToCurrentGame(); return; }
-                if (b == Pad.Btn.Y || b == Pad.Btn.Ai) { owner.OpenChatFromAssistant(); return; }
                 if (b == Pad.Btn.A) { SelectGame(); return; }
                 if (b == Pad.Btn.X && owner.launching != null)
                 {
@@ -474,10 +450,12 @@ namespace NoahPlay
                     return;
                 }
                 if (games.Count == 0) return;
+                int before = index;
                 if (b == Pad.Btn.Left) index = Math.Max(0, index - 1);
                 if (b == Pad.Btn.Right) index = Math.Min(games.Count - 1, index + 1);
                 if (b == Pad.Btn.LB) index = Math.Max(0, index - Slots);
                 if (b == Pad.Btn.RB) index = Math.Min(games.Count - 1, index + Slots);
+                if (index != before) owner.Sfx("mover");
                 UpdateScrollTarget();
                 motion.Start();
                 Invalidate();
@@ -589,7 +567,7 @@ namespace NoahPlay
                         MainForm.DrawText(g, title, owner.F("Segoe UI", 24*u, FontStyle.Bold), TextMain,
                             new RectangleF(28*u, 198*u, Width-56*u, 38*u), StringAlignment.Near, StringAlignment.Center, true);
                     }
-                    MainForm.DrawText(g, "← →  Navegar     ·     A / Enter  Abrir     ·     Y  Assistente     ·     X  Encerrar jogo     ·     B / Esc  Voltar",
+                    MainForm.DrawText(g, "← →  Navegar     ·     A / Enter  Abrir     ·     X  Encerrar jogo     ·     B / Esc  Voltar",
                         owner.F("Segoe UI", 16*u, FontStyle.Regular), TextSub,
                         new RectangleF(28*u, 250*u, Width-56*u, 36*u), StringAlignment.Near, StringAlignment.Center, true);
                     MainForm.DrawText(g, "LB / RB  Percorrer jogos     ·     Ao trocar, o jogo atual será fechado.", owner.F("Segoe UI", 14*u, FontStyle.Regular), TextMuted,

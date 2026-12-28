@@ -16,16 +16,13 @@ namespace NoahPlay
             using (SolidBrush dim = new SolidBrush(Color.FromArgb(235, 4, 10, 22)))
                 g.FillRectangle(dim, 0, 0, W, H);
 
-            // A marca ocupa somente a parte superior, inclusive em telas menores.
-            float available = Math.Min(H * 0.43f, W * 0.54f);
-            float markW = Math.Min(W * 0.54f, available * 1.55f);
-            float markH = markW * 634f / 990f;
-            float markY = Math.Max(20f * k, H * 0.075f);
-            RectangleF mark = new RectangleF(cx - markW / 2f, markY, markW, markH);
-            DrawPremiumMark(g, mark, markW / 990f);
+            // Logo oficial na parte superior, inclusive em telas menores.
+            float logoH = Math.Min(H * 0.49f, W * 0.70f * LogoH / LogoW);
+            float logoTop = Math.Max(10f * k, H * 0.035f);
+            DrawNoahLogo(g, cx, logoTop, logoH);
 
             // Nome e informacoes abaixo da logo, nunca por cima dela.
-            float titleTop = Math.Max(mark.Bottom + 24f * k, H * 0.56f);
+            float titleTop = Math.Max(logoTop + logoH + 34f * k, H * 0.57f);
             float titleH = Math.Max(32f * k, H * 0.06f);
             string title = string.IsNullOrEmpty(gm.Title) ? "JOGO" : gm.Title.ToUpperInvariant();
             float titleSize = Math.Max(12f, 38f * k);

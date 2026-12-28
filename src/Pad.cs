@@ -11,7 +11,7 @@ namespace NoahPlay
 {
     public class Pad
     {
-        public enum Btn { None, Up, Down, Left, Right, A, B, X, Y, LB, RB, Start, Back, Assistant, Ai }
+        public enum Btn { None, Up, Down, Left, Right, A, B, X, Y, LB, RB, Start, Back, Assistant }
 
         [StructLayout(LayoutKind.Sequential)]
         struct XINPUT_GAMEPAD
@@ -44,7 +44,7 @@ namespace NoahPlay
         ushort prevButtons = 0;
         bool prevUp, prevDown, prevLeft, prevRight;
         DateTime nextUp, nextDown, nextLeft, nextRight;
-        bool pendingStart, pendingX;
+        bool pendingStart;
         uint slot = 0;
         DateTime nextScan, heldSince;
         public bool Connected = false;
@@ -99,7 +99,7 @@ namespace NoahPlay
             if (r != 0)
             {
                 Connected = false;
-                prevButtons = 0; prevUp = prevDown = prevLeft = prevRight = false; pendingStart = false; pendingX = false;
+                prevButtons = 0; prevUp = prevDown = prevLeft = prevRight = false; pendingStart = false;
                 return;
             }
             Connected = true;
@@ -112,22 +112,9 @@ namespace NoahPlay
                 prevButtons = b;
                 Check(pressed, 0x1000, Btn.A, edges);
                 Check(pressed, 0x2000, Btn.B, edges);
-                // Start + X (em qualquer ordem) abre o assistente (a IA).
-                // X sozinho continua marcando favorito, mas so age ao soltar,
-                // para dar tempo de apertar Start sem marcar o jogo sem querer.
-                bool xHeld = (b & 0x4000) != 0;
-                bool startHeld = (b & 0x0010) != 0;
-                if ((pressed & 0x4000) != 0)
-                {
-                    if (startHeld) { edges.Add(Btn.Ai); pendingStart = false; pendingX = false; }
-                    else pendingX = true;
-                }
-                if ((pressed & 0x0010) != 0)
-                {
-                    if (xHeld && pendingX) { edges.Add(Btn.Ai); pendingX = false; pendingStart = false; }
-                    else pendingStart = true;
-                }
-                if (pendingX && (released & 0x4000) != 0) { edges.Add(Btn.X); pendingX = false; }
+                Check(pressed, 0x4000, Btn.X, edges);
+                // Start age ao soltar, para nao abrir a ajuda ao fazer Start + Y
+                if ((pressed & 0x0010) != 0) pendingStart = true;
                 Check(pressed, 0x0100, Btn.LB, edges);
                 Check(pressed, 0x0200, Btn.RB, edges);
                 Check(pressed, 0x0020, Btn.Back, edges);

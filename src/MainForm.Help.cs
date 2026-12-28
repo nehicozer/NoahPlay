@@ -71,8 +71,9 @@ namespace NoahPlay
                 new string[] { "Setas / D-pad", "Andar pelos jogos" },
                 new string[] { "LB / RB / Q E", "Trocar de categoria" },
                 new string[] { "Start / H", "Abrir ou fechar esta ajuda" },
-                new string[] { "Start + Y / F2", "Seletor durante o jogo (Y abre o assistente)" },
-                new string[] { "/ ou Start + X", "Abrir o assistente (chat com voz e texto)" },
+                new string[] { "Start + Y / F2", "Menu rápido durante o jogo" },
+                new string[] { "M", Sounds.Enabled ? "Sons: ligados" : "Sons: desligados" },
+                new string[] { "+ / - ", "Volume dos sons: " + Sounds.Volume + "%" },
                 new string[] { "F3 / Y na ajuda", "Escolher skin" },
                 new string[] { "F4 / X na ajuda", "Escolher tela" },
                 new string[] { "F6", "Escolher capa local do jogo" },
@@ -96,7 +97,7 @@ namespace NoahPlay
             y += 4f * u;
 
             var noteFont = F("Segoe UI", 12.5f * u, FontStyle.Regular);
-            string note1 = "Mouse: clique para selecionar, clique duas vezes (ou no botão JOGAR) para abrir, botão direito marca favorito e a roda do mouse rola a lista. A barra acima dos detalhes ou a tecla / abrem o assistente.";
+            string note1 = "Mouse: clique para selecionar, clique duas vezes (ou no botão JOGAR) para abrir, botão direito marca favorito e a roda do mouse rola a lista.";
             y += DrawWrapped(g, note1, noteFont, TextSub, c1, y, colW) + 8f * u;
             string note2 = "Pode usar controle com fio ou sem fio (Xbox ou PC). Ele é reconhecido na hora — o teclado continua funcionando junto.";
             DrawWrapped(g, note2, noteFont, TextMuted, c1, y, colW);

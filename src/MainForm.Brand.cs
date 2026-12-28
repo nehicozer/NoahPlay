@@ -7,99 +7,6 @@ namespace NoahPlay
 {
     public partial class MainForm
     {
-        bool brandHover;
-
-        protected override void OnMouseLeave(EventArgs e)
-        {
-            base.OnMouseLeave(e);
-            if (brandHover) { brandHover = false; Invalidate(); }
-        }
-
-        RectangleF HeaderBrandRect(LayoutInfo l)
-        {
-            float u = U, cx = l.Margin + 25f*u, cy = l.Header.Y + 35f*u, r = 24f*u;
-            return new RectangleF(cx-r, cy-r, 2*r, 2*r);
-        }
-
-        struct BrandSegment
-        {
-            public PointF A, B;
-            public float Start, Length;
-        }
-
-        // Geometria normalizada, reutilizada para animar a luz sobre o contorno.
-        static readonly Dictionary<int, List<BrandSegment>> brandSegments = new Dictionary<int, List<BrandSegment>>();
-        static readonly Dictionary<int, float> brandLengths = new Dictionary<int, float>();
-
-        static List<BrandSegment> BrandSegments()
-        {
-            List<BrandSegment> result;
-            if (brandSegments.TryGetValue(markSkin, out result)) return result;
-            result = new List<BrandSegment>();
-            float total = 0;
-            using (var path = MakeNPath(new RectangleF(0, 0, 1000, 640)))
-            {
-                path.Flatten(null, 2f);
-                PointF[] points = path.PathPoints;
-                byte[] types = path.PathTypes;
-                PointF first = PointF.Empty, last = PointF.Empty;
-                for (int i = 0; i < points.Length; i++)
-                {
-                    if ((types[i] & 7) == 0) { first = last = points[i]; }
-                    else { AddBrandSegment(result, last, points[i], ref total); last = points[i]; }
-                    if ((types[i] & 128) != 0) AddBrandSegment(result, last, first, ref total);
-                }
-            }
-            brandSegments[markSkin] = result;
-            brandLengths[markSkin] = total;
-            return result;
-        }
-
-        static void AddBrandSegment(List<BrandSegment> list, PointF a, PointF b, ref float total)
-        {
-            float dx = b.X - a.X, dy = b.Y - a.Y;
-            float len = (float)Math.Sqrt(dx * dx + dy * dy);
-            if (len < 0.01f) return;
-            list.Add(new BrandSegment { A = a, B = b, Start = total, Length = len });
-            total += len;
-        }
-
-        static PointF BrandPoint(BrandSegment s, float distance, RectangleF r)
-        {
-            float t = Math.Max(0f, Math.Min(1f, (distance - s.Start) / s.Length));
-            return new PointF(r.X + (s.A.X + (s.B.X - s.A.X) * t) * r.Width / 1000f,
-                r.Y + (s.A.Y + (s.B.Y - s.A.Y) * t) * r.Height / 640f);
-        }
-
-        void DrawBrandLight(Graphics g, RectangleF r, float scale, bool hover)
-        {
-            if (r.Width < 8 || r.Height < 8) return;
-            var segments = BrandSegments();
-            float length = brandLengths[markSkin];
-            if (length <= 0) return;
-            float head = (time * (hover ? 0.34f : 0.19f) % 1f) * length;
-            float tail = length * (hover ? 0.22f : 0.13f);
-            Color light = markSkin == 2 ? Color.FromArgb(255, 226, 166) : Color.White;
-            using (var pen = new Pen(light, Math.Max(1f, (hover ? 3.0f : 2.1f) * scale)))
-            {
-                pen.StartCap = LineCap.Round; pen.EndCap = LineCap.Round;
-                for (int pass = 0; pass < 2; pass++)
-                {
-                    float end = head + (pass == 0 ? 0 : length);
-                    float start = end - tail;
-                    foreach (var s in segments)
-                    {
-                        float a = Math.Max(start, s.Start), b = Math.Min(end, s.Start + s.Length);
-                        if (b <= a) continue;
-                        float strength = 1f - (end - (a + b) * 0.5f) / tail;
-                        pen.Color = Color.FromArgb((int)(220 * Math.Max(0, strength)), light);
-                        g.DrawLine(pen, BrandPoint(s, a, r), BrandPoint(s, b, r));
-                    }
-                    if (head >= tail) break;
-                }
-            }
-        }
-
         static GraphicsPath MirageFrame(RectangleF r, float u, float inset)
         {
             r.Inflate(-inset, -inset);
@@ -178,10 +85,6 @@ namespace NoahPlay
                     g.DrawLine(grid, x, h * 0.08f, x - step * 0.45f, h * 0.08f);
                 }
             }
-            using (var mark = MakeNPath(new RectangleF(w * 0.58f, h * 0.08f, w * 0.36f, h * 0.65f)))
-            using (var fill = new SolidBrush(Color.FromArgb(12, Accent1)))
-            using (var edge = new Pen(Color.FromArgb(23, Accent1), Math.Max(1f, h/1000f)))
-            { g.FillPath(fill, mark); g.DrawPath(edge, mark); }
         }
     }
 }

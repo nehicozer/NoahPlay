@@ -348,43 +348,9 @@ namespace NoahPlay
         void DrawHeader(Graphics g, LayoutInfo l)
         {
             float u = U;
-            float cx = l.Margin + 25f * u, cy = l.Header.Y + 35f * u, R = 24f * u;
-
-            // Simbolo da skin ativa.
-            var srect = new RectangleF(cx - R, cy - R, R * 2f, R * 2f);
-            using (var path = MakeNPath(srect))
-            using (var br = new LinearGradientBrush(srect, Accent1, Accent3, 40f))
-            using (var rim = new Pen(markSkin == 2 ? Color.FromArgb(255, 225, 167) : Color.FromArgb(220, 245, 255), Math.Max(1f, 1.1f*u)))
-            {
-                g.FillPath(br, path);
-                g.DrawPath(rim, path);
-            }
-            if (markSkin == 2)
-            {
-                using (var line = new Pen(Color.FromArgb(120, 223, 181, 107), Math.Max(1f, u)))
-                {
-                    float x = l.Margin + 62f*u;
-                    g.DrawLine(line, x, cy + 36f*u, x + 118f*u, cy + 36f*u);
-                    g.DrawLine(line, x + 118f*u, cy + 36f*u, x + 128f*u, cy + 26f*u);
-                }
-            }
-
-            // titulo
-            var titleFont = F("Segoe UI", 43f * u, FontStyle.Bold);
-            string title = "NOAH PLAY";
-            float tx = l.Margin + 62f * u, ty = l.Header.Y + 2f * u;
-            float tw = TextW(g, title, titleFont);
-            using (var br = new LinearGradientBrush(new RectangleF(tx, ty, Math.Max(1f, tw + 6f), 60f * u), Accent1, Accent3, 0f))
-            {
-                var blend = new ColorBlend(3);
-                blend.Colors = new Color[] { Accent1, Accent2, Accent3 };
-                blend.Positions = new float[] { 0f, 0.52f, 1f };
-                br.InterpolationColors = blend;
-                g.DrawString(title, titleFont, br, tx, ty, StringFormat.GenericTypographic);
-            }
-            var subFont = F("Segoe UI", 12.5f * u, FontStyle.Regular);
-            DrawText(g, "Sua central de jogos — tudo em um só lugar", subFont, TextSub,
-                new RectangleF(tx + 2f * u, l.Header.Y + 62f * u, 560f * u, 24f * u), StringAlignment.Near, StringAlignment.Near, true);
+            // Somente o simbolo, bem no meio. Com a ajuda ou a confirmacao abertas ele vai
+            // para o cache (fica por baixo do escurecido); fora disso e animado por cima.
+            if (showHelp || exitConfirm) DrawHeaderLogo(g, l);
 
             // chips: linha 1 (hora, Sunshine, controle)
             float right = l.Header.Right;
@@ -412,7 +378,7 @@ namespace NoahPlay
                 DriveMeta dm = Scanner.DriveList[i];
                 Color dot = dm.Known ? (dm.IsSsd ? Accent1 : Warn) : Color.FromArgb(140, 152, 192);
                 float need = ChipWidth(g, dm.ChipText(), F("Segoe UI", 12.5f * u, FontStyle.Bold), true);
-                if (right - need < tx + tw + 30f * u) break;
+                if (right - need < HeaderLogoRect(l).Right + 24f * u) break;
                 right = DrawChip(g, dm.ChipText(), dot, right, y2, h2, false);
             }
         }

@@ -79,6 +79,8 @@ namespace NoahPlay
         public Dictionary<string, double[]> LaunchTimes = new Dictionary<string, double[]>();
         // Clicar automaticamente em JOGAR na janela do iniciador (ex.: launcher do Fallout 4).
         public bool SkipLauncher = true;
+        public bool SoundOn = true;
+        public int SoundVolume = 70;
 
         public string ConfigPath { get { return Path.Combine(Dir, "config.json"); } }
         public string CachePath { get { return Path.Combine(Dir, "cache.json"); } }
@@ -105,6 +107,10 @@ namespace NoahPlay
                         if (last != null) foreach (var kv in last) { try { c.LastPlayed[kv.Key] = (long)Math.Round(Convert.ToDouble(kv.Value, CultureInfo.InvariantCulture)); } catch { } }
                         c.LastSelected = Json.S(d, "lastSelected", "");
                         c.LastCategory = Json.S(d, "lastCategory", "Todos");
+                        object snd;
+                        if (d.TryGetValue("soundOn", out snd) && snd is bool) c.SoundOn = (bool)snd;
+                        if (d.TryGetValue("soundVolume", out snd) && snd != null)
+                        { try { c.SoundVolume = Math.Max(0, Math.Min(100, (int)Math.Round(Convert.ToDouble(snd, CultureInfo.InvariantCulture)))); } catch { } }
                         object sl;
                         if (d.TryGetValue("skipLauncher", out sl) && sl != null)
                         {
@@ -160,6 +166,8 @@ namespace NoahPlay
                 root["lastSelected"] = LastSelected ?? "";
                 root["lastCategory"] = LastCategory ?? "Todos";
                 root["skipLauncher"] = SkipLauncher;
+                root["soundOn"] = SoundOn;
+                root["soundVolume"] = SoundVolume;
                 var times = new Dictionary<string, object>();
                 foreach (var kv in LaunchTimes)
                 {

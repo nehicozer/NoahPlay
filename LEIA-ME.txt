@@ -9,26 +9,16 @@ F3 abre a escolha de aparencia.
 Disponiveis: Noah Verde, Noah Rosa, Noah Neon e Assassin's Creed Mirage.
 A opcao aleatoria sorteia uma dessas quatro a cada abertura.
 Preferencias antigas de skins removidas passam a usar a escolha aleatoria.
-Passe o mouse sobre a marca no cabecalho para ver o brilho do contorno.
+A logo (com as capas passando por dentro) e a mesma em todas as skins.
 
 TELAS
 F4 escolhe o monitor, a TV ou o projetor conectado.
 O Noah adapta a interface a tela sem alterar a resolucao do Windows
 ou os graficos dos jogos.
 
-ASSISTENTE (IA)
-Abra pelo botao acima dos detalhes, pela tecla / ou, no controle,
-por Start + X na biblioteca.
-No seletor do controle (Start + Y ou F2), aperte Y para abrir o assistente.
-Digite e envie por Enter ou pelo botao de enviar; clique no microfone para
-falar (voz em portugues do Brasil, precisa de microfone e da permissao em
-Configuracoes do Windows > Privacidade e seguranca > Microfone).
-As respostas usam o OpenCode configurado neste PC. Se o OpenCode estiver
-fechado, sem internet ou com o limite gratuito esgotado, o chat mostra um
-aviso amigavel sem fechar o app.
-No controle, dentro do chat: X liga/desliga o microfone, Y volta ao campo
-de texto, setas/LB/RB rolam as mensagens e Esc, B ou Start + X fecham.
-O historico fica em %APPDATA%\NoahPlay\chat.json.
+SONS
+M liga/desliga os sons; + e - ajustam o volume.
+Os sons so tocam com o Noah Play na frente, nunca por cima do jogo.
 
 JOGOS
 O catalogo e usado ao detectar jogos instalados.
@@ -37,13 +27,12 @@ As capas Riot incluem VALORANT, League of Legends, Teamfight Tactics e
 Legends of Runeterra. Capas personalizadas continuam tendo prioridade.
 
 COMPILAR
-compilar.bat usa o csc.exe que ja vem no .NET Framework 4.x do Windows 10/11,
-incluindo os metadados de voz do Windows (WinMetadata). Nao precisa instalar
+compilar.bat usa o csc.exe que ja vem no .NET Framework 4.x do Windows 10/11.
+Nao precisa instalar
 SDK, Visual Studio ou pacotes de terceiros.
 
 DESEMPENHO
 Parado na biblioteca, o app so repinta as estrelas enquanto a janela esta em uso.
-Com o chat aberto e sem atividade, ele nao redesenha a cena inteira.
 
 FONTES RIOT
 https://www.riotgames.com/en/press?category=riot-logos

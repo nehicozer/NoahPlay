@@ -8,17 +8,13 @@ if not exist "%CSC%" (
   pause
   exit /b 1
 )
-for %%I in ("%CSC%") do set "NETFX=%%~dpI"
 "%CSC%" /nologo /target:winexe /optimize+ /codepage:65001 /platform:anycpu /win32icon:noah.ico /win32manifest:noah.manifest /out:NoahPlay.exe ^
   /reference:System.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Management.dll /reference:System.Core.dll ^
-  /reference:"%WINDIR%\System32\WinMetadata\Windows.Foundation.winmd" ^
-  /reference:"%WINDIR%\System32\WinMetadata\Windows.Media.winmd" ^
-  /reference:"%WINDIR%\System32\WinMetadata\Windows.Globalization.winmd" ^
-  /reference:"%NETFX%\System.Runtime.WindowsRuntime.dll" /reference:"%NETFX%\System.Runtime.dll" ^
+  /resource:assets\noah_mark.png,noah_mark.png /resource:assets\noah_word.png,noah_word.png ^
   src\Log.cs src\Json.cs src\Game.cs src\Scanner.cs src\ScannerExtra.cs src\WebArt.cs src\ArtGen.cs src\Pad.cs ^
   src\MainForm.cs src\MainForm.Launch.cs src\MainForm.Draw.cs src\MainForm.DrawGrid.cs src\MainForm.Detail.cs ^
   src\MainForm.Overlays.cs src\MainForm.SplashRefined.cs src\MainForm.LaunchRefined.cs src\MainForm.Help.cs src\MainForm.Marvel.cs src\MainForm.Perf.cs src\MainForm.Noah.cs src\MainForm.Brand.cs ^
-  src\OpenCodeClient.cs src\VoiceInput.cs src\MainForm.Chat.cs src\Program.cs
+  src\MainForm.Logo.cs src\Sounds.cs src\Program.cs
 if errorlevel 1 (
   echo.
   echo ERRO ao compilar o Noah Play. Veja as mensagens acima.
