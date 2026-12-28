@@ -140,6 +140,11 @@ namespace NoahPlay
             padTimer.Interval = PadFast;
             padTimer.Tick += OnPadTick;
             padTimer.Start();
+            // a logo tem o proprio ritmo: anda sempre, mesmo com a biblioteca parada
+            logoTimer = new System.Windows.Forms.Timer();
+            logoTimer.Interval = LogoInterval;
+            logoTimer.Tick += OnLogoTick;
+            logoTimer.Start();
 
             splashArt = WebArt.LoadThumbs(); // o W ja abre com as capas
 
@@ -202,7 +207,7 @@ namespace NoahPlay
             config.Save();
             DisposePaintBuffer();
             ClearBackdropCaches();
-            try { if (timer != null) timer.Stop(); if (padTimer != null) padTimer.Stop(); } catch { }
+            try { if (timer != null) timer.Stop(); if (padTimer != null) padTimer.Stop(); if (logoTimer != null) logoTimer.Stop(); } catch { }
             ShowCursorNow();
             base.OnFormClosing(e);
         }
@@ -461,6 +466,11 @@ namespace NoahPlay
 
         // ================= navegacao =================
 
+        // formato das capas da Steam (616x353): cartao e painel usam o mesmo, sem sobra nas laterais
+        const float CoverRatio = 353f / 616f;
+        // quanto o contorno e o brilho do jogo selecionado passam do cartao
+        float FocusRoom { get { return 14f * U; } }
+
         LayoutInfo GetLayout()
         {
             float w = W, h = H, u = U;
@@ -468,7 +478,7 @@ namespace NoahPlay
             l.Margin = 56f * u;
             float contentTop = 176f * u;
             float hintH = 46f * u;
-            float contentBottom = h - hintH - 18f * u;
+            float contentBottom = h - hintH - 26f * u; // sobra para o contorno do jogo selecionado
             float detailW = Math.Max(380f * u, Math.Min(w * 0.315f, 660f * u));
             float gap = 26f * u;
             float gridW = Math.Max(200f, w - l.Margin * 2 - detailW - gap);
@@ -478,11 +488,11 @@ namespace NoahPlay
             l.Grid = new RectangleF(l.Margin, contentTop, gridW, gridH);
             l.Detail = new RectangleF(w - l.Margin - detailW, contentTop, detailW, gridH);
             l.Hints = new RectangleF(l.Margin, h - hintH - 10f * u, w - l.Margin * 2, hintH);
-            l.Cols = Math.Max(2, Math.Min(6, (int)Math.Round(gridW / (305f * u))));
+            l.Cols = 3;
             l.GapX = 18f * u;
             l.GapY = 18f * u;
             l.TileW = (int)Math.Max(120, (gridW - (l.Cols - 1) * l.GapX) / l.Cols);
-            l.TileH = (int)Math.Max(80, l.TileW * 0.60f);
+            l.TileH = (int)Math.Max(80, l.TileW * CoverRatio);
             return l;
         }
 

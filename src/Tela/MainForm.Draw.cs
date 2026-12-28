@@ -177,6 +177,25 @@ namespace NoahPlay
             g.DrawImage(img, dest, src, GraphicsUnit.Pixel);
         }
 
+        // Capa sem bordas nas laterais. Capas mais largas que o cartao aparecem inteiras, encostadas no
+        // topo: a sobra fica embaixo (reflexo da propria imagem), escondida pelo degrade do titulo.
+        static void CoverWhole(Graphics g, Image img, RectangleF dest)
+        {
+            float shape = (float)img.Width / Math.Max(1, img.Height);
+            float target = dest.Width / Math.Max(1f, dest.Height);
+            if (shape <= target * 1.03f) { Cover(g, img, dest); return; }
+            // artes panoramicas demais ainda perdem um pouco dos lados
+            float shown = Math.Min(shape, target * 1.25f);
+            float height = dest.Width / shown;
+            Cover(g, img, new RectangleF(dest.X, dest.Y, dest.Width, height));
+            GraphicsState state = g.Save();
+            g.SetClip(new RectangleF(dest.X, dest.Y + height - 1f, dest.Width, dest.Height - height + 1f), CombineMode.Intersect);
+            g.TranslateTransform(0f, 2f * (dest.Y + height) - 2f);
+            g.ScaleTransform(1f, -1f);
+            Cover(g, img, new RectangleF(dest.X, dest.Y, dest.Width, height));
+            g.Restore(state);
+        }
+
         static float TextW(Graphics g, string text, Font f)
         {
             if (string.IsNullOrEmpty(text)) return 0f;

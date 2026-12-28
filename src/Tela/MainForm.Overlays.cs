@@ -19,6 +19,8 @@ namespace NoahPlay
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics target = e.Graphics;
+            // so a logo pediu para ser redesenhada: nao mexe no resto da tela
+            if (!screenBuffered && fullCache != null && HeaderLogoLive && LogoArea().Contains(e.ClipRectangle)) { PaintIdleLogo(target); return; }
             if (idleOnlyFrame && !screenBuffered) { PaintIdleStars(target); PaintIdleLogo(target); return; }
             int pw = Math.Max(1, ClientSize.Width), ph = Math.Max(1, ClientSize.Height);
             if (paintBuffer == null || paintBufferW != pw || paintBufferH != ph)

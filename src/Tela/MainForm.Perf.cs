@@ -94,7 +94,7 @@ namespace NoahPlay
             bool partial = chrome == chromeKey && !showHelp && !exitConfirm && !scanning;
             chromeKey = (showHelp || exitConfirm) ? "" : chrome;
             Rectangle area = partial
-                ? Rectangle.FromLTRB((int)l.Grid.X - 2, (int)l.Grid.Y - 2, (int)(l.Detail.Right + 4f * U), (int)(l.Grid.Bottom + 3f * U))
+                ? Rectangle.FromLTRB((int)(l.Grid.X - FocusRoom) - 2, (int)(l.Grid.Y - FocusRoom), (int)(l.Detail.Right + 4f * U), (int)Math.Ceiling(l.Grid.Bottom + FocusRoom))
                 : new Rectangle(0, 0, pw, ph);
 
             using (Graphics cg = Graphics.FromImage(sceneCache))
@@ -225,7 +225,6 @@ namespace NoahPlay
                 Rectangle rc = StarRect(stars[sceneStars[k]], cw, ch, u);
                 if (rc.Width > 0 && rc.Height > 0) base.Invalidate(rc);
             }
-            if (HeaderLogoLive) base.Invalidate(Rectangle.Round(RectangleF.Inflate(HeaderLogoRect(GetLayout()), 2f, 2f)));
         }
 
         // atualizacao barata do quadro parado: repoe somente os retangulos das

@@ -15,16 +15,17 @@ namespace NoahPlay
         {
             tileHits.Clear();
             if (viewGames.Count == 0) { DrawEmptyGrid(g, l); return; }
-            float u = U;
             GraphicsState state = g.Save();
-            g.SetClip(l.Grid, CombineMode.Intersect);
+            // a area de recorte tem folga para o contorno do jogo selecionado aparecer inteiro
+            RectangleF view = RectangleF.Inflate(l.Grid, FocusRoom, FocusRoom);
+            g.SetClip(view, CombineMode.Intersect);
             for (int i = 0; i < viewGames.Count; i++)
             {
                 int row = i / l.Cols, col = i % l.Cols;
                 float x = l.Grid.X + col * (l.TileW + l.GapX);
                 float y = l.Grid.Y + row * (l.TileH + l.GapY) - scrollY;
                 var r = new RectangleF(x, y, l.TileW, l.TileH);
-                if (r.Bottom < l.Grid.Top - 2f * u || r.Top > l.Grid.Bottom + 2f * u) continue;
+                if (r.Bottom < view.Top || r.Top > view.Bottom) continue;
                 DrawCard(g, viewGames[i], r, i == selected);
                 if (r.Bottom > l.Grid.Top && r.Top < l.Grid.Bottom)
                     tileHits.Add(new Hit { Rect = r, Index = i });
@@ -48,7 +49,7 @@ namespace NoahPlay
 
         void DrawCard(Graphics g, Game game, RectangleF r, bool focus)
         {
-            int pad = (int)Math.Ceiling(12f * U) + 2;
+            int pad = (int)Math.Ceiling(FocusRoom) + 2;
             string key = game.Id + "|" + (int)r.Width + "x" + (int)r.Height + (focus ? "f" : "");
             CardEntry e;
             bool found = cardCache.TryGetValue(key, out e);
@@ -84,7 +85,7 @@ namespace NoahPlay
                 {
                     cg.InterpolationMode = InterpolationMode.HighQualityBicubic;
                     cg.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                    Cover(cg, img, new RectangleF(0, 0, w, h));
+                    CoverWhole(cg, img, new RectangleF(0, 0, w, h));
                 }
                 coverCache[img] = b;
             }
@@ -116,13 +117,8 @@ namespace NoahPlay
 
                 if (game.Banner != null)
                 {
-                    // Mantem a arte inteira visivel, inclusive logotipos nas bordas.
-                    Cover(g, game.Banner, r);
-                    using (var veil = new SolidBrush(Color.FromArgb(100, 10, 16, 29)))
-                        g.FillRectangle(veil, r);
-                    float fit = Math.Min(r.Width / game.Banner.Width, r.Height / game.Banner.Height);
-                    float iw = game.Banner.Width * fit, ih = game.Banner.Height * fit;
-                    g.DrawImage(game.Banner, r.X + (r.Width - iw) / 2f, r.Y + (r.Height - ih) / 2f, iw, ih);
+                    // a capa preenche o cartao inteiro, sem bordas (o cartao tem o formato dela)
+                    CoverWhole(g, game.Banner, RectangleF.Inflate(r, 1f, 1f));
                     float topH = r.Height * 0.30f;
                     using (var top = new LinearGradientBrush(new RectangleF(r.X, r.Y - 1f, r.Width, topH + 2f), Color.FromArgb(120, 4, 6, 18), Color.FromArgb(0, 4, 6, 18), 90f))
                         g.FillRectangle(top, r.X, r.Y, r.Width, topH);

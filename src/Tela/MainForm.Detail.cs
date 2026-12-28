@@ -104,12 +104,24 @@ namespace NoahPlay
             }
         }
 
+        // altura dos textos e do botao JOGAR: a capa usa o que sobra, sem empurrar o botao para fora
+        float DetailTextHeight(Graphics g, Game game, float cw)
+        {
+            float u = U;
+            int lines = TextW(g, game.Title, F("Segoe UI", 26f * u, FontStyle.Bold)) <= cw ? 1 : 2;
+            string desc = string.IsNullOrEmpty(game.Desc) ? DefaultDesc(game) : game.Desc;
+            float dh = Math.Min(120f * u, MeasureWrapped(g, desc, F("Segoe UI", 14.5f * u, FontStyle.Regular), cw));
+            float wh = Math.Min(60f * u, MeasureWrapped(g, WhereText(game), F("Segoe UI", 12.5f * u, FontStyle.Regular), cw));
+            // espacos fixos entre os textos (142) + dica, botao e folga da base (134)
+            return lines * 33f * u + dh + wh + 276f * u;
+        }
+
         void DrawDetailContent(Graphics g, RectangleF d, float rad, GraphicsPath card, Game game)
         {
             float u = U;
             float pad = 24f * u;
             float cw = d.Width - pad * 2f;
-            float bannerH = Math.Min(d.Width * 0.52f, d.Height * 0.34f);
+            float bannerH = Math.Min(d.Width * CoverRatio, d.Height - DetailTextHeight(g, game, cw));
             var bannerRect = new RectangleF(d.X, d.Y, d.Width, bannerH);
             Color seam = Mix(CardTop, CardBot, Clamp01(bannerH / d.Height));
             Color sc = SourceColor(game.Source);
@@ -121,12 +133,6 @@ namespace NoahPlay
             if (game.Banner != null)
             {
                 CachedCover(g, game.Banner, bannerRect);
-                using (var veil = new SolidBrush(Color.FromArgb(105, 10, 16, 29)))
-                    g.FillRectangle(veil, bannerRect);
-                float fit = Math.Min(bannerRect.Width / game.Banner.Width, bannerRect.Height / game.Banner.Height);
-                float iw = game.Banner.Width * fit, ih = game.Banner.Height * fit;
-                g.DrawImage(game.Banner, bannerRect.X + (bannerRect.Width - iw) / 2f,
-                    bannerRect.Y + (bannerRect.Height - ih) / 2f, iw, ih);
             }
             else
             {

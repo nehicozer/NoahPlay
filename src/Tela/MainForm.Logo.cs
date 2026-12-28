@@ -127,7 +127,8 @@ namespace NoahPlay
         }
 
         // Uma parte da logo: capas passando (linhas em sentidos alternados) + moldura.
-        void DrawLogoPart(Graphics g, bool word, RectangleF rect, int tileW, List<Bitmap> banners)
+        // whole = area da logo completa, para o neon passar por ela como uma peca so.
+        void DrawLogoPart(Graphics g, bool word, RectangleF rect, int tileW, List<Bitmap> banners, RectangleF whole)
         {
             Rectangle r = Rectangle.Round(rect);
             if (r.Width < 8 || r.Height < 8) return;
@@ -145,10 +146,13 @@ namespace NoahPlay
                 {
                     int step = tileW + gap;
                     int rows = r.Height / (tileH + gap) + 1;
+                    // logo pequena: posicao fracionada, para deslizar em vez de pular de pixel em pixel
+                    bool smooth = tileW < 60;
+                    if (smooth) g.InterpolationMode = InterpolationMode.Bilinear;
                     for (int row = 0; row < rows; row++)
                     {
                         int y = r.Y + row * (tileH + gap);
-                        float travel = time * step * (0.20f + 0.05f * (row % 3)) * (row % 2 == 0 ? 1f : -1f)
+                        float travel = (float)(LogoSeconds * step * (0.45 + 0.08 * (row % 3))) * (row % 2 == 0 ? 1f : -1f)
                             + row * step * 0.37f;
                         int shift = (int)Math.Floor(travel / step);
                         float offset = travel - shift * step;
@@ -157,14 +161,77 @@ namespace NoahPlay
                             int index = ((col - shift) + row * 7) % banners.Count;
                             if (index < 0) index += banners.Count;
                             Bitmap thumb = LogoThumb(banners[index], tileW, tileH);
-                            if (thumb != null) g.DrawImageUnscaled(thumb, r.X + (int)(col * step + offset), y);
+                            if (thumb == null) continue;
+                            if (smooth) g.DrawImage(thumb, r.X + col * step + offset, y, tileW, tileH);
+                            else g.DrawImageUnscaled(thumb, r.X + (int)(col * step + offset), y);
                         }
                     }
                 }
                 g.Restore(state);
+                Bitmap frame = ScaledFrame(word, r.Width, r.Height);
+                if (frame != null) g.DrawImageUnscaled(frame, r.X, r.Y);
+                DrawNeon(g, holes, whole, Math.Max(0.9f, tileW * 0.045f));
             }
-            Bitmap frame = ScaledFrame(word, r.Width, r.Height);
-            if (frame != null) g.DrawImageUnscaled(frame, r.X, r.Y);
+        }
+
+        const float NeonSeconds = 4.5f;         // tempo de uma volta do neon
+        const int LogoInterval = 33;            // logo do topo: cerca de 30 quadros por segundo
+        System.Windows.Forms.Timer logoTimer;
+
+        // relogio proprio da logo: nao depende do ritmo de desenho da biblioteca
+        double LogoSeconds { get { return frameClock.Elapsed.TotalSeconds; } }
+
+        // Neon discreto nas cores da skin: contorno fraco que respira + um brilho que atravessa a logo.
+        void DrawNeon(Graphics g, GraphicsPath outline, RectangleF whole, float unit)
+        {
+            double seconds = LogoSeconds;
+            float breath = 0.5f + 0.5f * (float)Math.Sin(seconds * 1.6);
+            float span = (whole.Width + whole.Height) * 1.15f;
+            float at = (float)(seconds / NeonSeconds % 1.0) * span;
+            // o brilho corre na diagonal; o gradiente se repete, entao nao ha corte na volta
+            var from = new PointF(whole.X + at * 0.8f, whole.Y + at * 0.6f);
+            var to = new PointF(from.X + span * 0.8f, from.Y + span * 0.6f);
+            Color hot = Mix(Accent1, Color.White, 0.55f);
+            GraphicsState state = g.Save();
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var pen = new Pen(A(Accent1, (int)(38 + 26 * breath)), unit * 1.3f))
+            {
+                pen.LineJoin = LineJoin.Round;
+                g.DrawPath(pen, outline);
+            }
+            float[] widths = { 6.5f, 3.4f, 1.4f };
+            int[] alphas = { 46, 88, 235 };
+            for (int k = 0; k < widths.Length; k++)
+                using (var brush = new LinearGradientBrush(from, to, Color.Transparent, Color.Transparent))
+                {
+                    var blend = new ColorBlend(7);
+                    blend.Positions = new float[] { 0f, 0.30f, 0.44f, 0.50f, 0.56f, 0.70f, 1f };
+                    blend.Colors = new Color[] { A(Accent1, 0), A(Accent1, 0), A(Accent1, alphas[k]), A(k == 2 ? hot : Accent1, alphas[k]),
+                        A(Accent2, alphas[k]), A(Accent2, 0), A(Accent1, 0) };
+                    brush.InterpolationColors = blend;
+                    brush.WrapMode = WrapMode.Tile;
+                    using (var pen = new Pen(brush, unit * widths[k]))
+                    {
+                        pen.LineJoin = LineJoin.Round;
+                        g.DrawPath(pen, outline);
+                    }
+                }
+            g.Restore(state);
+        }
+
+        Rectangle LogoArea()
+        {
+            float room = 2f + 3f * U;
+            return Rectangle.Round(RectangleF.Inflate(HeaderLogoRect(GetLayout()), room, room));
+        }
+
+        // Redesenha so a area da logo. Para com o app minimizado ou com um jogo na frente.
+        void OnLogoTick(object sender, EventArgs e)
+        {
+            if (IsDisposed || !Visible || WindowState == System.Windows.Forms.FormWindowState.Minimized) return;
+            if (screenBuffered || fullCache == null || !HeaderLogoLive) return; // a tela inteira ja esta sendo animada
+            if (!Focused && (!TopMost || launching != null)) return;
+            base.Invalidate(LogoArea());
         }
 
         // Logo completa (simbolo + NOAH) centralizada em cx.
@@ -174,8 +241,9 @@ namespace NoahPlay
             float left = cx - LogoW * s / 2f;
             int tile = (int)Math.Round(MarkW * s / 6f);
             var banners = LogoBanners();
-            DrawLogoPart(g, false, new RectangleF(left + MarkX * s, top, MarkW * s, MarkH * s), tile, banners);
-            DrawLogoPart(g, true, new RectangleF(left, top + WordY * s, LogoW * s, WordH * s), tile, banners);
+            var whole = new RectangleF(left, top, LogoW * s, LogoH * s);
+            DrawLogoPart(g, false, new RectangleF(left + MarkX * s, top, MarkW * s, MarkH * s), tile, banners, whole);
+            DrawLogoPart(g, true, new RectangleF(left, top + WordY * s, LogoW * s, WordH * s), tile, banners, whole);
         }
 
         // ================= simbolo no meio do topo da biblioteca =================
@@ -190,7 +258,7 @@ namespace NoahPlay
         void DrawHeaderLogo(Graphics g, LayoutInfo l)
         {
             RectangleF r = HeaderLogoRect(l);
-            DrawLogoPart(g, false, r, (int)Math.Round(r.Width / 3.4f), LogoBanners());
+            DrawLogoPart(g, false, r, (int)Math.Round(r.Width / 3.4f), LogoBanners(), r);
         }
 
         // a animacao do topo so roda com a biblioteca livre (sem janelas por cima)
@@ -206,7 +274,7 @@ namespace NoahPlay
         {
             if (!HeaderLogoLive || fullCache == null) return;
             LayoutInfo l = GetLayout();
-            Rectangle area = Rectangle.Round(RectangleF.Inflate(HeaderLogoRect(l), 2f, 2f));
+            Rectangle area = LogoArea();
             area.Intersect(new Rectangle(0, 0, fullCache.Width, fullCache.Height));
             if (area.Width <= 0 || area.Height <= 0) return;
             if (idleLogoBuffer == null || idleLogoBuffer.Size != area.Size)
@@ -232,7 +300,8 @@ namespace NoahPlay
             using (Graphics g = Graphics.FromImage(bmp))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                DrawLogoPart(g, false, new RectangleF((width - w) / 2f, 0, w, h), (int)(w / 2.6f), LogoBanners());
+                var r = new RectangleF((width - w) / 2f, 0, w, h);
+                DrawLogoPart(g, false, r, (int)(w / 2.6f), LogoBanners(), r);
             }
             return bmp;
         }

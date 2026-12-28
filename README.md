@@ -46,8 +46,9 @@ instalar SDK, Visual Studio ou pacotes de terceiros.
 
 ## Desempenho
 
-- Parado na biblioteca, o app só repinta as estrelas enquanto a janela está em
-  uso.
+- Parado na biblioteca, o app só repinta as estrelas e a logo.
+- A logo (capas passando e neon na cor da skin) para quando um jogo está na
+  frente ou o app está minimizado.
 
 ## Estrutura
 
