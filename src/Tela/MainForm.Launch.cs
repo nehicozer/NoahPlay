@@ -1309,9 +1309,10 @@ namespace NoahPlay
             launchSession = null;
             nextHandoffAttemptUtc = DateTime.MinValue;
             CloseAssist();
+            bool closedFromNoah = closeRequested != null; // o som ja tocou na hora do pedido
             closeRequested = null;
             gameWindow = IntPtr.Zero;
-            if (chooseOther) { chooseOther = false; SetCategory("Todos"); }
+            if (chooseOther) { chooseOther = false; SetCategory("Todos", false); }
             WindowState = FormWindowState.Normal;
             Bounds = Screen.FromControl(this).Bounds;
             WindowState = FormWindowState.Maximized;
@@ -1327,6 +1328,7 @@ namespace NoahPlay
             Game next = pendingGame;
             pendingGame = null;
             if (next != null) StartGame(next);
+            else if (!closedFromNoah) SfxGameClosed();
         }
 
         // ================= progresso por etapas =================

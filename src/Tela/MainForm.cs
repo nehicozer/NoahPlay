@@ -95,6 +95,7 @@ namespace NoahPlay
             config = AppConfig.Load();
             Sounds.Enabled = config.SoundOn;
             Sounds.Volume = config.SoundVolume;
+            Sounds.Preload();
             try { Directory.CreateDirectory(config.CustomDir); } catch { }
             category = string.IsNullOrEmpty(config.LastCategory) ? "Todos" : config.LastCategory;
             Scanner.ProbeDrives();
@@ -161,6 +162,7 @@ namespace NoahPlay
             Bounds = Screen.FromControl(this).Bounds;
             WindowState = FormWindowState.Maximized;
             Activate();
+            Sounds.Play("abertura");
         }
 
         protected override void OnResize(EventArgs e)
@@ -177,6 +179,8 @@ namespace NoahPlay
         {
             base.OnDeactivate(e);
             ShowCursorNow();
+            // o jogo assumiu a tela: o som do Noah some para nao tocar por cima dele
+            if (launching != null && launchPresented) Sounds.FadeOut(200);
         }
 
         protected override void OnActivated(EventArgs e)
@@ -186,6 +190,8 @@ namespace NoahPlay
             lastMousePos = Cursor.Position;
             mousePosInit = true;
             lastFrameMs = frameClock.Elapsed.TotalMilliseconds;
+            if (sfxOnReturn && DateTime.UtcNow < sfxOnReturnUntil) Sounds.Play("fechar");
+            sfxOnReturn = false;
             Invalidate();
         }
 
@@ -421,11 +427,11 @@ namespace NoahPlay
             Invalidate();
         }
 
-        void SetCategory(string cat)
+        void SetCategory(string cat, bool sound = true)
         {
             if (!categories.Contains(cat) || cat == category) return;
             category = cat;
-            Sfx("categoria");
+            if (sound) Sfx("categoria");
             config.LastCategory = category;
             RebuildView(null);
             Toast(category + " - " + viewGames.Count + (viewGames.Count == 1 ? " jogo" : " jogos"));
@@ -502,6 +508,17 @@ namespace NoahPlay
         void Sfx(string name)
         {
             if (Focused || (assist != null && assist.ContainsFocus)) Sounds.Play(name);
+        }
+
+        bool sfxOnReturn;
+        DateTime sfxOnReturnUntil;
+
+        // Som de fechar o jogo: toca ja, ou assim que o Noah voltar para a frente.
+        void SfxGameClosed()
+        {
+            sfxOnReturn = !Focused;
+            sfxOnReturnUntil = DateTime.UtcNow.AddSeconds(3);
+            if (Focused) Sounds.Play("fechar");
         }
 
         void ToggleSounds()
@@ -886,6 +903,7 @@ namespace NoahPlay
             closingGame = true;
             TopMost = true;
             Activate();
+            SfxGameClosed();
             Invalidate();
             var check = new System.Windows.Forms.Timer();
             check.Interval = 8000;

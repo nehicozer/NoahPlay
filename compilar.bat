@@ -11,6 +11,10 @@ if not exist "%CSC%" (
 "%CSC%" /nologo /target:winexe /optimize+ /codepage:65001 /platform:anycpu /win32icon:assets\noah.ico /win32manifest:assets\noah.manifest /out:NoahPlay.exe ^
   /reference:System.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Management.dll /reference:System.Core.dll ^
   /resource:assets\noah_mark.png,noah_mark.png /resource:assets\noah_word.png,noah_word.png ^
+  /resource:assets\sons\mover_1.wav,som_mover_1.wav /resource:assets\sons\mover_2.wav,som_mover_2.wav /resource:assets\sons\rapido.wav,som_rapido.wav ^
+  /resource:assets\sons\categoria.wav,som_categoria.wav /resource:assets\sons\abertura.wav,som_abertura.wav /resource:assets\sons\abrir.wav,som_abrir.wav ^
+  /resource:assets\sons\fechar.wav,som_fechar.wav /resource:assets\sons\confirmar.wav,som_confirmar.wav /resource:assets\sons\voltar.wav,som_voltar.wav ^
+  /resource:assets\sons\favoritar.wav,som_favoritar.wav /resource:assets\sons\aviso.wav,som_aviso.wav /resource:assets\sons\erro.wav,som_erro.wav ^
   src\Nucleo\Program.cs src\Nucleo\Log.cs src\Nucleo\Json.cs src\Nucleo\Game.cs src\Nucleo\Pad.cs src\Nucleo\Sounds.cs ^
   src\Jogos\Scanner.cs src\Jogos\ScannerExtra.cs src\Jogos\WebArt.cs src\Jogos\ArtGen.cs ^
   src\Tela\MainForm.cs src\Tela\MainForm.Launch.cs src\Tela\MainForm.Draw.cs src\Tela\MainForm.DrawGrid.cs src\Tela\MainForm.DrawLaunch.cs ^

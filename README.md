@@ -25,7 +25,9 @@ interface própria, com capas, sons e suporte a controle.
 
 ## Sons
 
-- Sons ao navegar, confirmar, voltar, trocar de categoria, favoritar e abrir jogo.
+- Sons na abertura do app, ao trocar de jogo e de aba, abrir e fechar jogo, confirmar,
+  voltar e favoritar. A rolagem rápida tem um som próprio, mais curto.
+- Um som por vez: o novo apaga o anterior, sem sobrepor.
 - **M** liga/desliga; **+** e **-** ajustam o volume.
 - Os sons só tocam com o Noah Play na frente, nunca por cima do jogo.
 
@@ -54,8 +56,9 @@ instalar SDK, Visual Studio ou pacotes de terceiros.
 | `src/Nucleo/` | Início do app, configuração, controle, sons e log |
 | `src/Jogos/` | Busca dos jogos instalados em cada loja e capas |
 | `src/Tela/` | Interface: biblioteca, detalhes, abertura dos jogos e skins |
-| `assets/` | Logo, ícone e manifesto (embutidos no executável) |
+| `assets/` | Logo, ícone, manifesto e sons (embutidos no executável) |
 | `catalogo/` | Índice e capas dos jogos (`riot/` tem as capas da Riot) |
+| `ferramentas/sons/` | Gerador dos sons (`gerar_sons.py --app` recria `assets/sons`) |
 | `compilar.bat` | Script de compilação |
 
 ## Fontes Riot

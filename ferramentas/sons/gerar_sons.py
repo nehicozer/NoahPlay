@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Gera os sons de interface do NoahPlay (macios, curtos, sem estalos).
 
-Uso: python3 gerar_sons.py <pasta de saida>
-Saida: um .wav por som (mono, 16 bits, 44,1 kHz) e demos para ouvir.
+Uso: python3 gerar_sons.py <pasta de saida>    um .wav por som (mono, 16 bits, 44,1 kHz) e demos para ouvir
+     python3 gerar_sons.py --app                 atualiza assets/sons, os sons que o app usa
 
 Tres "modelos" de som, cada um com personalidade propria:
   A = madeira e sinos   B = gotas e cristal   C = sintetizador macio
+Os sons F_ (e F1/F2, duas versoes do "toc") sao o modelo final, montado com as escolhas do Neto.
 Todos os niveis (pico em dBFS) ficam na tabela NIVEL, para ajustar o volume em um so lugar.
 """
 import os
@@ -227,7 +228,12 @@ def aba_C():
     y = 0.6 * sw + note(196, 0.2, 0.05, 0.01, WARM, slide=0.10)
     return finish(y, NIVEL["aba"], 2400)
 
-def abertura_C():
+ESTADO_C = None
+
+def abertura_C(final=True):
+    global ESTADO_C
+    if final:
+        ESTADO_C = rng.bit_generator.state
     dur = 2.6
     t = tvec(dur)
     pad = np.zeros_like(t)
@@ -240,9 +246,19 @@ def abertura_C():
     w = np.clip(t / 1.5, 0, 1)
     y = (lo * (1 - w) ** 2 + mid * 2 * w * (1 - w) + hi * w ** 2) * e
     y = y / np.max(np.abs(y)) * 0.6
+    sem = y.copy()
     place(y, note(440, 1.0, 0.30, 0.01, WARM), 1.45)
     place(y, note(659.25, 1.0, 0.30, 0.01, WARM), 1.60)
-    return finish(reverb(y, 0.6, 0.2), NIVEL["abertura"], 4500, 0.15)
+    estado = rng.bit_generator.state
+    com = reverb(y, 0.6, 0.2)
+    if final:
+        return finish(com, NIVEL["abertura"], 4500, 0.15)
+    # sem as duas notas do fim (escolha do Neto): mesma reverberacao do original, com 4 dB a mais
+    # porque eram as notas que davam o volume
+    rng.bit_generator.state = estado
+    sem = reverb(sem, 0.6, 0.2)
+    pico = lambda x: np.max(np.abs(lowpass(x, 4500)))
+    return finish(sem, NIVEL["abertura"] + 4 + 20 * np.log10(pico(sem) / pico(com)), 4500, 0.15)
 
 def abrir_C():
     y = np.zeros(int(SR * 1.5))
@@ -258,6 +274,46 @@ def fechar_C():
     place(y, note(440.0, 0.4, 0.14, 0.006, WARM), 0.14)
     place(y, note(220.0, 0.6, 0.2, 0.01, WARM), 0.28)
     return finish(reverb(y, 0.4, 0.16), NIVEL["fechar"], 3500, 0.1)
+
+
+# ============ MODELO FINAL: escolhas do Neto (28/12/2026) ============
+# abrir = A sem mudanca; abertura = C sem as duas notas do fim; o resto e novo: seco, curto e grave.
+
+def toc(f0, f1, dur, tau, clique, corpo, peak, lp):
+    """Batida seca: corpo grave que cai de f0 para f1 + um clique bem curto no ataque (seta de carro)."""
+    t = tvec(dur)
+    y = curve(lambda t: f1 + (f0 - f1) * np.exp(-t / 0.006), dur, tau, 0.0015, ((1, 1.0), (2, corpo), (3, corpo * 0.4)))
+    n = bandpass(np.random.default_rng(3).standard_normal(len(t)), 900, 2400) * np.exp(-t / 0.0025)
+    n *= np.minimum(1.0, t / 0.0008)
+    return finish(y + clique * n / np.max(np.abs(n)), peak, lp, 0.008)
+
+def fechar_final():
+    # "plun": uma nota so, que cai rapido para o grave
+    y = curve(lambda t: 105 + 150 * np.exp(-t / 0.030), 0.24, 0.055, 0.003, ((1, 1.0), (2, 0.35), (3, 0.12)))
+    return finish(y, NIVEL_FINAL["fechar"], 1800, 0.04)
+
+def aba_final():
+    y = curve(lambda t: 220 + 45 * (1 - np.exp(-t / 0.025)), 0.11, 0.028, 0.005, ((1, 1.0), (2, 0.30), (3, 0.10)))
+    return finish(y, NIVEL_FINAL["aba"], 1800, 0.02)
+
+NIVEL_FINAL = {"mover": -22, "rapido": -26, "aba": -20, "fechar": -18.5}
+
+def abertura_final():
+    rng.bit_generator.state = ESTADO_C  # mesmo ruido da abertura C que o Neto ouviu
+    return abertura_C(final=False)
+
+def sons_finais():
+    m, r = NIVEL_FINAL["mover"], NIVEL_FINAL["rapido"]
+    return {
+        # versao 1: seta de carro (mais seca); versao 2: mais redonda e grave
+        "F1_mover_1": toc(300, 205, 0.050, 0.010, 0.45, 0.35, m, 3200),
+        "F1_mover_2": toc(285, 192, 0.050, 0.010, 0.45, 0.35, m, 3200),
+        "F1_rapido": toc(300, 205, 0.032, 0.006, 0.35, 0.35, r, 2800),
+        "F2_mover_1": toc(230, 160, 0.060, 0.013, 0.15, 0.45, m, 2000),
+        "F2_mover_2": toc(218, 150, 0.060, 0.013, 0.15, 0.45, m, 2000),
+        "F2_rapido": toc(230, 160, 0.036, 0.007, 0.12, 0.45, r, 1800),
+        "F_aba": aba_final(), "F_fechar": fechar_final(), "F_abertura": abertura_final(),
+    }
 
 
 # ============ sons comuns (um so modelo) ============
@@ -306,6 +362,7 @@ def sons():
         "C_rapido_1": rapido_C(392.0), "C_rapido_2": rapido_C(493.88), "C_rapido_3": rapido_C(587.33),
         "C_aba": aba_C(), "C_abertura": abertura_C(), "C_abrir": abrir_C(), "C_fechar": fechar_C(),
     }
+    S.update(sons_finais())  # sempre depois dos modelos, para nao mudar o ruido deles
     return S
 
 
@@ -352,6 +409,44 @@ def demo(S, v):
     return sequence(it, 14.6)
 
 
+def demo_final(S, v):
+    it = [(S["F_abertura"], 0.0)]
+    it += [(S[f"F{v}_mover_{1 + i % 2}"], 3.4 + i * 0.35) for i in range(6)]
+    it += [(S[f"F{v}_rapido"], 6.3 + i * 0.075) for i in range(16)]
+    it += [(S["F_aba"], 8.4), (S["F_aba"], 9.0), (S["F_aba"], 9.6), (S["A_abrir"], 10.8), (S["F_fechar"], 13.4)]
+    return sequence(it, 14.4)
+
+
+def previas(S, out):
+    """Sons curtinhos repetidos com silencio em volta: muitos players engolem um arquivo de 50 ms."""
+    def rep(nomes, n, passo):
+        return sequence([(S[nomes[i % len(nomes)]], 0.4 + i * passo) for i in range(n)], 0.8 + n * passo + 0.3)
+    P = {"1 abertura do app": sequence([(S["F_abertura"], 0.3)], 3.9), "4 trocar de aba": rep(["F_aba"], 4, 0.7),
+         "5 abrir jogo (igual)": sequence([(S["A_abrir"], 0.3)], 2.9), "6 fechar jogo": rep(["F_fechar"], 3, 1.0)}
+    for v in "12":
+        P[f"2 trocar de jogo - versao {v}"] = rep([f"F{v}_mover_1", f"F{v}_mover_2"], 8, 0.35)
+        P[f"3 rolagem rapida - versao {v}"] = rep([f"F{v}_rapido"], 20, 0.075)
+        P[f"0 demo completa - versao {v}"] = demo_final(S, v)
+    pasta = os.path.join(out, "previas")
+    os.makedirs(pasta, exist_ok=True)
+    for k, x in P.items():
+        save(os.path.join(pasta, k + ".wav"), x)
+
+
+# som do app -> som gerado aqui. Toc: versao 2, escolhida pelo Neto (a versao 1 tambem foi aprovada).
+APP = {"mover_1": "F2_mover_1", "mover_2": "F2_mover_2", "rapido": "F2_rapido", "categoria": "F_aba",
+       "abertura": "F_abertura", "abrir": "A_abrir", "fechar": "F_fechar", "confirmar": "confirmar",
+       "voltar": "voltar", "favoritar": "favoritar", "aviso": "aviso", "erro": "erro"}
+
+
+def exportar_app():
+    pasta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "sons")
+    os.makedirs(pasta, exist_ok=True)
+    S = sons()
+    for nome, origem in APP.items():
+        save(os.path.join(pasta, nome + ".wav"), S[origem])
+
+
 def main(out):
     os.makedirs(out, exist_ok=True)
     S = sons()
@@ -359,6 +454,7 @@ def main(out):
         save(os.path.join(out, k + ".wav"), v)
     for v in "ABC":
         save(os.path.join(out, f"modelo_{v}.wav"), demo(S, v))
+    previas(S, out)
     extras = [(S["confirmar"], 0.2), (S["voltar"], 1.0), (S["favoritar"], 1.8), (S["aviso"], 2.8), (S["erro"], 3.8)]
     save(os.path.join(out, "extras_confirmar_voltar_favoritar_aviso_erro.wav"), sequence(extras, 4.6))
 
@@ -370,4 +466,7 @@ def main(out):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "sons_saida")
+    if sys.argv[1:] == ["--app"]:
+        exportar_app()
+    else:
+        main(sys.argv[1] if len(sys.argv) > 1 else "sons_saida")

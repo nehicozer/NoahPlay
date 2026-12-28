@@ -40,6 +40,7 @@ namespace NoahPlay
 
         void SkipSplash()
         {
+            Sounds.FadeOut(200);
             EndSplash(true);
         }
 
