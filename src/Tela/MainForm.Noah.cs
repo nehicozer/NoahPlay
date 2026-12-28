@@ -23,7 +23,8 @@ namespace NoahPlay
             Color.FromArgb(70, 220, 255), Color.FromArgb(169, 148, 117)
         };
         int skinMode, activeSkin;
-        static int markSkin;        Form settingsDialog;
+        static int markSkin;
+        Form settingsDialog;
         ListBox settingsList;
 
         DialogResult ShowSettings(Form dialog, ListBox list)

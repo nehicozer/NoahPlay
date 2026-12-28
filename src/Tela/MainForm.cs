@@ -769,7 +769,7 @@ namespace NoahPlay
             if (assist != null) { ReturnToCurrentGame(); return; }
             RememberGameWindow();
             assistNote = closeRequested != null && closeRequested == launching
-                ? "O jogo não fechou. Y de novo força o fechamento (perde o que não salvou)." : "";
+                ? "O jogo ainda não fechou. X de novo força o fechamento (perde o que não salvou)." : "";
             showHelp = false;
             exitConfirm = false;
             assist = new AssistForm(this);

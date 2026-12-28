@@ -74,7 +74,7 @@ namespace NoahPlay
             string name = g.Product;
             if (name != "valorant" && name != "league_of_legends" &&
                 name != "teamfighttactics" && name != "bacon") return null;
-            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "artes", name + ".jpg");
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "catalogo", "riot", name + ".jpg");
             return File.Exists(path) ? path : null;
         }
 

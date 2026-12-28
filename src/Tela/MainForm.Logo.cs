@@ -59,14 +59,6 @@ namespace NoahPlay
             return path;
         }
 
-        // Forma do simbolo (sem capas), encaixada em qualquer retangulo sem distorcer.
-        static GraphicsPath MarkShape(RectangleF area)
-        {
-            float h = Math.Min(area.Height, area.Width * MarkH / MarkW);
-            float w = h * MarkW / MarkH;
-            return HolePath(MarkHoles, new RectangleF(area.X + (area.Width - w) / 2f, area.Y + (area.Height - h) / 2f, w, h));
-        }
-
         Bitmap ScaledFrame(bool word, int w, int h)
         {
             string key = (word ? "w" : "m") + w + "x" + h;

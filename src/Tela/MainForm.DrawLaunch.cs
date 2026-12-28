@@ -7,7 +7,7 @@ namespace NoahPlay
     public partial class MainForm
     {
         // Layout da abertura do jogo: tres zonas sem sobreposicao.
-        void DrawLaunchRefined(Graphics g)
+        void DrawLaunch(Graphics g)
         {
             Game gm = launching;
             if (gm == null) return;
@@ -60,7 +60,9 @@ namespace NoahPlay
                 Color.FromArgb(230, 176, 238, 255), new RectangleF(cx - W * 0.42f, bar.Bottom + 7f * k, W * 0.84f, 24f * k),
                 StringAlignment.Center, StringAlignment.Center, true);
             if (!launchPresented && !closingGame)
-                DrawText(g, "B / Esc  ·  Cancelar abertura", F("Segoe UI", Math.Max(9f, 11f * k), FontStyle.Regular),
+                DrawText(g, (handoffWaiting || (DateTime.UtcNow - launchStartedUtc).TotalSeconds >= 20)
+                    ? "A / Enter  ·  Ir ao jogo     ·     B / Esc  ·  Cancelar"
+                    : "B / Esc  ·  Cancelar abertura", F("Segoe UI", Math.Max(9f, 11f * k), FontStyle.Regular),
                     TextSub, new RectangleF(cx - W * 0.42f, Math.Min(H - 24f * k, bar.Bottom + 30f * k), W * 0.84f, 22f * k),
                     StringAlignment.Center, StringAlignment.Center, true);
         }

@@ -322,13 +322,6 @@ namespace NoahPlay
             return list;
         }
 
-        static Dictionary<int, int> ParentProcessMap()
-        {
-            var map = new Dictionary<int, int>();
-            foreach (ProcEntry pe in SnapshotProcesses()) map[pe.Pid] = pe.ParentPid;
-            return map;
-        }
-
         static string WindowTextOf(IntPtr h)
         {
             try

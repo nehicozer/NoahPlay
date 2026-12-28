@@ -36,7 +36,7 @@ namespace NoahPlay
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
-            if (splashActive) { DrawSplashRefined(g); return; }
+            if (splashActive) { DrawSplash(g); return; }
             EnsureSceneCache();
             if (fullCache != null) { g.DrawImageUnscaled(fullCache, 0, 0); DrawSceneStars(g); }
             else
@@ -63,7 +63,7 @@ namespace NoahPlay
                 using (var pen = new Pen(A(glowColor, 95), Math.Max(1f, 1.4f * u))) g.DrawPath(pen, path);
             }
         }
-        void DrawLaunchOverlay(Graphics g) { DrawLaunchRefined(g); }
+        void DrawLaunchOverlay(Graphics g) { DrawLaunch(g); }
         void DrawExitConfirm(Graphics g)
         {
             float u = U;

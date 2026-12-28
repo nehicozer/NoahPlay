@@ -260,10 +260,7 @@ namespace NoahPlay
         void ClearBackdropCaches()
         {
             ClearBgCache();
-            ClearTileCache();
             ClearCardCache();
-            ClearChromeCache();
-            ClearLayerCache();
             ClearSceneCache();
         }
 

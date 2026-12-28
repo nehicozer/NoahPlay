@@ -7,7 +7,7 @@ interface própria, com capas, sons e suporte a controle.
 
 - Abra `NoahPlay.exe` ou `Noah Play.bat`.
 - Para recompilar, use `compilar.bat`.
-- Mantenha as pastas `artes`, `catalogo` e `src` junto do executável.
+- Mantenha a pasta `catalogo` junto do executável.
 
 ## Skins
 
@@ -51,10 +51,11 @@ instalar SDK, Visual Studio ou pacotes de terceiros.
 
 | Caminho | Conteúdo |
 |---|---|
-| `src/` | Código-fonte em C# |
-| `artes/` | Capas das marcas Riot |
-| `assets/` | Moldura da logo (embutida no executável) |
-| `catalogo/` | Índice e capas oficiais dos jogos |
+| `src/Nucleo/` | Início do app, configuração, controle, sons e log |
+| `src/Jogos/` | Busca dos jogos instalados em cada loja e capas |
+| `src/Tela/` | Interface: biblioteca, detalhes, abertura dos jogos e skins |
+| `assets/` | Logo, ícone e manifesto (embutidos no executável) |
+| `catalogo/` | Índice e capas dos jogos (`riot/` tem as capas da Riot) |
 | `compilar.bat` | Script de compilação |
 
 ## Fontes Riot

@@ -179,14 +179,6 @@ namespace NoahPlay
             try { return (int)Math.Round(Convert.ToDouble(v, CultureInfo.InvariantCulture)); } catch { return def; }
         }
 
-        public static long L(Dictionary<string, object> d, string k, long def)
-        {
-            if (d == null) return def;
-            object v;
-            if (!d.TryGetValue(k, out v) || v == null) return def;
-            try { return (long)Math.Round(Convert.ToDouble(v, CultureInfo.InvariantCulture)); } catch { return def; }
-        }
-
         public static List<object> GetList(Dictionary<string, object> d, string k)
         {
             if (d == null) return null;

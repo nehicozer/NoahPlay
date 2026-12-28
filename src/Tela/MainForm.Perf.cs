@@ -324,22 +324,6 @@ namespace NoahPlay
             }
         }
 
-        internal void DrawAssist(Graphics g, RectangleF p)
-        {
-            float u = U, pw = p.Width;
-            DrawPanelBox(g, p, 22f * u, Accent1);
-            DrawText(g, "NOAH ASSIST", F("Segoe UI", 13f * u, FontStyle.Bold), Accent1,
-                new RectangleF(p.X + 26f * u, p.Y + 18f * u, pw - 52f * u, 22f * u), StringAlignment.Near, StringAlignment.Center, true);
-            string state = launching != null ? "Jogo aberto: " + launching.Title : "Nenhum jogo aberto";
-            DrawText(g, state, F("Segoe UI", 19f * u, FontStyle.Bold), TextMain,
-                new RectangleF(p.X + 26f * u, p.Y + 46f * u, pw - 52f * u, 32f * u), StringAlignment.Near, StringAlignment.Center, true);
-            float rowY = p.Y + 94f * u;
-            DrawAssistantAction(g, p.X + 26f * u, rowY, pw - 52f * u, "A", "VOLTAR AO JOGO", "Fecha este menu");
-            DrawAssistantAction(g, p.X + 26f * u, rowY + 42f * u, pw - 52f * u, "X", "ESCOLHER OUTRO JOGO", "Fecha o jogo atual. Salve antes!");
-            DrawText(g, assistNote, F("Segoe UI", 11f * u, FontStyle.Bold), Warn,
-                new RectangleF(p.X + 26f * u, rowY + 86f * u, pw - 52f * u, 22f * u), StringAlignment.Near, StringAlignment.Center, true);
-        }
-
         // Seletor de jogos em uma janela independente sobre o jogo atual.
         class AssistForm : Form
         {
@@ -570,26 +554,13 @@ namespace NoahPlay
                     MainForm.DrawText(g, "← →  Navegar     ·     A / Enter  Abrir     ·     X  Encerrar jogo     ·     B / Esc  Voltar",
                         owner.F("Segoe UI", 16*u, FontStyle.Regular), TextSub,
                         new RectangleF(28*u, 250*u, Width-56*u, 36*u), StringAlignment.Near, StringAlignment.Center, true);
-                    MainForm.DrawText(g, "LB / RB  Percorrer jogos     ·     Ao trocar, o jogo atual será fechado.", owner.F("Segoe UI", 14*u, FontStyle.Regular), TextMuted,
+                    bool warn = !string.IsNullOrEmpty(owner.assistNote);
+                    MainForm.DrawText(g, warn ? owner.assistNote : "LB / RB  Percorrer jogos     ·     Ao trocar, o jogo atual será fechado.",
+                        owner.F("Segoe UI", 14*u, warn ? FontStyle.Bold : FontStyle.Regular), warn ? Warn : TextMuted,
                         new RectangleF(28*u, 285*u, Width-56*u, 28*u), StringAlignment.Near, StringAlignment.Center, true);
                 }
                 finally { owner.uOverride = old; }
             }
         }
-        void DrawAssistantAction(Graphics g, float x, float y, float w, string key, string title, string help)
-        {
-            float u = U;
-            var row = new RectangleF(x, y, w, 36f * u);
-            FillRound(g, row, 9f * u, Color.FromArgb(25, 255, 255, 255));
-            StrokeRound(g, row, 9f * u, Color.FromArgb(38, 180, 200, 255), Math.Max(1f, u));
-            var keyR = new RectangleF(x + 8f * u, y + 5f * u, 28f * u, 26f * u);
-            FillRound(g, keyR, 7f * u, Color.FromArgb(255, 110, 210, 250));
-            DrawText(g, key, F("Segoe UI", 12f * u, FontStyle.Bold), Color.FromArgb(255, 8, 15, 38), keyR, StringAlignment.Center, StringAlignment.Center, true);
-            DrawText(g, title, F("Segoe UI", 11f * u, FontStyle.Bold), TextMain,
-                new RectangleF(x + 47f * u, y + 2f * u, w * 0.43f, 32f * u), StringAlignment.Near, StringAlignment.Center, true);
-            DrawText(g, help, F("Segoe UI", 10f * u, FontStyle.Regular), TextSub,
-                new RectangleF(x + w * 0.51f, y + 2f * u, w * 0.47f, 32f * u), StringAlignment.Near, StringAlignment.Center, false);
-        }
-
     }
 }

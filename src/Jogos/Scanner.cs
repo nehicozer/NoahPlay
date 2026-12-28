@@ -343,21 +343,6 @@ namespace NoahPlay
             return m.Success ? m.Groups[1].Value : null;
         }
 
-        static string FirstFile(string dir, params string[] names)
-        {
-            try
-            {
-                if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return null;
-                foreach (var n in names)
-                {
-                    string p = Path.Combine(dir, n);
-                    if (File.Exists(p)) return p;
-                }
-            }
-            catch { }
-            return null;
-        }
-
         // procura a arte na pasta do jogo e nas subpastas (formato novo do cache da Steam)
         static string SteamArt(string dir, params string[] names)
         {
@@ -538,7 +523,6 @@ namespace NoahPlay
         {
             try
             {
-                string gameDir = Path.GetDirectoryName(Path.Combine(root, relExe));
                 // relExe pode ter 2 niveis (ex.: VALORANT\live\VALORANT.exe); a pasta do jogo e a primeira abaixo de root
                 string first = relExe.Split('\\')[0];
                 string productDir = Path.Combine(root, first);
