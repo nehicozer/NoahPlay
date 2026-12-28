@@ -66,7 +66,7 @@ namespace NoahPlay
 
         void DrawSplash(Graphics g)
         {
-            DrawBackground(g);
+            DrawSplashStars(g);
             float k = SceneScale();
             float cx = W / 2f, cy = H / 2f;
             // logo oficial completa, o maior que couber acima do texto de carregamento

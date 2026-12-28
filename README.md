@@ -59,6 +59,9 @@ instalar SDK, Visual Studio ou pacotes de terceiros.
 ## Desempenho
 
 - Parado na biblioteca, o app só repinta as estrelas e a logo.
+- Com a tela tranquila, os cartões perto do jogo selecionado são preparados aos poucos; ao
+  navegar, eles só são colados na tela.
+- Capas que não mudaram não são lidas de novo ao atualizar a biblioteca.
 - A logo (capas passando e neon na cor da skin) para quando um jogo está na
   frente ou o app está minimizado.
 

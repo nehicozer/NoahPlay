@@ -38,7 +38,27 @@ namespace NoahPlay
         }
 
         // cada cartao e desenhado uma vez; ao navegar, so e colado na posicao certa
-        class CardEntry { public Bitmap Bmp; public Image Banner, Icon; public bool Favorite; }
+        class CardEntry
+        {
+            public Bitmap Bmp;
+            Image banner, icon, logo;
+            bool favorite;
+            string title, badge, source;
+            int tint;
+
+            public CardEntry(Game g)
+            {
+                banner = g.Banner; icon = g.Icon; logo = g.Logo; favorite = g.Favorite;
+                title = g.Title; badge = g.Badge; source = g.Source; tint = g.Tint;
+            }
+
+            // o cartao guardado ainda e igual ao que seria desenhado agora?
+            public bool Matches(Game g)
+            {
+                return banner == g.Banner && icon == g.Icon && logo == g.Logo && favorite == g.Favorite &&
+                    title == g.Title && badge == g.Badge && source == g.Source && tint == g.Tint;
+            }
+        }
         readonly Dictionary<string, CardEntry> cardCache = new Dictionary<string, CardEntry>();
         readonly Dictionary<Image, Bitmap> coverCache = new Dictionary<Image, Bitmap>();
 
@@ -48,35 +68,85 @@ namespace NoahPlay
             cardCache.Clear();
             foreach (var b in coverCache.Values) b.Dispose();
             coverCache.Clear();
+            ClearRecentCache();
+            warmDone = "";
+        }
+
+        // biblioteca atualizada: guarda o que continua igual e solta o resto
+        void PruneCardCache(List<Game> list)
+        {
+            var byId = new Dictionary<string, Game>();
+            var banners = new HashSet<Image>();
+            foreach (Game g in list) { byId[g.Id] = g; if (g.Banner != null) banners.Add(g.Banner); }
+            foreach (string key in new List<string>(cardCache.Keys))
+            {
+                Game g;
+                CardEntry e = cardCache[key];
+                if (byId.TryGetValue(key.Substring(0, key.LastIndexOf('|')), out g) && e.Matches(g)) continue;
+                e.Bmp.Dispose();
+                cardCache.Remove(key);
+            }
+            foreach (Image img in new List<Image>(coverCache.Keys))
+            {
+                if (banners.Contains(img)) continue;
+                coverCache[img].Dispose();
+                coverCache.Remove(img);
+            }
+            ClearRecentCache();
+            warmDone = "";
+        }
+
+        int CardPad { get { return (int)Math.Ceiling(FocusRoom) + 2; } }
+
+        static string CardKey(Game game, int w, int h, bool focus)
+        {
+            return game.Id + "|" + w + "x" + h + (focus ? "f" : "");
         }
 
         void DrawCard(Graphics g, Game game, RectangleF r, bool focus)
         {
-            int pad = (int)Math.Ceiling(FocusRoom) + 2;
-            string key = game.Id + "|" + (int)r.Width + "x" + (int)r.Height + (focus ? "f" : "");
+            int pad = CardPad;
+            Blit(g, CardBitmap(game, (int)r.Width, (int)r.Height, focus), (int)Math.Round(r.X) - pad, (int)Math.Round(r.Y) - pad);
+        }
+
+        Bitmap CardBitmap(Game game, int w, int h, bool focus)
+        {
+            int pad = CardPad;
+            string key = CardKey(game, w, h, focus);
             CardEntry e;
             bool found = cardCache.TryGetValue(key, out e);
-            if (!found || e.Banner != game.Banner || e.Icon != game.Icon || e.Favorite != game.Favorite)
+            if (!found || !e.Matches(game))
             {
                 if (found) e.Bmp.Dispose();
                 else if (cardCache.Count > 600) ClearCardCache();
-                e = new CardEntry { Banner = game.Banner, Icon = game.Icon, Favorite = game.Favorite };
-                e.Bmp = new Bitmap((int)r.Width + pad * 2, (int)r.Height + pad * 2, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+                e = new CardEntry(game);
+                e.Bmp = new Bitmap(w + pad * 2, h + pad * 2, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
                 using (var cg = Graphics.FromImage(e.Bmp))
                 {
                     cg.SmoothingMode = SmoothingMode.AntiAlias;
                     cg.InterpolationMode = InterpolationMode.HighQualityBicubic;
                     cg.PixelOffsetMode = PixelOffsetMode.HighQuality;
                     cg.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
-                    DrawTile(cg, game, new RectangleF(pad, pad, (int)r.Width, (int)r.Height), focus);
+                    DrawTile(cg, game, new RectangleF(pad, pad, w, h), focus);
                 }
                 cardCache[key] = e;
             }
-            g.DrawImageUnscaled(e.Bmp, (int)Math.Round(r.X) - pad, (int)Math.Round(r.Y) - pad);
+            return e.Bmp;
         }
 
         // capa grande do painel: redimensionada uma unica vez
         void CachedCover(Graphics g, Image img, RectangleF dest)
+        {
+            Blit(g, CoverBitmap(img, dest), (int)dest.X, (int)dest.Y);
+        }
+
+        bool HasCover(Image img, RectangleF dest)
+        {
+            Bitmap b;
+            return coverCache.TryGetValue(img, out b) && b.Width == (int)Math.Ceiling(dest.Width) && b.Height == (int)Math.Ceiling(dest.Height);
+        }
+
+        Bitmap CoverBitmap(Image img, RectangleF dest)
         {
             int w = (int)Math.Ceiling(dest.Width), h = (int)Math.Ceiling(dest.Height);
             Bitmap b;
@@ -92,7 +162,7 @@ namespace NoahPlay
                 }
                 coverCache[img] = b;
             }
-            g.DrawImage(b, new Rectangle((int)dest.X, (int)dest.Y, w, h));
+            return b;
         }
 
         void DrawTile(Graphics g, Game game, RectangleF r, bool focus)

@@ -116,13 +116,20 @@ namespace NoahPlay
             return lines * 33f * u + dh + wh + 276f * u;
         }
 
+        // lugar da capa grande no painel
+        RectangleF DetailBannerRect(Graphics g, RectangleF d, Game game)
+        {
+            float cw = d.Width - 48f * U;
+            return new RectangleF(d.X, d.Y, d.Width, Math.Min(d.Width * CoverRatio, d.Height - DetailTextHeight(g, game, cw)));
+        }
+
         void DrawDetailContent(Graphics g, RectangleF d, float rad, GraphicsPath card, Game game)
         {
             float u = U;
             float pad = 24f * u;
             float cw = d.Width - pad * 2f;
-            float bannerH = Math.Min(d.Width * CoverRatio, d.Height - DetailTextHeight(g, game, cw));
-            var bannerRect = new RectangleF(d.X, d.Y, d.Width, bannerH);
+            RectangleF bannerRect = DetailBannerRect(g, d, game);
+            float bannerH = bannerRect.Height;
             Color seam = Mix(CardTop, CardBot, Clamp01(bannerH / d.Height));
             Color sc = SourceColor(game.Source);
 

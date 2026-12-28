@@ -7,14 +7,11 @@ namespace NoahPlay
     public partial class MainForm
     {
         RectangleF confirmNoRect = RectangleF.Empty;
-        Bitmap paintBuffer;
-        int paintBufferW, paintBufferH;
+        Frame paintBuffer;
         bool screenBuffered = true;
         void DisposePaintBuffer()
         {
-            ReleaseFullGdi();
             if (paintBuffer != null) { try { paintBuffer.Dispose(); } catch { } paintBuffer = null; }
-            paintBufferW = 0; paintBufferH = 0;
         }
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -23,14 +20,16 @@ namespace NoahPlay
             if (!screenBuffered && fullCache != null && HeaderLogoLive && LogoArea().Contains(e.ClipRectangle)) { PaintIdleLogo(target); return; }
             if (idleOnlyFrame && !screenBuffered) { PaintIdleStars(target); PaintIdleLogo(target); return; }
             int pw = Math.Max(1, ClientSize.Width), ph = Math.Max(1, ClientSize.Height);
-            if (paintBuffer == null || paintBufferW != pw || paintBufferH != ph)
+            if (paintBuffer == null || paintBuffer.Width != pw || paintBuffer.Height != ph)
             {
                 DisposePaintBuffer();
-                paintBuffer = new Bitmap(pw, ph, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-                paintBufferW = pw; paintBufferH = ph;
+                paintBuffer = new Frame(pw, ph);
             }
-            using (Graphics bg = Graphics.FromImage(paintBuffer)) PaintScene(bg);
-            target.DrawImageUnscaled(paintBuffer, 0, 0);
+            // base do quadro (fundo da abertura ou biblioteca pronta): copia direta de memoria
+            if (splashActive) { EnsureBgCache(pw, ph); paintBuffer.CopyFrom(bgCache); }
+            else { EnsureSceneCache(); paintBuffer.CopyFrom(fullCache); }
+            using (Graphics bg = Graphics.FromImage(paintBuffer.Bmp)) PaintScene(bg);
+            paintBuffer.Show(target, 0, 0);
         }
         void PaintScene(Graphics g)
         {
@@ -39,14 +38,7 @@ namespace NoahPlay
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
             if (splashActive) { DrawSplash(g); return; }
-            EnsureSceneCache();
-            if (fullCache != null) { g.DrawImageUnscaled(fullCache, 0, 0); DrawSceneStars(g); }
-            else
-            {
-                g.Clear(Color.FromArgb(255, 10, 16, 29));
-                DrawBackground(g);
-                if (sceneCache != null) g.DrawImageUnscaled(sceneCache, 0, 0);
-            }
+            DrawSceneStars(g);
             LayoutInfo l = GetLayout();
             if (HeaderLogoLive) DrawHeaderLogo(g, l);
             DrawToast(g, l);

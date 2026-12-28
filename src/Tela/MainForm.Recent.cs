@@ -92,28 +92,68 @@ namespace NoahPlay
                 Game game = list[i];
                 var r = new RectangleF(l.Grid.X + i * (l.TileW + l.GapX), y, l.TileW, h);
                 recentHits.Add(new Hit { Rect = r, Index = i });
-                bool on = i == focus;
-                if (on) r = RectangleF.Inflate(r, 3f * u, 3f * u);
-                float rad = 14f * u;
-                if (on) FillRound(g, RectangleF.Inflate(r, 5f * u, 5f * u), rad + 5f * u, A(Accent1, 26));
-                using (var path = Round(r, rad))
+                DrawRecentCard(g, game, r, i == focus);
+            }
+        }
+
+        // cada item da faixa e desenhado uma vez (reduzir a capa e caro); depois so e colado
+        readonly Dictionary<string, KeyValuePair<Image, Bitmap>> recentCache = new Dictionary<string, KeyValuePair<Image, Bitmap>>();
+
+        void ClearRecentCache()
+        {
+            foreach (var e in recentCache.Values) e.Value.Dispose();
+            recentCache.Clear();
+        }
+
+        void DrawRecentCard(Graphics g, Game game, RectangleF r, bool on)
+        {
+            string when = FormatLastPlayed(game.LastPlayed);
+            int pad = CardPad;
+            // guarda a parte quebrada da posicao: o resultado sai identico ao desenho direto
+            int left = (int)Math.Floor(r.X) - pad, top = (int)Math.Floor(r.Y) - pad;
+            string key = game.Id + "|" + game.Title + "|" + when + "|" + r + (on ? "f" : "");
+            KeyValuePair<Image, Bitmap> entry;
+            bool found = recentCache.TryGetValue(key, out entry);
+            if (!found || entry.Key != game.Banner)
+            {
+                if (found) { entry.Value.Dispose(); recentCache.Remove(key); }
+                else if (recentCache.Count >= 24) ClearRecentCache();
+                var bmp = new Bitmap((int)Math.Ceiling(r.Width) + pad * 2 + 1, (int)Math.Ceiling(r.Height) + pad * 2 + 1, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+                using (Graphics cg = Graphics.FromImage(bmp))
                 {
-                    using (var fill = new SolidBrush(Color.FromArgb(255, 17, 24, 40))) g.FillPath(fill, path);
-                    if (on) using (var tint = new SolidBrush(A(Accent1, 30))) g.FillPath(tint, path);
-                    float tw = r.Height / CoverRatio;
-                    if (game.Banner != null)
-                    {
-                        GraphicsState st = g.Save();
-                        g.SetClip(path, CombineMode.Intersect);
-                        CoverWhole(g, game.Banner, new RectangleF(r.X - 1f, r.Y - 1f, tw + 1f, r.Height + 2f));
-                        g.Restore(st);
-                    }
-                    using (var pen = new Pen(on ? A(Accent1, 225) : Color.FromArgb(46, 255, 255, 255), Math.Max(1f, (on ? 1.8f : 1.1f) * u))) g.DrawPath(pen, path);
-                    float x = r.X + tw + 14f * u, w = r.Right - x - 12f * u;
-                    DrawText(g, game.Title, F("Segoe UI", 15.5f * u, FontStyle.Bold), TextMain, new RectangleF(x, r.Y + r.Height / 2f - 24f * u, w, 24f * u), StringAlignment.Near, StringAlignment.Center, true);
-                    string when = FormatLastPlayed(game.LastPlayed);
-                    DrawText(g, char.ToUpper(when[0]) + when.Substring(1), F("Segoe UI", 12.5f * u, FontStyle.Regular), TextSub, new RectangleF(x, r.Y + r.Height / 2f + 2f * u, w, 20f * u), StringAlignment.Near, StringAlignment.Center, true);
+                    cg.SmoothingMode = SmoothingMode.AntiAlias;
+                    cg.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    cg.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    cg.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+                    PaintRecentCard(cg, game, new RectangleF(r.X - left, r.Y - top, r.Width, r.Height), on, when);
                 }
+                entry = new KeyValuePair<Image, Bitmap>(game.Banner, bmp);
+                recentCache[key] = entry;
+            }
+            Blit(g, entry.Value, left, top);
+        }
+
+        void PaintRecentCard(Graphics g, Game game, RectangleF r, bool on, string when)
+        {
+            float u = U, rad = 14f * u;
+            if (on) r = RectangleF.Inflate(r, 3f * u, 3f * u);
+            if (on) FillRound(g, RectangleF.Inflate(r, 5f * u, 5f * u), rad + 5f * u, A(Accent1, 26));
+            using (var path = Round(r, rad))
+            {
+                using (var fill = new SolidBrush(Color.FromArgb(255, 17, 24, 40))) g.FillPath(fill, path);
+                if (on) using (var tint = new SolidBrush(A(Accent1, 30))) g.FillPath(tint, path);
+                float tw = r.Height / CoverRatio;
+                if (game.Banner != null)
+                {
+                    GraphicsState st = g.Save();
+                    g.SetClip(path, CombineMode.Intersect);
+                    CoverWhole(g, game.Banner, new RectangleF(r.X - 1f, r.Y - 1f, tw + 1f, r.Height + 2f));
+                    g.Restore(st);
+                }
+                using (var pen = new Pen(on ? A(Accent1, 225) : Color.FromArgb(46, 255, 255, 255), Math.Max(1f, (on ? 1.8f : 1.1f) * u))) g.DrawPath(pen, path);
+                float x = r.X + tw + 14f * u, w = r.Right - x - 12f * u;
+                DrawText(g, game.Title, F("Segoe UI", 15.5f * u, FontStyle.Bold), TextMain, new RectangleF(x, r.Y + r.Height / 2f - 24f * u, w, 24f * u), StringAlignment.Near, StringAlignment.Center, true);
+                DrawText(g, char.ToUpper(when[0]) + when.Substring(1), F("Segoe UI", 12.5f * u, FontStyle.Regular), TextSub, new RectangleF(x, r.Y + r.Height / 2f + 2f * u, w, 20f * u), StringAlignment.Near, StringAlignment.Center, true);
             }
         }
 

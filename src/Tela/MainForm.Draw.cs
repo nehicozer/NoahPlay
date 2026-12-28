@@ -267,13 +267,11 @@ namespace NoahPlay
 
         // ================= fundo =================
 
-        Bitmap bgCache;
-        int bgCacheW, bgCacheH;
+        Frame bgCache;
 
         void ClearBgCache()
         {
             if (bgCache != null) { try { bgCache.Dispose(); } catch { } bgCache = null; }
-            bgCacheW = 0; bgCacheH = 0;
         }
 
         void ClearBackdropCaches()
@@ -283,13 +281,18 @@ namespace NoahPlay
             ClearSceneCache();
         }
 
+        void EnsureBgCache(int pw, int ph)
+        {
+            if (bgCache == null || bgCache.Width != pw || bgCache.Height != ph) BuildBgCache(pw, ph);
+        }
+
         // o fundo (degrade + brilhos) nao muda; fica guardado em um bitmap para desenhar rapido
         void BuildBgCache(int pw, int ph)
         {
             ClearBgCache();
             float w = W, h = H;
-            Bitmap bmp = new Bitmap(pw, ph, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-            using (Graphics bg = Graphics.FromImage(bmp))
+            Frame bmp = new Frame(pw, ph);
+            using (Graphics bg = Graphics.FromImage(bmp.Bmp))
             {
                 bg.SmoothingMode = SmoothingMode.AntiAlias;
                 bg.PixelOffsetMode = PixelOffsetMode.HighQuality;
@@ -301,17 +304,12 @@ namespace NoahPlay
                 DrawSkinBackground(bg, w, h);
             }
             bgCache = bmp;
-            bgCacheW = pw;
-            bgCacheH = ph;
         }
 
-        void DrawBackground(Graphics g)
+        // estrelas da abertura; o fundo ja foi copiado para o quadro em OnPaint
+        void DrawSplashStars(Graphics g)
         {
             float w = W, h = H;
-            int pw = Math.Max(1, (int)Math.Round(w)), ph = Math.Max(1, (int)Math.Round(h));
-            if (bgCache == null || bgCacheW != pw || bgCacheH != ph || bgCache.Width != pw || bgCache.Height != ph)
-                BuildBgCache(pw, ph);
-            if (bgCache != null) g.DrawImageUnscaled(bgCache, 0, 0);
             using (var sb = new SolidBrush(Color.White))
             {
                 for (int i = 0; i < stars.Length; i++)
