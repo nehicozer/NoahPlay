@@ -9,6 +9,16 @@ interface própria, com capas, sons e suporte a controle.
 - Para recompilar, use `compilar.bat`.
 - Mantenha a pasta `catalogo` junto do executável.
 
+## Atualizar
+
+- Ao abrir, o Noah procura uma versão nova no GitHub e pergunta: **A** (ou Enter)
+  atualiza, **B** deixa para a próxima vez. **F8**, ou **LB** na ajuda, procura na hora.
+- Ele baixa o código, compila com o `compilar.bat`, confere e só então troca os arquivos.
+  Favoritos, capas e ajustes ficam em `%APPDATA%\NoahPlay` e não são tocados.
+- Se algo falhar ou a versão nova não abrir, a anterior volta sozinha.
+- Funciona na pasta baixada pelo GitHub (**Code > Download ZIP**). Em uma pasta com `.git`,
+  a atualização fica desligada.
+
 ## Skins
 
 - **F3** abre a escolha de aparência.

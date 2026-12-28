@@ -1,2 +1,3 @@
+versao.txt export-subst
 *.bat text eol=crlf
 *.wav binary
