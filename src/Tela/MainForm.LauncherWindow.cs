@@ -20,6 +20,7 @@ namespace NoahPlay
         const double LauncherGoneAbort = 45;     // launcher fechado e nada de jogo
         const double LauncherSilentAbort = 90;   // launcher aberto, sem janela e sem jogo
         const double FamilyGoneAbort = 8;        // nem jogo, nem launcher
+        const double GameGoneAbortXbox = 15;     // jogo do Xbox abriu e fechou: nenhum launcher vai reabri-lo
 
         // nome do processo -> nome que a pessoa conhece
         static readonly Dictionary<string, string> LauncherNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {

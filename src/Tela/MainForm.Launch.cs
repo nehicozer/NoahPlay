@@ -131,6 +131,7 @@ namespace NoahPlay
             public IntPtr GameHwnd = IntPtr.Zero;
             public bool Presented;
             public readonly LauncherTrack Launcher = new LauncherTrack();
+            public DateTime GameGoneAt = DateTime.MinValue; // so a thread que acompanha a abertura mexe
         }
 
         struct ProcEntry
@@ -960,7 +961,8 @@ namespace NoahPlay
                 {
                     if (session.Diag != null)
                         session.Diag.LogLine(abort == 1 ? "abortado: iniciador encerrou sem abrir o jogo"
-                            : abort == 2 ? "abortado: iniciador nao apareceu" : abort == 3 ? "abortado: o jogo e o launcher fecharam" : "tempo esgotado sem concluir a abertura");
+                            : abort == 2 ? "abortado: iniciador nao apareceu" : abort == 3 ? "abortado: o jogo e o launcher fecharam"
+                            : abort == 4 ? "abortado: o jogo fechou antes de ficar pronto" : "tempo esgotado sem concluir a abertura");
                     Ui(delegate
                     {
                         if (launchSession != session || launching != g || session.Cancelled) return;
@@ -975,7 +977,7 @@ namespace NoahPlay
                             LeaveTop();
                             return;
                         }
-                        LaunchNotDetected();
+                        LaunchNotDetected(abort == 4 ? "O jogo fechou antes de terminar de abrir. Noah Play continua pronto." : null);
                     });
                     return;
                 }
@@ -989,13 +991,14 @@ namespace NoahPlay
                 {
                     if (launchSession != session || session.Cancelled || launching != g) return;
                     if (launchPresented) { launching = null; launchReady = false; handoffWaiting = false; launchSession = null; LeaveTop(); }
-                    else LaunchNotDetected();
+                    else LaunchNotDetected(null);
                 });
             }
         }
 
         // Uma passada da deteccao durante a abertura. Devolve 0 para continuar,
-        // 1 se o iniciador sumiu sem abrir o jogo e 2 se nada do iniciador apareceu.
+        // 1 se o iniciador sumiu sem abrir o jogo, 2 se nada do iniciador apareceu,
+        // 3 se o jogo e o launcher fecharam e 4 se o jogo abriu e fechou antes de ficar pronto.
         int PollLaunch(Game g, LaunchSession s, DateTime start, ref DateTime initGoneAt, ref DateTime noneSeenAt)
         {
             double elapsed = Math.Max(0, (DateTime.UtcNow - start).TotalSeconds);
@@ -1090,6 +1093,15 @@ namespace NoahPlay
 
             // ---- launcher pedindo login, termos ou atualizacao ----
             if (PollLauncher(g, s, procs, windows, gameAlive, gameHasWindow)) return 3;
+
+            // ---- desiste se o jogo chegou a abrir e fechou antes de ficar pronto ----
+            // a espera cobre jogos que fecham e reabrem sozinhos (pela loja ou por um atualizador)
+            if (stage >= 2 && gameAlive == 0 && !initiatorAlive && !s.Launcher.Present && !s.Launcher.Expecting)
+            {
+                if (s.GameGoneAt == DateTime.MinValue) s.GameGoneAt = DateTime.UtcNow;
+                else if ((DateTime.UtcNow - s.GameGoneAt).TotalSeconds >= (g.LaunchMode == 3 ? GameGoneAbortXbox : LauncherGoneAbort)) return 4;
+            }
+            else s.GameGoneAt = DateTime.MinValue;
 
             // ---- desiste se o iniciador local sumiu sem abrir o jogo ----
             if (localInitiator && stage < 2 && !s.Launcher.Present && !s.Launcher.Expecting)
@@ -1286,7 +1298,7 @@ namespace NoahPlay
             Invalidate();
         }
 
-        void LaunchNotDetected()
+        void LaunchNotDetected(string message)
         {
             if (IsDisposed) return;
             Log.WriteLine("[Launch] nao detectado: " + (launching != null ? launching.Title : "?"));
@@ -1304,7 +1316,7 @@ namespace NoahPlay
             Activate();
             BringToFront();
             Invalidate();
-            Toast("O jogo não foi detectado. Noah Play continua pronto para outro jogo.");
+            Toast(message ?? "O jogo não foi detectado. Noah Play continua pronto para outro jogo.");
         }
 
         void RestoreAfterGame()
