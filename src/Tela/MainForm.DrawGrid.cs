@@ -299,24 +299,20 @@ namespace NoahPlay
         void DrawHints(Graphics g, LayoutInfo l)
         {
             float u = U;
-            string[][] items;
+            KeyHint[] hints;
             if (exitConfirm)
-                items = new string[][] { new string[] { "A / Enter", "Fechar" }, new string[] { "B / Esc", "Cancelar" } };
+                hints = new KeyHint[] { new KeyHint("A", "Enter", "Fechar"), new KeyHint("B", "Esc", "Cancelar") };
             else if (showHelp)
-                items = new string[][] { new string[] { "A / B / Esc", "Fechar ajuda" } };
-            else if (launching != null && launchPresented && launchReady && !closingGame)
-                items = new string[][] { new string[] { "A / Enter", "Voltar ao jogo" } };
-            else if (launching != null)
-                items = new string[][] { new string[] { "Aguarde", "abrindo o jogo..." } };
+                hints = new KeyHint[] { new KeyHint("B", "Esc", "Fechar ajuda") };
             else
-                items = new string[][] {
-                    new string[] { "A / Enter", "Jogar" },
-                    new string[] { "X / F", "Favorito" },
-                    new string[] { "Y / R", "Atualizar" },
-                    new string[] { "LB / RB / Q E", "Categoria" },
-                    new string[] { "Start / H", "Ajuda e TV" },
-                    new string[] { "F3 / F4", "Skin / Tela" },
-                    new string[] { "B / Esc", "Sair" }
+                hints = new KeyHint[] {
+                    new KeyHint("A", "Enter", "Jogar"),
+                    new KeyHint("X", "F", "Favorito"),
+                    new KeyHint("Y", "R", "Atualizar"),
+                    new KeyHint("LB RB", "Q E", "Categoria"),
+                    new KeyHint("Start", "H", "Ajuda e TV"),
+                    new KeyHint(null, "F3 F4", "Skin / Tela"),
+                    new KeyHint("B", "Esc", "Sair")
                 };
 
             // linha fina acima
@@ -330,63 +326,7 @@ namespace NoahPlay
                 g.FillRectangle(line, l.Hints.X, ly, l.Hints.Width, Math.Max(1f, 1.2f * u));
             }
 
-            DrawKeyHints(g, items, l.Hints);
-        }
-
-        // ================= letras de rodape (todas as telas) =================
-
-        // Letra pequena, fina e acinzentada fica embacada, ainda mais na TV. Aqui ela e maior,
-        // mais grossa, quase branca e encaixada nos pontos da tela.
-        const float FooterSize = 16f, FooterKeySize = 15f;
-        static readonly Color FooterColor = Color.FromArgb(232, 238, 252);
-
-        Font FooterFont(float px) { return F("Segoe UI Semibold", px, FontStyle.Regular); }
-
-        static float FooterTextW(Graphics g, string text, Font font)
-        {
-            var before = g.TextRenderingHint;
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-            float w = TextW(g, text, font);
-            g.TextRenderingHint = before;
-            return w;
-        }
-
-        static void DrawFooterText(Graphics g, string text, Font font, Color color, RectangleF r, StringAlignment align)
-        {
-            var before = g.TextRenderingHint;
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-            DrawText(g, text, font, color, r, align, StringAlignment.Center, true);
-            g.TextRenderingHint = before;
-        }
-
-        float KeyHintWidth(Graphics g, string key, string label, float u)
-        {
-            return FooterTextW(g, key, FooterFont(FooterKeySize * u)) + 30f * u +
-                FooterTextW(g, label, FooterFont(FooterSize * u));
-        }
-
-        // um botao e o que ele faz; devolve onde comeca o proximo
-        float DrawKeyHint(Graphics g, string key, string label, float x, float cy, float u, bool main)
-        {
-            Font keyFont = FooterFont(FooterKeySize * u), textFont = FooterFont(FooterSize * u);
-            float kw = FooterTextW(g, key, keyFont) + 22f * u, lw = FooterTextW(g, label, textFont);
-            var r = new RectangleF(x, cy - 15f * u, kw, 30f * u);
-            FillRound(g, r, 9f * u, main ? A(Accent1, 58) : Color.FromArgb(34, 255, 255, 255));
-            StrokeRound(g, r, 9f * u, main ? A(Accent1, 190) : Color.FromArgb(105, 255, 255, 255), 1.2f * u);
-            DrawFooterText(g, key, keyFont, Color.White, r, StringAlignment.Center);
-            DrawFooterText(g, label, textFont, FooterColor, new RectangleF(r.Right + 8f * u, r.Y, lw + 8f * u, r.Height), StringAlignment.Near);
-            return r.Right + 8f * u + lw + 24f * u;
-        }
-
-        // fileira de botoes no meio da area; em telas estreitas diminui para caber inteira
-        void DrawKeyHints(Graphics g, string[][] items, RectangleF area)
-        {
-            float u = U, total = -24f * u;
-            foreach (string[] it in items) total += KeyHintWidth(g, it[0], it[1], u) + 24f * u;
-            if (total > area.Width) { u *= area.Width / total; total = area.Width; }
-            float x = area.X + (area.Width - total) / 2f;
-            for (int i = 0; i < items.Length; i++)
-                x = DrawKeyHint(g, items[i][0], items[i][1], x, area.Y + area.Height / 2f, u, i == 0);
+            DrawKeyHints(g, hints, l.Hints, u);
         }
     }
 }

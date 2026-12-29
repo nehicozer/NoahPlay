@@ -49,6 +49,7 @@ namespace NoahPlay
             Canvas canvas, backdrop;
             Bitmap leftFade, rightFade;
             string drawnNote;
+            bool drawnPad;
 
             public AssistForm(MainForm main)
             {
@@ -366,9 +367,10 @@ namespace NoahPlay
             void BuildBackdrop()
             {
                 string note = owner.assistNote ?? "";
-                if (backdrop != null && note == drawnNote) return;
+                if (backdrop != null && note == drawnNote && drawnPad == owner.pad.Connected) return;
                 if (backdrop == null) backdrop = new Canvas(Width, Height);
                 drawnNote = note;
+                drawnPad = owner.pad.Connected;
                 float u = scale, right = panel.Width / u - Side;
                 float old = owner.uOverride;
                 owner.uOverride = scale;
@@ -416,14 +418,14 @@ namespace NoahPlay
                         }
 
                         // rodape: os mesmos botoes da biblioteca
-                        var keys = new List<string[]>();
-                        keys.Add(new string[] { "A / Enter", "Abrir" });
-                        if (owner.launching != null) keys.Add(new string[] { "X", "Encerrar jogo" });
-                        keys.Add(new string[] { "← →", "Navegar" });
-                        keys.Add(new string[] { "LB / RB", "Percorrer jogos" });
-                        keys.Add(new string[] { "B / Esc", "Voltar" });
+                        var hints = new List<KeyHint>();
+                        hints.Add(new KeyHint("A", "Enter", "Abrir"));
+                        if (owner.launching != null) hints.Add(new KeyHint("X", "X", "Encerrar jogo"));
+                        hints.Add(new KeyHint("Dpad", "← →", "Navegar"));
+                        hints.Add(new KeyHint("LB RB", "PgUp PgDn", "Percorrer jogos"));
+                        hints.Add(new KeyHint("B", "Esc", "Voltar"));
                         x = panel.X + Side * u;
-                        for (int i = 0; i < keys.Count; i++) x = owner.DrawKeyHint(g, keys[i][0], keys[i][1], x, panel.Y + (HintsY + 14f) * u, u, i == 0);
+                        foreach (KeyHint hint in hints) x = owner.DrawKeyHint(g, hint, x, panel.Y + (HintsY + 14f) * u, u);
 
                         // aviso a direita: discreto, ou em destaque quando algo deu errado
                         bool warn = note.Length > 0;

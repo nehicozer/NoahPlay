@@ -60,9 +60,9 @@ namespace NoahPlay
                 FooterColor, new RectangleF(cx - W * 0.42f, bar.Bottom + 8f * k, W * 0.84f, 26f * k), StringAlignment.Center);
             if (!launchPresented && !closingGame)
                 DrawKeyHints(g, (handoffWaiting || (DateTime.UtcNow - launchStartedUtc).TotalSeconds >= 20)
-                    ? new string[][] { new string[] { "A / Enter", "Ir ao jogo" }, new string[] { "B / Esc", "Cancelar" } }
-                    : new string[][] { new string[] { "B / Esc", "Cancelar abertura" } },
-                    new RectangleF(cx - W * 0.42f, Math.Min(H - 36f * k, bar.Bottom + 42f * k), W * 0.84f, 30f * k));
+                    ? new KeyHint[] { new KeyHint("A", "Enter", "Ir ao jogo"), new KeyHint("B", "Esc", "Cancelar") }
+                    : new KeyHint[] { new KeyHint("B", "Esc", "Cancelar abertura") },
+                    new RectangleF(cx - W * 0.42f, Math.Min(H - 38f * k, bar.Bottom + 42f * k), W * 0.84f, 32f * k), k);
         }
     }
 }
