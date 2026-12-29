@@ -96,6 +96,7 @@ namespace NoahPlay
             Sounds.Enabled = config.SoundOn;
             Sounds.Volume = config.SoundVolume;
             Sounds.Preload();
+            Sounds.WatchTv();
             try { Directory.CreateDirectory(config.CustomDir); } catch { }
             category = string.IsNullOrEmpty(config.LastCategory) ? "Todos" : config.LastCategory;
             Scanner.ProbeDrives();
@@ -219,6 +220,7 @@ namespace NoahPlay
         {
             base.OnDeactivate(e);
             ShowCursorNow();
+            Sounds.Front = false;
             // o jogo assumiu a tela: o som do Noah some para nao tocar por cima dele
             if (launching != null && launchPresented) Sounds.FadeOut(200);
         }
@@ -226,6 +228,7 @@ namespace NoahPlay
         protected override void OnActivated(EventArgs e)
         {
             base.OnActivated(e);
+            Sounds.Front = true;
             if (feedback != null) { feedback.Activate(); return; }
             // ignora o "mouse parado": so troca a selecao quando o mouse se mexer de verdade
             lastMousePos = Cursor.Position;

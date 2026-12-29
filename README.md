@@ -54,6 +54,8 @@ interface própria, com capas, sons e suporte a controle.
 - Sons na abertura do app, ao trocar de jogo e de aba, abrir e fechar jogo, confirmar,
   voltar e favoritar. A rolagem rápida tem um som próprio, mais curto.
 - Um som por vez: o novo apaga o anterior, sem sobrepor.
+- Durante a transmissão para a TV (Sunshine nas portas padrão), os mesmos sons saem com menos grave e
+  volume mais alto. No computador ficam como sempre.
 - **M** liga/desliga; **+** e **-** ajustam o volume.
 - Os sons só tocam com o Noah Play na frente, nunca por cima do jogo.
 

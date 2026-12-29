@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Net;
+using System.Net.NetworkInformation;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -14,11 +16,20 @@ namespace NoahPlay
     // A saida de audio fica aberta enquanto o app esta em uso, entao o som sai sem o atraso de
     // abrir o dispositivo a cada toque. So um som toca por vez: o novo apaga o anterior com uma
     // descida curtinha, sem sobrepor e sem estalo.
+    //
+    // Na TV (transmissao do Sunshine aberta) os mesmos sons saem com um ajuste proprio: menos grave,
+    // que a caixa da TV distorce, volume mais alto e uma fila maior, que aguenta o PC ocupado com o
+    // video. No computador nada disso se aplica.
     public static class Sounds
     {
         private const int SampleRate = 44100;
         private const int BlockSamples = 441;       // 10 ms por bloco
-        private const int BlockCount = 4;           // 40 ms na fila
+        private const int PcBlocks = 4;             // 40 ms na fila
+        private const int TvBlocks = 8;             // 80 ms na fila durante a transmissao
+        private const double TvLowCut = 200;        // Hz: abaixo disso o som vai sumindo na TV
+        private const float TvGain = 4f;            // +12 dB: o som mais forte, no volume 100, ainda fica 3 dB abaixo do limite
+        private const int SunshineAudioPort = 48000, SunshineVideoPort = 47998; // so abertas durante a transmissao
+        private const int TvCheckMs = 2000;
         private const int IdleBlocks = 3000;        // 30 s sem som: fecha a saida de audio
         private const int VolumeReference = 70;     // neste volume o som sai como nas previas
         private const int RapidGapMs = 150;         // trocas mais juntas que isso = rolagem rapida
@@ -45,6 +56,9 @@ namespace NoahPlay
         private static bool enabled = true;
         private static bool secondStep;
         private static long lastMoveAsked = -100000, lastMovePlayed = -100000;
+        private static Timer tvTimer;
+        private static bool tvSeen, tvLogged;
+        private static volatile bool tvOn, front;
 
         public static int Volume
         {
@@ -96,17 +110,76 @@ namespace NoahPlay
                     voice.Data = data;
                     voice.Gain = (float)volume / VolumeReference;
                     Voices.Add(voice);
-                    if (engine == null)
-                    {
-                        engine = new Thread(EngineLoop);
-                        engine.IsBackground = true;
-                        engine.Priority = ThreadPriority.Highest;
-                        engine.Start();
-                    }
+                    StartEngine();
                 }
                 Wake.Set();
             }
             catch { /* Som opcional: falhas de audio nao afetam a interface. */ }
+        }
+
+        // Noah na frente: durante a transmissao a saida fica aberta (em silencio), porque abrir o audio
+        // no meio do caminho ate a TV corta ou estala o comeco do som. Com um jogo na frente, fecha.
+        public static bool Front
+        {
+            set
+            {
+                front = value;
+                if (value && tvOn) Wake.Set();
+            }
+        }
+
+        // Passa a acompanhar se ha uma transmissao para a TV.
+        public static void WatchTv()
+        {
+            lock (Sync)
+            {
+                if (tvTimer != null) return;
+                tvTimer = new Timer(delegate { CheckTv(); }, null, Timeout.Infinite, Timeout.Infinite);
+                tvTimer.Change(0, Timeout.Infinite);
+            }
+        }
+
+        private static void CheckTv()
+        {
+            try
+            {
+                bool now = StreamingToTv();
+                // vale depois de duas leituras iguais: o Sunshine ainda troca a saida de audio ao conectar
+                if (now == tvSeen && now != tvOn)
+                {
+                    lock (Sync) { tvOn = now; StartEngine(); }
+                }
+                tvSeen = now;
+                if (tvOn && front) Wake.Set(); // tambem tenta de novo se a saida falhou
+            }
+            catch (Exception ex)
+            {
+                if (!tvLogged) { tvLogged = true; Log.Error("som na TV", ex); }
+            }
+            finally { tvTimer.Change(TvCheckMs, Timeout.Infinite); }
+        }
+
+        private static bool StreamingToTv()
+        {
+            bool audio = false, video = false;
+            foreach (IPEndPoint e in IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners())
+            {
+                if (e.Port == SunshineAudioPort) audio = true;
+                else if (e.Port == SunshineVideoPort) video = true;
+            }
+            return audio && video;
+        }
+
+        private static bool KeepOpen { get { return tvOn && front; } }
+
+        // chamar com Sync travado
+        private static void StartEngine()
+        {
+            if (engine != null) return;
+            engine = new Thread(EngineLoop);
+            engine.IsBackground = true;
+            engine.Priority = ThreadPriority.Highest;
+            engine.Start();
         }
 
         // Apaga aos poucos o que estiver tocando (ex.: abertura pulada, jogo assumindo a tela).
@@ -158,7 +231,7 @@ namespace NoahPlay
         }
 
         // Mistura o proximo bloco. Devolve false quando nao ha nada tocando.
-        private static bool Fill(float[] mix, short[] block)
+        private static bool Fill(float[] mix, short[] block, LowCut tv)
         {
             Array.Clear(mix, 0, mix.Length);
             bool any;
@@ -183,9 +256,38 @@ namespace NoahPlay
                     if (finished) Voices.RemoveAt(k);
                 }
             }
+            if (tv != null) tv.Apply(mix, TvGain);
             for (int i = 0; i < mix.Length; i++)
                 block[i] = (short)Math.Max(-32768f, Math.Min(32767f, mix[i]));
             return any;
+        }
+
+        // Corta os graves (passa-altas de 2a ordem, Butterworth) e aplica o ganho.
+        private class LowCut
+        {
+            private readonly double b0, b1, a1, a2;
+            private double x1, x2, y1, y2;
+
+            public LowCut(double hz)
+            {
+                double w = 2 * Math.PI * hz / SampleRate, cos = Math.Cos(w), alpha = Math.Sin(w) / Math.Sqrt(2), a0 = 1 + alpha;
+                b0 = (1 + cos) / 2 / a0;
+                b1 = -(1 + cos) / a0;
+                a1 = -2 * cos / a0;
+                a2 = (1 - alpha) / a0;
+            }
+
+            public void Apply(float[] mix, float gain)
+            {
+                for (int i = 0; i < mix.Length; i++)
+                {
+                    double x = mix[i], y = b0 * (x + x2) + b1 * x1 - a1 * y1 - a2 * y2;
+                    if (Math.Abs(y) < 1e-6) y = 0; // silencio de verdade depois do som
+                    x2 = x1; x1 = x;
+                    y2 = y1; y1 = y;
+                    mix[i] = (float)(y * gain);
+                }
+            }
         }
 
         // ================= saida de audio (winmm) =================
@@ -222,7 +324,7 @@ namespace NoahPlay
             while (true)
             {
                 Wake.WaitOne();
-                lock (Sync) { if (Voices.Count == 0) continue; }
+                lock (Sync) { if (Voices.Count == 0 && !KeepOpen) continue; }
                 try { RunDevice(); } catch { }
                 // so sobra som aqui se a saida falhou: descarta para nao tocar atrasado depois
                 lock (Sync) { if (deviceFailed) Voices.Clear(); }
@@ -234,6 +336,9 @@ namespace NoahPlay
         private static void RunDevice()
         {
             deviceFailed = true;
+            bool tv = tvOn;
+            int blockCount = tv ? TvBlocks : PcBlocks, gaps = 0;
+            LowCut cut = tv ? new LowCut(TvLowCut) : null;
             WaveFormat format = new WaveFormat();
             format.Tag = 1; format.Channels = 1; format.SamplesPerSec = SampleRate;
             format.AvgBytesPerSec = SampleRate * 2; format.BlockAlign = 2; format.BitsPerSample = 16;
@@ -243,12 +348,12 @@ namespace NoahPlay
             using (AutoResetEvent done = new AutoResetEvent(false))
             {
                 if (waveOutOpen(out device, WAVE_MAPPER, ref format, done.SafeWaitHandle.DangerousGetHandle(), IntPtr.Zero, CALLBACK_EVENT) != 0) return;
-                IntPtr[] headers = new IntPtr[BlockCount];
-                IntPtr[] buffers = new IntPtr[BlockCount];
-                bool[] prepared = new bool[BlockCount];
+                IntPtr[] headers = new IntPtr[blockCount];
+                IntPtr[] buffers = new IntPtr[blockCount];
+                bool[] prepared = new bool[blockCount];
                 try
                 {
-                    for (int i = 0; i < BlockCount; i++)
+                    for (int i = 0; i < blockCount; i++)
                     {
                         buffers[i] = Marshal.AllocHGlobal(BlockSamples * 2);
                         headers[i] = Marshal.AllocHGlobal(headerSize);
@@ -264,15 +369,18 @@ namespace NoahPlay
                     int queued = 0, next = 0, quiet = 0, stalled = 0;
                     while (true)
                     {
+                        // comecou ou terminou uma transmissao: reabre com o ajuste certo
+                        if (tv != tvOn) { deviceFailed = false; Wake.Set(); return; }
+                        if (tv && queued == blockCount && AllDone(headers, flagsAt)) gaps++;
                         // os blocos terminam na mesma ordem em que foram enviados
-                        while (queued < BlockCount || (Marshal.ReadInt32(headers[next], flagsAt) & WHDR_DONE) != 0)
+                        while (queued < blockCount || (Marshal.ReadInt32(headers[next], flagsAt) & WHDR_DONE) != 0)
                         {
-                            quiet = Fill(mix, block) ? 0 : quiet + 1;
+                            quiet = Fill(mix, block, cut) || KeepOpen ? 0 : quiet + 1;
                             if (quiet > IdleBlocks) { deviceFailed = false; return; }
                             Marshal.Copy(block, 0, buffers[next], BlockSamples);
                             if (waveOutWrite(device, headers[next], headerSize) != 0) return;
-                            if (queued < BlockCount) queued++;
-                            next = (next + 1) % BlockCount;
+                            if (queued < blockCount) queued++;
+                            next = (next + 1) % blockCount;
                             stalled = 0;
                         }
                         // sem resposta por 1 s (ex.: TV ou fone desligado): fecha e reabre no proximo som
@@ -282,15 +390,23 @@ namespace NoahPlay
                 finally
                 {
                     waveOutReset(device);
-                    for (int i = 0; i < BlockCount; i++)
+                    for (int i = 0; i < blockCount; i++)
                     {
                         if (prepared[i]) waveOutUnprepareHeader(device, headers[i], headerSize);
                         if (headers[i] != IntPtr.Zero) Marshal.FreeHGlobal(headers[i]);
                         if (buffers[i] != IntPtr.Zero) Marshal.FreeHGlobal(buffers[i]);
                     }
                     waveOutClose(device);
+                    if (gaps > 0) Log.WriteLine("[" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "] som na TV: a fila esvaziou " + gaps + " vez(es)");
                 }
             }
+        }
+
+        // a fila inteira ja tocou: o PC atrasou e o som falhou neste ponto
+        private static bool AllDone(IntPtr[] headers, int flagsAt)
+        {
+            foreach (IntPtr h in headers) if ((Marshal.ReadInt32(h, flagsAt) & WHDR_DONE) == 0) return false;
+            return true;
         }
     }
 }
