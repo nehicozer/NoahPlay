@@ -104,6 +104,34 @@ namespace NoahPlay
             catch (Exception ex) { Log.Error("varredura: escolher executavel em " + root, ex); return null; }
         }
 
+        // Na Unreal, o exe da raiz pode ser so um iniciador pequeno; o jogo de verdade e o
+        // <Projeto>\Binaries\Win64\<nome>-Shipping.exe, que tem outro nome (ex.: Kingsroad
+        // -> ProjectT-Win64-Shipping). Vigiar o iniciador faz o Noah nao reconhecer o jogo.
+        static string WatchNameFor(string root, string exe)
+        {
+            string picked = Path.GetFileNameWithoutExtension(exe ?? "");
+            try
+            {
+                var main = new FileInfo(exe);
+                if (!main.Exists || main.Length > 5 * 1048576) return picked;
+                FileInfo game = null;
+                foreach (string sub in Directory.GetDirectories(root))
+                {
+                    string bin = Path.Combine(sub, @"Binaries\Win64");
+                    if (!Directory.Exists(bin)) continue;
+                    foreach (string f in Directory.GetFiles(bin, "*-Shipping.exe"))
+                    {
+                        var fi = new FileInfo(f);
+                        if (BadExe.IsMatch(fi.Name) || fi.Length <= main.Length) continue;
+                        if (game == null || fi.Length > game.Length) game = fi;
+                    }
+                }
+                if (game != null) return Path.GetFileNameWithoutExtension(game.Name);
+            }
+            catch (Exception ex) { Log.Error("varredura: jogo da Unreal em " + root, ex); }
+            return picked;
+        }
+
         static string CleanTitle(string folderName)
         {
             string t = folderName.Replace('_', ' ').Trim();
@@ -149,7 +177,7 @@ namespace NoahPlay
                     g.Dir = loc;
                     g.LaunchMode = 1;
                     g.Url = "com.epicgames.launcher://apps/" + ns + "%3A" + ci + "%3A" + an + "?action=launch&silent=true";
-                    g.Watch = Path.GetFileNameWithoutExtension(exe.Replace('/', '\\'));
+                    g.Watch = WatchNameFor(loc, full);
                     g.IconExe = full;
                     g.Note = "Epic Games";
                     g.DriveLabel = DriveLabelFor(loc);
@@ -693,7 +721,7 @@ namespace NoahPlay
                         g.Dir = fi.DirectoryName;
                         g.LaunchMode = 0;
                         g.Url = StoreUrl(nd);
-                        g.Watch = Path.GetFileNameWithoutExtension(fi.Name);
+                        g.Watch = WatchNameFor(nd, fi.FullName);
                         g.IconExe = fi.FullName;
                         string banner = FindBannerArt(nd);
                         if (banner == "") banner = FindBannerArt(g.Dir);

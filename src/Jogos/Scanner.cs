@@ -451,7 +451,7 @@ namespace NoahPlay
                             string cs2 = Path.Combine(dir, @"game\bin\win64\cs2.exe");
                             if (File.Exists(cs2)) fi = new FileInfo(cs2);
                         }
-                        string watch = fi != null ? Path.GetFileNameWithoutExtension(fi.Name) : "";
+                        string watch = fi != null ? WatchNameFor(dir, fi.FullName) : "";
                         string lc = Path.Combine(steam, @"appcache\librarycache", appid.ToString());
                         string banner = SteamArt(lc, "library_header.jpg", "library_600x338.jpg", "header.jpg", "library_hero.jpg", "library_600x338.png", "library_600x900.jpg", "library_capsule.jpg", "library_hero_blur.jpg");
                         if (string.IsNullOrEmpty(banner)) banner = FindBannerArt(dir);
