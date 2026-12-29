@@ -8,22 +8,7 @@ namespace NoahPlay
 {
     public partial class MainForm
     {
-        static readonly string[] SkinNames = {
-            "Noah Verde", "Noah Rosa", "Noah Neon", "Assassin's Creed Mirage"
-        };
-        static readonly string[] SkinKeys = { "verde", "rosa", "neon", "mirage" };
-        // Identificadores visuais estaveis usados pelos desenhos das marcas.
-        static readonly int[] SkinIds = { 6, 8, 5, 2 };
-        static readonly Color[] SkinPrimary = {
-            Color.FromArgb(32, 231, 164), Color.FromArgb(255, 124, 165),
-            Color.FromArgb(255, 106, 201), Color.FromArgb(235, 192, 112)
-        };
-        static readonly Color[] SkinSecondary = {
-            Color.FromArgb(86, 182, 205), Color.FromArgb(255, 176, 105),
-            Color.FromArgb(70, 220, 255), Color.FromArgb(169, 148, 117)
-        };
-        int skinMode, activeSkin;
-        static int markSkin;
+        int skinMode;
         Form settingsDialog;
         ListBox settingsList;
 
@@ -84,25 +69,13 @@ namespace NoahPlay
 
         void ApplySkin(int index)
         {
-            activeSkin = SkinIds[index];
-            markSkin = activeSkin;
-            Accent1 = SkinPrimary[index];
-            Accent2 = SkinSecondary[index];
-            Accent3 = SkinSecondary[index];
+            Look = Skins[index];
+            Accent1 = Look.Primary;
+            Accent2 = Accent3 = Look.Secondary;
+            CardTop = Look.PanelTop; CardBot = Look.PanelBottom;
+            showTarget = null; showTo = null;
         }
 
-        void DrawSkinBackground(Graphics g, float w, float h)
-        {
-            if (w <= 0 || h <= 0) return;
-            if (activeSkin == 2)
-            {
-                var area = new RectangleF(0, 0, w, h);
-                using (var bg = new LinearGradientBrush(area, Color.FromArgb(16, 29, 42), Color.FromArgb(12, 23, 35), 35f))
-                    g.FillRectangle(bg, area);
-                DrawMiragePattern(g, w, h);
-            }
-            else DrawFuturePattern(g, w, h);
-        }
         void ChooseSkin()
         {
             using (var dialog = new Form())

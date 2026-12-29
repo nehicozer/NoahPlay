@@ -414,7 +414,18 @@ namespace NoahPlay
             if (bgCache == null || bgCache.Width != w || bgCache.Height != h) BuildBgCache(w, h);
             if (homeBack != null && (homeBack.Width != w || homeBack.Height != h)) DisposeHome();
             if (homeBack == null) homeBack = new AssistForm.Canvas(w, h);
-            using (Graphics g = Graphics.FromImage(homeBack.Bmp)) { g.Clear(Color.FromArgb(10, 16, 29)); g.DrawImageUnscaled(bgCache, 0, 0); }
+            using (Graphics g = Graphics.FromImage(homeBack.Bmp))
+            {
+                g.Clear(Color.FromArgb(10, 16, 29));
+                g.DrawImageUnscaled(bgCache, 0, 0);
+                if (visitorUnder != null) g.DrawImageUnscaled(visitorUnder, visitorAt.X, visitorAt.Y);
+                // na Neon as janelas acesas ficam atras dos itens: uma sombra suave deixa o texto limpo
+                if (Look.Scene == Scene.Neon)
+                {
+                    var side = new RectangleF(0, 0, w * 0.44f, h);
+                    using (var shade = new LinearGradientBrush(RectangleF.Inflate(side, 2f, 2f), A(Look.PanelBottom, 190), A(Look.PanelBottom, 0), 0f)) g.FillRectangle(shade, side);
+                }
+            }
             homeBackFrom = bgCache;
             BuildVeil();
         }
@@ -528,7 +539,7 @@ namespace NoahPlay
         RectangleF SplashLogoRect()
         {
             float k = SceneScale(), h = Math.Min(H * 0.72f, W * 0.90f * LogoH / LogoW), w = h * LogoW / LogoH;
-            return new RectangleF(W / 2f - w / 2f, Math.Max(12f * k, H / 2f - h / 2f - 40f * k), w, h);
+            return new RectangleF(W / 2f - w / 2f, Math.Max(12f * k, H / 2f - h / 2f - 58f * k), w, h);
         }
 
         // da abertura para o menu, a logo encolhe e vai para o canto. Duas fotos dela bastam:

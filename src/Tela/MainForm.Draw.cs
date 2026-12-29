@@ -293,12 +293,7 @@ namespace NoahPlay
             {
                 bg.SmoothingMode = SmoothingMode.AntiAlias;
                 bg.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                using (var grad = new LinearGradientBrush(new RectangleF(-w * 0.2f, -h * 0.2f, w * 1.4f, h * 1.4f), Color.FromArgb(255, 10, 16, 29), Color.FromArgb(255, 17, 24, 43), 62f))
-                    bg.FillRectangle(grad, new RectangleF(0, 0, w, h));
-                Blob(bg, w * 0.10f, h * 0.02f, w * 0.46f, h * 0.62f, Color.FromArgb(42, 90, 108, 220));
-                Blob(bg, w * 0.98f, h * 0.12f, w * 0.38f, h * 0.68f, Color.FromArgb(30, 143, 120, 237));
-                Blob(bg, w * 0.52f, h * 1.05f, w * 0.55f, h * 0.55f, Color.FromArgb(28, 50, 190, 210));
-                DrawSkinBackground(bg, w, h);
+                DrawSkinScene(bg, bmp, w, h);
             }
             bgCache = bmp;
             bgCacheW = pw;
@@ -319,7 +314,7 @@ namespace NoahPlay
                     Star s = stars[i];
                     float a = s.A * (0.5f + 0.5f * (float)Math.Sin(time * s.Sp + s.Ph));
                     if (a <= 3f) continue;
-                    sb.Color = Color.FromArgb((int)a, 214, 228, 255);
+                    sb.Color = A(Look.Dust, (int)a);
                     float r = s.R * U;
                     g.FillEllipse(sb, s.X * w - r, s.Y * h - r, r * 2f, r * 2f);
                 }
@@ -344,7 +339,7 @@ namespace NoahPlay
             float rad = h / 2f;
             using (var path = Round(r, rad))
             {
-                using (var fill = new SolidBrush(accent ? Color.FromArgb(42, Accent1) : Color.FromArgb(20, 255, 255, 255))) g.FillPath(fill, path);
+                using (var fill = new SolidBrush(accent ? Mix(A(Look.PanelBottom, 200), A(Accent1, 200), 0.22f) : A(Look.PanelBottom, 185))) g.FillPath(fill, path);
                 using (var pen = new Pen(accent ? Color.FromArgb(120, Accent1) : Color.FromArgb(42, 255, 255, 255), Math.Max(1f, 1.1f * u))) g.DrawPath(pen, path);
             }
             float x = r.X + 14f * u;
@@ -431,6 +426,8 @@ namespace NoahPlay
             using (var line = new LinearGradientBrush(new RectangleF(r.X - 2f, r.Y - 2f, r.Width + 4f, r.Height + 4f), A(Accent2, 90), A(Accent1, 215), 0f))
             using (var pen = new Pen(line, Math.Max(1f, 1.4f * u)))
             {
+                // fundo claro atras: uma base escura mantem a data legivel
+                using (var back = new SolidBrush(A(Look.PanelBottom, 175))) g.FillPath(back, path);
                 g.FillPath(fill, path);
                 g.DrawPath(pen, path);
             }
@@ -490,7 +487,7 @@ namespace NoahPlay
                     }
                     else
                     {
-                        using (var fill = new SolidBrush(Color.FromArgb(15, 255, 255, 255))) g.FillPath(fill, path);
+                        using (var fill = new SolidBrush(A(Look.PanelBottom, 170))) g.FillPath(fill, path);
                         using (var pen = new Pen(Color.FromArgb(40, 255, 255, 255), Math.Max(1f, 1.1f * u))) g.DrawPath(pen, path);
                     }
                 }

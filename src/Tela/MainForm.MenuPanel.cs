@@ -145,7 +145,7 @@ namespace NoahPlay
                     int mode = i;
                     var row = new Row { Pick = true, Chosen = skinMode == mode, Press = delegate { SetSkin(mode); } };
                     if (mode == 0) { row.Label = "Surpresa"; row.Help = "Uma aparência diferente a cada vez que o Noah abre."; row.Swatch = Color.FromArgb(255, 124, 165); row.Swatch2 = Color.FromArgb(70, 220, 255); }
-                    else { row.Label = SkinNames[mode - 1]; row.Help = "Muda a cor e o fundo de todas as telas."; row.Swatch = SkinPrimary[mode - 1]; row.Swatch2 = SkinSecondary[mode - 1]; }
+                    else { row.Label = SkinNames[mode - 1]; row.Help = "Muda a cor e o fundo de todas as telas."; row.Swatch = Skins[mode - 1].Primary; row.Swatch2 = Skins[mode - 1].Secondary; }
                     list.Add(row);
                 }
             }
