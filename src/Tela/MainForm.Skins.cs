@@ -152,7 +152,7 @@ namespace NoahPlay
                 case Scene.Aurora: shade = AuroraShade; break;
                 case Scene.Silk: shade = SilkShade; break;
                 case Scene.Ocean: shade = OceanShade; break;
-                case Scene.Neon: shade = NeonShade; break;
+                case Scene.Neon: shade = RibbonShade; break;
                 case Scene.Mirage: shade = MirageShade; break;
                 default: shade = ShowcaseShade(); dense = 135f; break;
             }
@@ -161,7 +161,7 @@ namespace NoahPlay
             {
                 case Scene.Aurora: DrawNorth(g, w, h); break;
                 case Scene.Ocean: DrawSeabed(g, w, h); break;
-                case Scene.Neon: DrawNeonCity(g, w, h); break;
+                case Scene.Neon: DrawRibbons(g, w, h); break;
                 case Scene.Mirage: DrawBaghdad(g, w, h); break;
                 case Scene.Showcase: DrawShowroom(g, w, h); break;
             }

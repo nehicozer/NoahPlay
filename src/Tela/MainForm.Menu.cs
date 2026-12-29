@@ -412,12 +412,6 @@ namespace NoahPlay
                 g.Clear(Color.FromArgb(10, 16, 29));
                 g.DrawImageUnscaled(bgCache, 0, 0);
                 if (visitorUnder != null) g.DrawImageUnscaled(visitorUnder, visitorAt.X, visitorAt.Y);
-                // na Neon as janelas acesas ficam atras dos itens: uma sombra suave deixa o texto limpo
-                if (Look.Scene == Scene.Neon)
-                {
-                    var side = new RectangleF(0, 0, w * 0.44f, h);
-                    using (var shade = new LinearGradientBrush(RectangleF.Inflate(side, 2f, 2f), A(Look.PanelBottom, 190), A(Look.PanelBottom, 0), 0f)) g.FillRectangle(shade, side);
-                }
             }
             homeBackFrom = bgCache;
             BuildVeil();

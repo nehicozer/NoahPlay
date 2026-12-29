@@ -28,7 +28,7 @@ interface própria, com capas, sons e suporte a controle.
 - Noah Verde: aurora boreal sobre a serra e os pinheiros.
 - Noah Rosa: seda com ouro rosé.
 - Noah Oceano: fundo do mar, com luz do sol, arraia, peixes, algas e corais.
-- Noah Neon: cidade à noite depois da chuva.
+- Noah Neon: duas fitas de luz, rosa e azul, no escuro.
 - Assassin's Creed Mirage: Bagdá ao anoitecer, com lanternas, cúpulas e minaretes.
 - Noah Vitrine: a sala é iluminada pelas cores do jogo selecionado.
 - A opção aleatória sorteia uma dessas seis a cada abertura.

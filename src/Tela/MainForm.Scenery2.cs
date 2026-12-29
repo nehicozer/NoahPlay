@@ -1,5 +1,5 @@
 // ============================================================
-//  NOAH PLAY - paisagens das skins: cidade neon, Bagda e vitrine
+//  NOAH PLAY - paisagens das skins: fitas de neon, Bagda e vitrine
 // ============================================================
 using System;
 using System.Collections.Generic;
@@ -11,94 +11,41 @@ namespace NoahPlay
 {
     public partial class MainForm
     {
-        const float StreetLine = 0.947f; // onde comeca o chao (rua molhada e piso da vitrine)
+        const float StreetLine = 0.947f; // onde comeca o chao (piso da vitrine)
 
-        // ================= Neon: cidade a noite depois da chuva =================
+        // ================= Neon: duas fitas de luz, rosa e azul, no escuro =================
 
-        static void NeonShade(float x, float y, float[] c)
+        static float RibbonY(int k, float x)
         {
-            Set(c, 10f, 6f, 26f);
-            float haze = 0.55f + 0.7f * Fbm(x * 1.6f, y * 2.4f);
-            // neblina iluminada pelos letreiros: rosa de um lado, ciano do outro
-            Add(c, 190f, 30f, 142f, 0.50f * Exp(-((x - 0.25f) * (x - 0.25f) * 2.2f + (y - 0.1f) * (y - 0.1f) * 11f)) * haze);
-            Add(c, 16f, 124f, 196f, 0.50f * Exp(-((x - 1.55f) * (x - 1.55f) * 2.8f + (y - 0.1f) * (y - 0.1f) * 9f)) * haze);
-            Add(c, 96f, 26f, 120f, 0.40f * Exp(-Math.Abs(StreetLine - y) * 11f) * haze);
-            if (y < StreetLine) return;
-            float near = (y - StreetLine) * 18f, wet = 0.3f + 0.7f * Noise(x * 5f + near, near * 5f);
-            float streak = (float)Math.Pow(Noise(x * 21f, 3.5f), 2.6), other = (float)Math.Pow(Noise(x * 17f + 50f, 8.5f), 2.6);
-            Set(c, 9f, 7f, 22f);
-            Add(c, 220f, 34f, 156f, streak * wet * 0.62f * (1f - near * 0.5f));
-            Add(c, 18f, 150f, 214f, other * wet * 0.60f * (1f - near * 0.5f));
+            return k == 0 ? 0.80f - 0.30f * x + 0.10f * Sin(x * 3.1f + 0.4f) : 0.97f - 0.36f * x + 0.085f * Sin(x * 2.7f + 2.1f);
         }
 
-        void DrawNeonCity(Graphics g, float w, float h)
+        static void RibbonShade(float x, float y, float[] c)
         {
-            float u = h / 1080f, street = h * StreetLine;
-            Towers(g, w, street, 0.80f * h, 0.10f * h, 58f * u, 0f, Color.FromArgb(58, 26, 88), Color.FromArgb(34, 16, 62), 60, 5, u);
-            Towers(g, w, street, 0.70f * h, 0.16f * h, 92f * u, 0.12f * h, Color.FromArgb(27, 14, 52), Color.FromArgb(16, 9, 36), 105, 12, u);
-            // predios da frente so nas laterais, com letreiros em pe
-            FrontTower(g, -46f * u, 86f * u, h * 0.30f, street, u, Look.Primary, Look.Secondary);
-            FrontTower(g, w - 40f * u, 86f * u, h * 0.24f, street, u, Look.Secondary, Look.Primary);
-            // luz da calcada na beira da rua
-            using (var line = new LinearGradientBrush(new RectangleF(-1f, 0, w + 2f, 10f), A(Look.Primary, 150), A(Look.Secondary, 150), 0f))
-                g.FillRectangle(line, 0, street - 1f * u, w, 1.6f * u);
-            // rastros dos carros voadores saindo pelo alto
-            Trail(g, new PointF(-20f * u, 84f * u), new PointF(330f * u, 84f * u), new PointF(530f * u, 84f * u), new PointF(615f * u, -30f * u), Look.Primary, u);
-            Trail(g, new PointF(-20f * u, 104f * u), new PointF(360f * u, 104f * u), new PointF(580f * u, 104f * u), new PointF(672f * u, -30f * u), Look.Secondary, u);
+            Set(c, 11f, 7f, 28f);
+            Add(c, 54f, 20f, 92f, 0.55f * Exp(-((x - 1.2f) * (x - 1.2f) + (y - 0.2f) * (y - 0.2f)) * 1.6f));
+            for (int k = 0; k < 2; k++)
+            {
+                float d = y - RibbonY(k, x), along = 0.45f + 0.55f * Smooth(x / 0.9f);
+                // borda de cima nitida, luz escorrendo para baixo em dobras
+                float fold = 0.72f + 0.28f * Sin(x * 9f + d * 16f + k * 2f), v = d < 0f ? Exp(d * 26f) : Exp(-d * 7.5f) * fold;
+                if (k == 0) Add(c, 226f, 38f, 156f, 0.66f * v * along); else Add(c, 24f, 128f, 226f, 0.62f * v * along);
+            }
         }
 
-        // fila de predios com janelas acesas; bow = quanto cresce nas laterais
-        static void Towers(Graphics g, float w, float street, float height, float vary, float width, float bow, Color top, Color bottom, int glow, int seed, float u)
+        void DrawRibbons(Graphics g, float w, float h)
         {
-            var rnd = new Random(seed);
-            using (var wall = new LinearGradientBrush(new RectangleF(0, street - height - vary - bow, w, height + vary + bow + 2f), top, bottom, 90f))
-            using (var window = new SolidBrush(Color.White))
-                for (float x = -width * 0.4f; x < w; )
-                {
-                    float wide = width * (0.6f + 0.8f * (float)rnd.NextDouble()), side = Math.Abs((x + wide / 2f) / w * 2f - 1f);
-                    float roof = street - height + vary * (1f - 2f * (float)rnd.NextDouble()) - bow * side * side;
-                    g.FillRectangle(wall, x, roof, wide, street - roof);
-                    if (rnd.Next(3) == 0) g.FillRectangle(wall, x + wide * 0.25f, roof - 12f * u, wide * 0.4f, 13f * u);
-                    if (rnd.Next(4) == 0) g.FillRectangle(wall, x + wide * 0.5f, roof - 34f * u, 1.8f * u, 35f * u);
-                    float cell = width / 7f;
-                    Color tint = rnd.Next(3) == 0 ? Color.FromArgb(120, 226, 255) : rnd.Next(2) == 0 ? Color.FromArgb(255, 142, 214) : Color.FromArgb(255, 214, 160);
-                    for (float wy = roof + cell; wy < street - cell; wy += cell * 1.25f)
-                        for (float wx = x + cell * 0.6f; wx < x + wide - cell * 0.7f; wx += cell)
-                        {
-                            if (rnd.Next(100) >= 26) continue;
-                            window.Color = A(tint, (int)(glow * (0.35f + 0.65f * rnd.NextDouble())));
-                            g.FillRectangle(window, wx, wy, cell * 0.42f, cell * 0.55f);
-                        }
-                    x += wide + 2f * u;
-                }
-        }
-
-        static void FrontTower(Graphics g, float x, float width, float roof, float street, float u, Color sign, Color second)
-        {
-            using (var b = new LinearGradientBrush(new RectangleF(x, roof - 2f, width, street - roof + 4f), Color.FromArgb(18, 10, 38), Color.FromArgb(8, 5, 20), 90f)) g.FillRectangle(b, x, roof, width, street - roof);
-            float cx = x < 0f ? x + width - 20f * u : x + 20f * u;
-            Tube(g, new RectangleF(cx - 7f * u, roof + 60f * u, 14f * u, 190f * u), sign, u);
-            for (int i = 0; i < 4; i++) Tube(g, new RectangleF(cx - 3f * u, roof + (82f + i * 42f) * u, 6f * u, 20f * u), second, u * 0.7f);
-            Tube(g, new RectangleF(cx - 8f * u, roof + 340f * u, 16f * u, 92f * u), second, u);
-        }
-
-        static void Tube(Graphics g, RectangleF r, Color c, float u)
-        {
-            using (var p = Round(r, 5f * u)) GlowStroke(g, p, c, u * 0.62f);
-        }
-
-        static void Trail(Graphics g, PointF a, PointF b, PointF c, PointF d, Color color, float u)
-        {
-            using (var path = new GraphicsPath()) { path.AddLine(a, b); path.AddBezier(b, c, c, d); GlowStroke(g, path, color, u); }
-        }
-
-        // vidro de neon: halo que se espalha, cor cheia e miolo quase branco
-        static void GlowStroke(Graphics g, GraphicsPath path, Color c, float u)
-        {
-            for (float width = 46f; width > 7f; width *= 0.78f)
-                using (var pen = new Pen(A(c, 11), width * u)) { pen.LineJoin = LineJoin.Round; g.DrawPath(pen, path); }
-            using (var pen = new Pen(A(c, 235), 6.5f * u)) g.DrawPath(pen, path);
-            using (var pen = new Pen(Mix(c, Color.White, 0.78f), 2.6f * u)) g.DrawPath(pen, path);
+            float u = h / 1080f;
+            for (int k = 0; k < 2; k++)
+            {
+                var pts = new PointF[60];
+                for (int i = 0; i < pts.Length; i++) { float x = (i / 59f * 1.04f - 0.02f) * w; pts[i] = new PointF(x, RibbonY(k, x / h) * h); }
+                Color c = k == 0 ? Look.Primary : Look.Secondary;
+                float[] wide = { 22f, 12f, 5f, 1.8f }; int[] seen = { 16, 28, 70, 220 };
+                for (int n = 0; n < 4; n++)
+                    using (var ink = new LinearGradientBrush(new RectangleF(-20f, 0, w + 40f, h), A(c, seen[n] / 5), A(n == 3 ? Mix(c, Color.White, 0.6f) : c, seen[n]), 0f))
+                    using (var pen = new Pen(ink, wide[n] * u)) { pen.LineJoin = LineJoin.Round; g.DrawCurve(pen, pts); }
+            }
         }
 
         // ================= Mirage: Bagda ao cair da noite =================
