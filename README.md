@@ -50,6 +50,18 @@ interface própria, com capas, sons e suporte a controle.
 - As capas Riot incluem VALORANT, League of Legends, Teamfight Tactics e
   Legends of Runeterra. Capas personalizadas continuam tendo prioridade.
 
+## Feedback
+
+- **F9** (ou RB na ajuda) abre a tela de opinião: tipo, nota, opções prontas e texto livre.
+  Com o controle, aparece um teclado na tela.
+- A resposta é gravada primeiro no PC (`%APPDATA%\NoahPlay\Feedback`) e enviada ao servidor. Sem
+  internet ou com o servidor pausado, o Noah abre normalmente e envia em outra abertura.
+- Vai junto só: versão do Noah e do Windows, tamanho da tela, se há controle e um código
+  sorteado do PC. Nada de nome, jogos ou pastas.
+- O servidor é um projeto do Supabase criado com `servidor/001_feedback.sql`. O app só consegue
+  enviar; ler é só pelo painel do dono. A chave em `Feedback.cs` é a pública. **Nunca** coloque no
+  código a chave secreta (`sb_secret` ou `service_role`).
+
 ## Compilar
 
 `compilar.bat` usa o `csc.exe` que já vem no .NET Framework 4.x do Windows
@@ -71,6 +83,7 @@ instalar SDK, Visual Studio ou pacotes de terceiros.
 | `src/Tela/` | Interface: biblioteca, detalhes, abertura dos jogos e skins |
 | `assets/` | Logo, ícone, manifesto e sons (embutidos no executável) |
 | `catalogo/` | Índice e capas dos jogos (`riot/` tem as capas da Riot) |
+| `servidor/` | Tabelas e permissões do servidor de feedback |
 | `ferramentas/sons/` | Gerador dos sons (`gerar_sons.py --app` recria `assets/sons`) |
 | `compilar.bat` | Script de compilação |
 

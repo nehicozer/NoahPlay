@@ -78,13 +78,14 @@ namespace NoahPlay
                 new string[] { "F4 / X na ajuda", "Escolher tela" },
                 new string[] { "F6", "Escolher capa local do jogo" },
                 new string[] { "F7", "Preparar o PC para jogar na TV" },
+                new string[] { "F9 / RB na ajuda", "Dar sua opinião sobre o Noah" },
                 new string[] { "J (na ajuda)", config.SkipLauncher ? "Clique em JOGAR no iniciador: ligado" : "Clique em JOGAR no iniciador: desligado" }
             };
             var keyFont = F("Segoe UI", 11.5f * u, FontStyle.Bold);
             var labFont = F("Segoe UI", 13f * u, FontStyle.Regular);
             float keyColW = 0f;
             foreach (var row in rows) keyColW = Math.Max(keyColW, TextW(g, row[0], keyFont) + 22f * u);
-            float rowH = 25f * u, rowStep = 28f * u;
+            float rowH = 24f * u, rowStep = 26f * u;
             foreach (var row in rows)
             {
                 var kr = new RectangleF(c1, y, keyColW, rowH);
