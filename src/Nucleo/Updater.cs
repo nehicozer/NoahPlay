@@ -119,6 +119,32 @@ namespace NoahPlay
 
         // ================= procurar =================
 
+        // Uma falha de conexao costuma passar sozinha. Ao abrir, ha tempo para insistir com calma;
+        // com a pessoa esperando (F8), so duas repeticoes rapidas.
+        // Hurry: a pessoa pediu enquanto a busca automatica esperava; tenta na hora.
+        public static readonly AutoResetEvent Hurry = new AutoResetEvent(false);
+
+        public static Info CheckWithRetry(bool personWaiting)
+        {
+            int[] quick = { 1500, 3000 };
+            int[] waits = personWaiting ? quick : new int[] { 10000, 30000, 90000 };
+            for (int i = 0; ; i++)
+            {
+                try { return Check(); }
+                catch (WebException ex)
+                {
+                    var res = ex.Response as HttpWebResponse;
+                    int code = res == null ? 0 : (int)res.StatusCode;
+                    if (res != null) res.Close();
+                    string inside = ex.InnerException == null ? "" : " | " + ex.InnerException.Message;
+                    Log.WriteLine("[" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "] procurar versao nova, tentativa " + (i + 1) + ": " + ex.Status + " " + code + inside);
+                    // resposta do GitHub (ex.: 403, limite por hora) nao muda insistindo; queda dele (5xx) sim
+                    if (i >= waits.Length || (code != 0 && code < 500)) throw;
+                }
+                if (Hurry.WaitOne(waits[i])) { waits = quick; i = -1; }
+            }
+        }
+
         // null = ja esta na ultima versao. Erros de rede sobem para quem chamou.
         public static Info Check()
         {

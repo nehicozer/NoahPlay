@@ -1,6 +1,6 @@
 // ============================================================
 //  NOAH PLAY - aviso de versao nova e atualizacao
-//  Procura uma vez por abertura. A (ou Enter) atualiza; B deixa
+//  Procura ao abrir (e insiste se a conexao falhar). A (ou Enter) atualiza; B deixa
 //  para a proxima vez. F8, ou LB na ajuda, procura na hora.
 // ============================================================
 using System;
@@ -16,6 +16,7 @@ namespace NoahPlay
         Updater.Info updateFound;      // versao nova esperando resposta
         bool updateAsking;            // pergunta na tela
         bool updateChecking;
+        bool updateAskedNow;          // a pessoa pediu esta busca (so na thread da tela)
         volatile bool updateRunning;  // baixando e trocando
         string updateStep = "";
         double updateAskedMs;
@@ -35,7 +36,19 @@ namespace NoahPlay
 
         void CheckUpdate(bool asked)
         {
-            if (updateChecking || UpdateOnScreen) return;
+            if (UpdateOnScreen) return;
+            if (updateChecking)
+            {
+                // a busca automatica pode estar esperando para tentar de novo
+                if (asked && !updateAskedNow)
+                {
+                    updateAskedNow = true;
+                    Toast("Procurando versão nova...");
+                    Invalidate();
+                    Updater.Hurry.Set();
+                }
+                return;
+            }
             if (Updater.Commit.Length == 0)
             {
                 Toast("Esta cópia é de desenvolvimento e não se atualiza sozinha.");
@@ -43,6 +56,8 @@ namespace NoahPlay
                 return;
             }
             updateChecking = true;
+            updateAskedNow = asked;
+            Updater.Hurry.Reset();
             if (asked) { Toast("Procurando versão nova..."); Invalidate(); }
             Thread t = new Thread(delegate()
             {
@@ -50,15 +65,15 @@ namespace NoahPlay
                 bool failed = false;
                 try
                 {
-                    if (!asked) Thread.Sleep(4000); // a abertura do app vem primeiro
-                    info = Updater.Check();
+                    if (!asked) Updater.Hurry.WaitOne(4000); // a abertura do app vem primeiro
+                    info = Updater.CheckWithRetry(asked);
                 }
                 catch (Exception ex) { failed = true; Log.Error("procurar versao nova", ex); }
                 Ui(delegate
                 {
                     updateChecking = false;
-                    if (info != null && (info.Newer || asked)) { updateFound = info; AskWhenFree(); }
-                    else if (asked)
+                    if (info != null && (info.Newer || updateAskedNow)) { updateFound = info; AskWhenFree(); }
+                    else if (updateAskedNow)
                     {
                         Toast(failed ? "Não consegui procurar. Confira a internet." : "O Noah já está na última versão.");
                         Invalidate();
