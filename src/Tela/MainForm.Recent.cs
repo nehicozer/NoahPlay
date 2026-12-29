@@ -81,7 +81,7 @@ namespace NoahPlay
             float u = U, top = l.Recent.Y;
             int focus = RecentIndex(list);
 
-            DrawText(g, "CONTINUAR JOGANDO", F("Segoe UI", 12f * u, FontStyle.Bold), Mix(Accent1, Color.White, 0.35f),
+            DrawText(g, "CONTINUAR JOGANDO", F("Segoe UI", 12f * u, FontStyle.Bold), Mix(Accent1, Color.White, 0.65f),
                 new RectangleF(l.Grid.X + 2f * u, top, 300f * u, 20f * u), StringAlignment.Near, StringAlignment.Center, true);
             using (var line = new LinearGradientBrush(new RectangleF(l.Grid.X, top, Math.Max(4f, l.Grid.Width), 20f * u), A(Accent1, 110), A(Accent1, 0), 0f))
                 g.FillRectangle(line, l.Grid.X + 170f * u, top + 10f * u, l.Grid.Width - 170f * u, Math.Max(1f, 1f * u));
@@ -94,11 +94,10 @@ namespace NoahPlay
                 recentHits.Add(new Hit { Rect = r, Index = i });
                 bool on = i == focus;
                 if (on) r = RectangleF.Inflate(r, 3f * u, 3f * u);
-                float rad = 14f * u;
-                if (on) FillRound(g, RectangleF.Inflate(r, 5f * u, 5f * u), rad + 5f * u, A(Accent1, 26));
-                using (var path = Round(r, rad))
+                if (on) DrawSelectionGlow(g, r, u);
+                using (var path = CardShape(r, u))
                 {
-                    using (var fill = new SolidBrush(Color.FromArgb(255, 17, 24, 40))) g.FillPath(fill, path);
+                    using (var fill = new SolidBrush(Mix(CardTop, CardBot, 0.45f))) g.FillPath(fill, path);
                     if (on) using (var tint = new SolidBrush(A(Accent1, 30))) g.FillPath(tint, path);
                     float tw = r.Height / CoverRatio;
                     if (game.Banner != null)
@@ -108,7 +107,7 @@ namespace NoahPlay
                         CoverWhole(g, game.Banner, new RectangleF(r.X - 1f, r.Y - 1f, tw + 1f, r.Height + 2f));
                         g.Restore(st);
                     }
-                    using (var pen = new Pen(on ? A(Accent1, 225) : Color.FromArgb(46, 255, 255, 255), Math.Max(1f, (on ? 1.8f : 1.1f) * u))) g.DrawPath(pen, path);
+                    DrawCardEdge(g, r, u, on);
                     float x = r.X + tw + 14f * u, w = r.Right - x - 12f * u;
                     DrawText(g, game.Title, F("Segoe UI", 15.5f * u, FontStyle.Bold), TextMain, new RectangleF(x, r.Y + r.Height / 2f - 24f * u, w, 24f * u), StringAlignment.Near, StringAlignment.Center, true);
                     string when = FormatLastPlayed(game.LastPlayed);

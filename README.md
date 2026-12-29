@@ -12,8 +12,13 @@ interface própria, com capas, sons e suporte a controle.
 ## Skins
 
 - **F3** abre a escolha de aparência.
-- Disponíveis: Noah Verde, Noah Rosa, Noah Neon e Assassin's Creed Mirage.
-- A opção aleatória sorteia uma dessas quatro a cada abertura.
+- Noah Verde: aurora boreal sobre a serra e os pinheiros.
+- Noah Rosa: seda com ouro rosé.
+- Noah Oceano: fundo do mar, com luz do sol, arraia, peixes, algas e corais.
+- Noah Neon: cidade à noite depois da chuva.
+- Assassin's Creed Mirage: Bagdá ao anoitecer, com lanternas, cúpulas e minaretes.
+- Noah Vitrine: a sala é iluminada pelas cores do jogo selecionado.
+- A opção aleatória sorteia uma dessas seis a cada abertura.
 - Preferências antigas de skins removidas passam a usar a escolha aleatória.
 - A logo (com as capas passando por dentro) é a mesma em todas as skins.
 

@@ -99,20 +99,15 @@ namespace NoahPlay
         {
             float u = U;
             Color sc = SourceColor(game.Source);
-            float rad = 16f * u;
             if (focus) r = RectangleF.Inflate(r, 3f*u, 3f*u);
 
             // brilho em volta do cartao selecionado
             if (focus)
             {
-                for (int k = 3; k >= 1; k--)
-                {
-                    float grow = 2.5f * u + k * 3.0f * u;
-                    FillRound(g, RectangleF.Inflate(r, grow, grow), rad + grow, A(sc, 17 - k * 4));
-                }
+                DrawSelectionGlow(g, r, u);
             }
 
-            using (var clip = Round(r, rad))
+            using (var clip = CardShape(r, u))
             {
                 GraphicsState st = g.Save();
                 g.SetClip(clip, CombineMode.Intersect);
@@ -205,14 +200,7 @@ namespace NoahPlay
             }
 
             // borda
-            DrawMirageFrame(g, r, u, focus);
-            using (var bp = Round(r, rad))
-            {
-                if (!focus)
-                {
-                    using (var pen = new Pen(Color.FromArgb(32, 255, 255, 255), Math.Max(1f, 1.1f * u))) g.DrawPath(pen, bp);
-                }
-            }
+            DrawCardEdge(g, r, u, focus);
         }
 
         void DrawEmptyGrid(Graphics g, LayoutInfo l)

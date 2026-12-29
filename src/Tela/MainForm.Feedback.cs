@@ -109,7 +109,7 @@ namespace NoahPlay
                 FormClosed += delegate { Release(); };
             }
 
-            static Color FieldColor { get { return Color.FromArgb(11, 16, 28); } }
+            static Color FieldColor { get { return Mix(Look.PanelBottom, Color.Black, 0.35f); } }
             float ClockSince(double at) { return (float)(clock.Elapsed.TotalSeconds - at); }
 
             void Release()
