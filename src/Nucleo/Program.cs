@@ -53,7 +53,7 @@ namespace NoahPlay
                 }
                 catch (Exception) { /* Mantem o icone padrao se nao houver recurso. */ }
                 form.ShowIcon = true;
-                Updater.ReportReady(form);
+                Updater.ReportReady(form, delegate { return form.Opening; });
                 Application.Run(form);
                 Session.Closed("a janela terminou sem aviso");
             }

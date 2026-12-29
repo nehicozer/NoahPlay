@@ -115,17 +115,19 @@ namespace NoahPlay
             if (Restarted && !proven) Environment.Exit(1);
         }
 
-        // Conta para a versao anterior que esta abriu bem. Dois segundos na tela bastam para
-        // pegar erro na abertura e no primeiro desenho.
-        public static void ReportReady(Form form)
+        // Conta para a versao anterior que esta abriu bem: dois segundos na tela depois da animacao
+        // de abertura, para pegar tambem erro no desenho do menu e da biblioteca.
+        public static void ReportReady(Form form, Func<bool> opening)
         {
             if (!Restarted) return;
             form.Shown += delegate
             {
                 var t = new System.Windows.Forms.Timer();
                 t.Interval = 2000;
+                bool shown = false;
                 t.Tick += delegate
                 {
+                    if (!shown) { shown = !opening(); return; }
                     t.Dispose();
                     proven = true;
                     try { using (var e = EventWaitHandle.OpenExisting(ReadyName)) e.Set(); }
@@ -460,6 +462,7 @@ namespace NoahPlay
                     p = Process.Start(psi);
                     AllowSetForegroundWindow(p.Id);
                     for (int i = 0; i < 120 && !ok && !p.HasExited; i++) ok = ready.WaitOne(500);
+                    if (!ok && p.HasExited) ok = p.ExitCode == 0; // a pessoa fechou logo; com defeito, o codigo e outro
                 }
                 catch (Exception ex) { Log.Error("abrir a versao nova", ex); }
                 if (ok) return true;

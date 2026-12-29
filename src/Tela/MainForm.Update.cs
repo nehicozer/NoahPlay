@@ -25,6 +25,7 @@ namespace NoahPlay
         const double UpdateQuietMs = 4000;
         RectangleF updateYesRect = RectangleF.Empty;
 
+        public bool Opening { get { return splashActive || InSplashGuard(); } }
         bool UpdateOnScreen { get { return updateAsking || updateRunning; } }
 
         void StartUpdateCheck()
