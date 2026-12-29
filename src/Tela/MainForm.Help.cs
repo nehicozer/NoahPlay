@@ -123,9 +123,9 @@ namespace NoahPlay
             // passos
             string[] steps = new string[] {
                 "Só na primeira vez: ligue a Depuração ADB no Fire TV, aperte F7 neste PC e escolha Sim.",
-                "Ao abrir o Noah, aperte OK no aviso da TV (ou abra o Moonlight e escolha este PC).",
+                "Depois disso, abra o Noah Play na tela inicial do Fire TV, ou só ligue o controle nele.",
                 "Se o Moonlight pedir um PIN, digite o código que aparecer no Sunshine deste PC.",
-                "Escolha Noah Play. Pronto, é só jogar com o controle."
+                "Na primeira vez, escolha Noah Play no Moonlight. Daí em diante ele abre direto."
             };
             var stepFont = F("Segoe UI", 13f * u, FontStyle.Regular);
             var numFont = F("Segoe UI", 11f * u, FontStyle.Bold);

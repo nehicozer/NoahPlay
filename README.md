@@ -64,13 +64,19 @@ interface própria, com capas, sons e suporte a controle.
   "Noah Play" aparece no Moonlight. Se o Noah mudar de pasta, ele avisa para apertar F7 de novo.
 - Ao abrir o Noah, o Sunshine liga junto se estiver parado, e o Fire TV mostra um aviso:
   OK no controle remoto vai direto para o Noah Play no Moonlight.
-- Para o aviso, ligue antes a **Depuração ADB** no Fire TV (Configurações > Minha Fire TV >
+- **Direto pela TV:** o Noah Play aparece nos aplicativos do Fire TV. Abrir por ali já começa a
+  transmissão, com o Noah aberto ou fechado no PC. Se o PC estiver suspenso, a TV o acorda e espera
+  até um minuto (Wake-on-LAN precisa estar ligado na placa de rede).
+- **Pelo controle:** ligar um controle Bluetooth pareado com o Fire TV abre o Noah depois de 5
+  segundos, com opção de cancelar. Não faz nada durante uma transmissão. Desliga em Configurações >
+  Tela e TV > Abrir ao ligar o controle.
+- Para isso, ligue antes a **Depuração ADB** no Fire TV (Configurações > Minha Fire TV >
   Opções do desenvolvedor), aperte **F7** e, na TV, marque "Sempre permitir" e OK. O F7
-  instala na TV um aplicativo mínimo que só mostra esse aviso.
+  instala os aplicativos na TV; depois, o Noah os atualiza sozinho ao abrir.
 - Na primeira vez, o OK abre a tela inicial do Moonlight: escolha este PC, digite no Sunshine
   o PIN que ele pedir e abra Noah Play. Daí em diante o OK já começa a transmissão.
 - O aviso não aparece com a TV dormindo, durante uma transmissão ou quando o Noah é aberto
-  pela própria TV. Fire TV com Vega OS (como o Stick 4K Select) não aceita o aviso.
+  pela própria TV. Fire TV com Vega OS (como o Stick 4K Select) não aceita os aplicativos.
 - Fechar o Noah encerra a transmissão. Abrir de novo com ele aberto só traz a janela.
 - Se o Moonlight estiver pedindo a imagem em menos de 1080p, o Noah avisa na tela: o Moonlight
   vem em 720p, e os textos ficam borrados. A resolução pedida fica no log.txt.

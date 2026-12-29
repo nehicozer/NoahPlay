@@ -136,7 +136,7 @@ namespace NoahPlay
 
         // Em segundo plano, depois da janela aparecer: liga o Sunshine se estiver parado e avisa a TV.
         // sunshineStarted recebe true se o Sunshine foi ligado e false se o Windows nao deixou.
-        public static void OnAppOpened(bool sunshineOn, Action<bool> sunshineStarted)
+        public static void OnAppOpened(bool sunshineOn, bool padStart, Action<bool> sunshineStarted)
         {
             var t = new Thread(delegate()
             {
@@ -152,15 +152,28 @@ namespace NoahPlay
                         sunshineStarted(ok);
                         if (!ok) { Log.WriteLine("[TV] o Sunshine nao ligou: sc start = " + code); return; }
                     }
-                    if (OpenedFromTv) return;
-                    string app = File.Exists(AppIdFile) ? File.ReadAllText(AppIdFile).Trim() : "";
-                    FireTv.Notify(PcId(), app);
+                    FireTv.Notify(PcId(), AppId(), padStart, !OpenedFromTv);
                 }
                 catch (Exception ex) { Log.Error("TV ao abrir", ex); }
             });
             t.IsBackground = true;
             t.Priority = ThreadPriority.BelowNormal;
             t.Start();
+        }
+
+        static string AppId() { return File.Exists(AppIdFile) ? File.ReadAllText(AppIdFile).Trim() : ""; }
+
+        // F7, depois do Sunshine pronto
+        public static int SetupFireTv(bool padStart, Action asking) { return FireTv.Setup(PcId(), AppId(), padStart, asking); }
+
+        // Mudou um ajuste da TV: leva para ela agora. Desligada, recebe na proxima vez que o Noah abrir.
+        public static void UpdateFireTv(bool padStart)
+        {
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try { FireTv.Notify(PcId(), AppId(), padStart, false); }
+                catch (Exception ex) { Log.Error("ajuste da TV", ex); }
+            });
         }
 
         // Identidade deste PC no Moonlight. Espera o Sunshine terminar de ligar.

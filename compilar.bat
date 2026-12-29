@@ -16,7 +16,7 @@ if not exist "%CSC%" (
   /resource:assets\sons\categoria.wav,som_categoria.wav /resource:assets\sons\abertura.wav,som_abertura.wav /resource:assets\sons\abrir.wav,som_abrir.wav ^
   src\Tela\MainForm.Assist.cs src\Tela\MainForm.Buttons.cs src\Tela\MainForm.Loaders.cs ^
   /resource:assets\sons\fechar.wav,som_fechar.wav /resource:assets\sons\confirmar.wav,som_confirmar.wav /resource:assets\sons\voltar.wav,som_voltar.wav ^
-  /resource:assets\sons\favoritar.wav,som_favoritar.wav /resource:assets\sons\aviso.wav,som_aviso.wav /resource:assets\sons\erro.wav,som_erro.wav /resource:assets\tv\noah-tv.apk,noah_tv.apk ^
+  /resource:assets\sons\favoritar.wav,som_favoritar.wav /resource:assets\sons\aviso.wav,som_aviso.wav /resource:assets\sons\erro.wav,som_erro.wav /resource:assets\tv\noah-tv.apk,noah_tv.apk /resource:assets\tv\noah-controle.apk,noah_controle.apk ^
   src\Nucleo\Program.cs src\Nucleo\AssemblyInfo.cs src\Nucleo\Log.cs src\Nucleo\Session.cs src\Nucleo\Json.cs src\Nucleo\Game.cs src\Nucleo\Pad.cs src\Nucleo\Sounds.cs src\Nucleo\Tv.cs src\Nucleo\TvImage.cs src\Nucleo\TvScreen.cs src\Tela\MainForm.TvScreen.cs src\Nucleo\FireTv.cs src\Nucleo\Feedback.cs ^
   src\Jogos\Scanner.cs src\Jogos\ScannerExtra.cs src\Jogos\WebArt.cs src\Jogos\HdArt.cs src\Jogos\ArtGen.cs ^
   src\Tela\Frame.cs src\Tela\MainForm.cs src\Tela\MainForm.Launch.cs src\Tela\MainForm.LauncherWindow.cs src\Tela\MainForm.WindowFrame.cs src\Tela\MainForm.Draw.cs src\Tela\MainForm.DrawGrid.cs src\Tela\MainForm.DrawLaunch.cs ^
