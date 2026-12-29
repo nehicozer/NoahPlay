@@ -403,7 +403,7 @@ namespace NoahPlay
                         if (Same(from, target)) continue;
                         string old = Path.Combine(Backup, target.Substring(Root.Length + 1));
                         Directory.CreateDirectory(Path.GetDirectoryName(old));
-                        File.Move(target, old);
+                        Insist(delegate { File.Move(target, old); });
                     }
                     else
                     {
@@ -411,7 +411,7 @@ namespace NoahPlay
                         File.WriteAllLines(AddedList, added.ToArray());
                     }
                     Directory.CreateDirectory(Path.GetDirectoryName(target));
-                    File.Move(from, target);
+                    Insist(delegate { File.Move(from, target); });
                 }
             }
             catch { Rollback(); throw; }
@@ -422,12 +422,25 @@ namespace NoahPlay
         // Devolve os arquivos da versao anterior e tira os que so existiam na nova.
         public static void Rollback()
         {
-            foreach (string f in File.ReadAllLines(AddedList)) if (File.Exists(f)) File.Delete(f);
+            foreach (string f in File.ReadAllLines(AddedList)) Insist(delegate { if (File.Exists(f)) File.Delete(f); });
             foreach (string old in Directory.GetFiles(Backup, "*", SearchOption.AllDirectories))
             {
                 string target = Path.Combine(Root, old.Substring(Backup.Length + 1));
-                File.Delete(target);
-                File.Move(old, target);
+                Insist(delegate { File.Delete(target); });
+                Insist(delegate { File.Move(old, target); });
+            }
+        }
+
+        // O antivirus, ou o Windows depois de uma queda, segura por alguns segundos um programa que acabou
+        // de abrir ou fechar. Desistir na primeira deixaria a versao com defeito no lugar.
+        static void Insist(Action act)
+        {
+            for (int i = 0; ; i++)
+            {
+                try { act(); return; }
+                catch (IOException) { if (i >= 60) throw; }
+                catch (UnauthorizedAccessException) { if (i >= 60) throw; }
+                Thread.Sleep(250);
             }
         }
 
@@ -448,7 +461,7 @@ namespace NoahPlay
 
         // Abre a versao nova e espera ela aparecer. Se nao aparecer, volta a anterior e devolve false.
         // As duas ficam abertas juntas por um instante: assim a transmissao da TV nao cai.
-        public static bool Restart()
+        public static bool Restart(string commit)
         {
             using (var ready = new EventWaitHandle(false, EventResetMode.ManualReset, ReadyName))
             {
@@ -469,6 +482,7 @@ namespace NoahPlay
                 Log.WriteLine("[Atualizacao] a versao nova nao abriu; voltando a anterior");
                 try { if (p != null && !p.HasExited) { p.Kill(); p.WaitForExit(10000); } }
                 catch (Exception ex) { Log.Error("fechar a versao nova", ex); } // ela pode ter acabado de fechar sozinha
+                Refuse(commit); // antes de voltar: nem uma queda no meio faz tentar de novo
                 Session.Mark();
                 Rollback();
                 return false;

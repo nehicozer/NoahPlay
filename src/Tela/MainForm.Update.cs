@@ -170,7 +170,7 @@ namespace NoahPlay
                 {
                     Updater.Install(info, delegate(string step) { Ui(delegate { updateStep = step; }); });
                     Ui(delegate { updateStep = "Abrindo a versão nova..."; LeaveTop(); });
-                    if (!Updater.Restart()) { Updater.Refuse(info.Commit); error = "A versão nova não abriu. Voltei para a anterior."; }
+                    if (!Updater.Restart(info.Commit)) error = "A versão nova não abriu. Voltei para a anterior.";
                 }
                 catch (Exception ex)
                 {

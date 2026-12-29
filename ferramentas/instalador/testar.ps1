@@ -10,8 +10,8 @@ $a = 'a' * 40; $b = 'b' * 40; $c = 'c' * 40
 
 function Conferir($nome, $ok) {
     if ($ok) { Write-Host "ok: $nome"; return }
-    if (Test-Path $log) { Write-Host (Get-Content $log -Raw) }
-    Write-Host "::error::Falhou: $nome"
+    $fim = if (Test-Path $log) { (Get-Content $log -Tail 12) -join '%0A' } else { 'sem log' }
+    Write-Host "::error::Falhou: $nome%0A$fim"
     throw $nome
 }
 function Esperar($segundos, $teste) {
@@ -95,8 +95,13 @@ Versao $c '03' "$pacote\NoahPlay.exe" $true
 Remove-Item "$www\NoahPlay.zip"; Compress-Archive "$pacote\*" "$www\NoahPlay.zip"; Publicar $c
 Remove-Item $log
 Start-Process $exe
+# um antivirus pode segurar o programa novo bem na hora de voltar: aqui, ate 4 s depois do aviso
+Conferir 'versao com defeito aberta' (Esperar 90 { (Log) -match 'depois de atualizar' })
+$preso = [IO.File]::Open($exe, 'Open', 'Read', 'Read')
 Conferir 'defeito percebido' (Esperar 120 { (Log) -match 'voltando a anterior' })
-Conferir 'versao com defeito anotada' (Esperar 20 { (Test-Path "$app\.atualizacao\recusada.txt") })
+Start-Sleep 4; $preso.Dispose()
+Conferir 'versao com defeito anotada' (Esperar 5 { (Test-Path "$app\.atualizacao\recusada.txt") })
+Conferir 'arquivos antigos devolvidos' (Esperar 20 { -not (Test-Path "$app\.atualizacao\antiga\NoahPlay.exe") })
 $p = Start-Process $exe "--conferir-versao $b" -Wait -PassThru
 Conferir 'versao anterior de volta' ($p.ExitCode -eq 0)
 Conferir 'anterior continua aberta' ([bool](Get-Process NoahPlay -ErrorAction SilentlyContinue))
