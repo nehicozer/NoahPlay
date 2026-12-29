@@ -89,6 +89,7 @@ namespace NoahPlay
         public string Avatar = "";      // nome do arquivo em catalogo\perfil
         public bool HomeMenu = true;    // abrir no menu inicial em vez de ir direto para a biblioteca
         public bool TvPadStart = true;  // ligar um controle no Fire TV abre o Noah na TV
+        public bool ManualSeen;         // o manual da primeira abertura ja foi fechado
 
         public string ConfigPath { get { return Path.Combine(Dir, "config.json"); } }
         public string CachePath { get { return Path.Combine(Dir, "cache.json"); } }
@@ -160,6 +161,7 @@ namespace NoahPlay
                         c.Avatar = Json.S(d, "avatar", "");
                         if (d.TryGetValue("homeMenu", out snd) && snd is bool) c.HomeMenu = (bool)snd;
                         if (d.TryGetValue("tvPadStart", out snd) && snd is bool) c.TvPadStart = (bool)snd;
+                        if (d.TryGetValue("manualSeen", out snd) && snd is bool) c.ManualSeen = (bool)snd;
                         object sl;
                         if (d.TryGetValue("skipLauncher", out sl) && sl != null)
                         {
@@ -221,6 +223,7 @@ namespace NoahPlay
                 root["avatar"] = Avatar ?? "";
                 root["homeMenu"] = HomeMenu;
                 root["tvPadStart"] = TvPadStart;
+                root["manualSeen"] = ManualSeen;
                 var times = new Dictionary<string, object>();
                 foreach (var kv in LaunchTimes)
                 {

@@ -21,6 +21,7 @@ namespace NoahPlay
 
         void DrawHelp(Graphics g)
         {
+            if (ManualOpen) { DrawManual(g); return; }
             float u = Math.Min(U * 1.24f, Math.Min((W - 60f * U) / 1200f, (H - 150f * U) / 700f)); // grande o bastante para ler do sofa
             using (var dim = new SolidBrush(Color.FromArgb(172, 5, 6, 18))) g.FillRectangle(dim, 0, 0, W, H);
             float pw = 1200f * u;

@@ -26,7 +26,7 @@ namespace NoahPlay
             "Windows","Program Files","Program Files (x86)","ProgramData","Users","$RECYCLE.BIN","System Volume Information",
             "Recovery","PerfLogs","Config.Msi","Documents and Settings","MSOCache","XboxGames","Riot Games","SteamLibrary",
             "Steam","SteamGames","ModifiableWindowsApps","WindowsApps","OneDriveTemp","Temp","Games","Jogos","Game",
-            "GamesSave","GameSave","$WinREAgent","$Windows.~BT","$Windows.~WS","PerfLogs","inetpub","OneDrive","WpSystem","Ghost Toolbox"
+            "GamesSave","GameSave","EA Games","Origin Games","Ubisoft","Rockstar Games","GOG Games","Epic Games","Amazon Games","$WinREAgent","$Windows.~BT","$Windows.~WS","PerfLogs","inetpub","OneDrive","WpSystem","Ghost Toolbox"
         };
 
         // ---------------- nomes de exe ----------------
@@ -503,10 +503,6 @@ namespace NoahPlay
         {
             var roots = new List<string>();
             foreach (var d in Drives()) roots.Add(Path.Combine(d, "XboxGames"));
-            bool any = false;
-            foreach (var r in roots) if (Directory.Exists(r)) any = true;
-            if (!any) return;
-
             Dictionary<string, string> apps = null;
             var already = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var g in games) if (!string.IsNullOrEmpty(g.Exe)) already.Add(g.Exe);
@@ -685,6 +681,10 @@ namespace NoahPlay
                 containers.Add(Path.Combine(d, "Games"));
                 containers.Add(Path.Combine(d, "Jogos"));
                 containers.Add(Path.Combine(d, "Game"));
+                // pastas que as lojas criam: cada pasta dentro delas e um jogo
+                foreach (string baseDir in new string[] { d, Path.Combine(d, "Program Files"), Path.Combine(d, "Program Files (x86)") })
+                    foreach (string store in StoreFolders)
+                        containers.Add(Path.Combine(baseDir, store));
             }
 
             var seenDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -706,48 +706,65 @@ namespace NoahPlay
                         }
                         else
                         {
-                            if (SkipDirs.Contains(name)) continue;
+                            if (SkipDirs.Contains(name) || StoreNotGames.Contains(name)) continue;
                         }
-                        string nd = gd.TrimEnd('\\');
-                        // nao listar a propria pasta do app (nem a versao antiga) como jogo
-                        if (name.IndexOf("noah-play", StringComparison.OrdinalIgnoreCase) >= 0 || System.Windows.Forms.Application.ExecutablePath.StartsWith(nd + "\\", StringComparison.OrdinalIgnoreCase)) continue;
-                        if (seenDirs.Contains(nd)) continue;
-                        // pasta que pertence a um jogo ja detectado (Steam etc.) ou dentro de um
-                        bool inside = false;
-                        foreach (var ud in usedDir) { if (nd.Equals(ud, StringComparison.OrdinalIgnoreCase) || nd.StartsWith(ud + "\\", StringComparison.OrdinalIgnoreCase)) { inside = true; break; } }
-                        if (inside) continue;
-                        if (IsStoreClientDir(nd)) continue;
-
-                        var fi = PickMainExe(gd, name, 4);
-                        if (fi == null || IsStoreClientDir(fi.DirectoryName)) continue;
-                        if (usedExe.Contains(fi.FullName)) continue;
-                        seenDirs.Add(nd);
-
-                        string title = AliasTitle(fi.Name, name);
-                        bool ubisoft = fi.FullName.IndexOf("uplay_download", StringComparison.OrdinalIgnoreCase) >= 0;
-                        var g = new Game();
-                        g.Id = (ubisoft ? "Ubisoft:" : "PC:") + nd.ToLowerInvariant();
-                        g.Title = title;
-                        g.Source = ubisoft ? "Ubisoft" : "PC";
-                        g.Badge = ubisoft ? "Ubisoft" : "PC";
-                        g.Exe = fi.FullName;
-                        g.Dir = fi.DirectoryName;
-                        g.LaunchMode = 0;
-                        g.Url = StoreUrl(nd);
-                        g.Watch = WatchNameFor(nd, fi.FullName);
-                        g.IconExe = fi.FullName;
-                        string banner = FindBannerArt(nd);
-                        if (banner == "") banner = FindBannerArt(g.Dir);
-                        g.BannerPath = banner ?? "";
-                        g.Desc = ubisoft ? "Jogo Ubisoft (abre pelo Ubisoft Connect)" : "Jogo instalado no PC";
-                        g.DriveLabel = DriveLabelFor(fi.FullName);
-                        usedExe.Add(fi.FullName);
-                        usedDir.Add(nd);
-                        games.Add(g);
+                        AddFolderGame(games, gd, name, usedExe, usedDir, seenDirs);
                     }
                     catch (Exception ex) { Log.Error("varredura de pastas: " + gd, ex); }
                 }
             }
+
+            // o que as lojas anotaram no Windows e mora fora das pastas acima
+            foreach (var found in RegisteredGames())
+            {
+                try
+                {
+                    if (Directory.Exists(found.Key))
+                        AddFolderGame(games, found.Key.TrimEnd('\\'), found.Value, usedExe, usedDir, seenDirs);
+                }
+                catch (Exception ex) { Log.Error("varredura: jogo registrado em " + found.Key, ex); }
+            }
+        }
+
+        // Transforma a pasta em um jogo, se ela tiver um executavel e ainda nao estiver na lista.
+        static void AddFolderGame(List<Game> games, string gd, string name, HashSet<string> usedExe, HashSet<string> usedDir, HashSet<string> seenDirs)
+        {
+            string nd = gd.TrimEnd('\\');
+            // nao listar a propria pasta do app (nem a versao antiga) como jogo
+            if (name.IndexOf("noah-play", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("Noah Play", StringComparison.OrdinalIgnoreCase) >= 0 || System.Windows.Forms.Application.ExecutablePath.StartsWith(nd + "\\", StringComparison.OrdinalIgnoreCase)) return;
+            if (seenDirs.Contains(nd)) return;
+            // pasta que pertence a um jogo ja detectado (Steam etc.) ou dentro de um
+            bool inside = false;
+            foreach (var ud in usedDir) { if (nd.Equals(ud, StringComparison.OrdinalIgnoreCase) || nd.StartsWith(ud + "\\", StringComparison.OrdinalIgnoreCase)) { inside = true; break; } }
+            if (inside) return;
+            if (IsStoreClientDir(nd)) return;
+
+            var fi = PickMainExe(gd, name, 4);
+            if (fi == null || IsStoreClientDir(fi.DirectoryName)) return;
+            if (usedExe.Contains(fi.FullName)) return;
+            seenDirs.Add(nd);
+
+            string title = AliasTitle(fi.Name, name);
+            bool ubisoft = fi.FullName.IndexOf("uplay_download", StringComparison.OrdinalIgnoreCase) >= 0;
+            var g = new Game();
+            g.Id = (ubisoft ? "Ubisoft:" : "PC:") + nd.ToLowerInvariant();
+            g.Title = title;
+            g.Source = ubisoft ? "Ubisoft" : "PC";
+            g.Badge = ubisoft ? "Ubisoft" : "PC";
+            g.Exe = fi.FullName;
+            g.Dir = fi.DirectoryName;
+            g.LaunchMode = 0;
+            g.Url = StoreUrl(nd);
+            g.Watch = WatchNameFor(nd, fi.FullName);
+            g.IconExe = fi.FullName;
+            string banner = FindBannerArt(nd);
+            if (banner == "") banner = FindBannerArt(g.Dir);
+            g.BannerPath = banner ?? "";
+            g.Desc = ubisoft ? "Jogo Ubisoft (abre pelo Ubisoft Connect)" : "Jogo instalado no PC";
+            g.DriveLabel = DriveLabelFor(fi.FullName);
+            usedExe.Add(fi.FullName);
+            usedDir.Add(nd);
+            games.Add(g);
         }
 
         // ---------------- atalhos do usuario (%APPDATA%\NoahPlay\Jogos) ----------------

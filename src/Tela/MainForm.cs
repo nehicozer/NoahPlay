@@ -1147,6 +1147,7 @@ namespace NoahPlay
                 if (b == Pad.Btn.B || b == Pad.Btn.Start || b == Pad.Btn.Back) { exitConfirm = false; Sfx("voltar"); Invalidate(); }
                 return;
             }
+            if (ManualOpen) { ManualButton(b); return; }
             if (showHelp)
             {
                 if (b == Pad.Btn.Y) { OpenSettings(TabLook); return; }
@@ -1184,7 +1185,7 @@ namespace NoahPlay
                 case Pad.Btn.Y: RefreshLibrary(); break;
                 case Pad.Btn.LB: CycleCategory(-1); break;
                 case Pad.Btn.RB: CycleCategory(1); break;
-                case Pad.Btn.Start: sunshineOn = DetectSunshine(); showHelp = true; Sfx("confirmar"); break;
+                case Pad.Btn.Start: sunshineOn = DetectSunshine(); manualPage = -1; showHelp = true; Sfx("confirmar"); break;
                 case Pad.Btn.Back: BackToHome(); break;
             }
             Invalidate();
@@ -1310,6 +1311,7 @@ namespace NoahPlay
                 exitConfirm = false; Invalidate();
                 return;
             }
+            if (ManualOpen) { ManualButton(e.Button == MouseButtons.Left ? Pad.Btn.A : Pad.Btn.Left); return; }
             if (showHelp) { showHelp = false; Invalidate(); return; }
             if (HomeOn) { HomeMouseDown(e); return; }
             if (launching != null)

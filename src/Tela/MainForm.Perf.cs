@@ -67,7 +67,7 @@ namespace NoahPlay
             return ((int)Math.Round(W)) + "x" + ((int)Math.Round(H)) + "|" + selected + "|" + recentId + "|" + viewGames.Count + "|" + allGames.Count +
                 "|" + (scanning ? 1 : 0) + (artLoading ? 2 : 0) + (showHelp ? 4 : 0) + (exitConfirm ? 8 : 0) +
                 (pad.Connected ? 16 : 0) + (sunshineOn ? 32 : 0) + (launching != null ? 64 : 0) +
-                "|" + batteryShown + "|" + sw + "|" + minute + "|" + category + "|" + categories.Count + "|" + config.Favorites.Count +
+                "|" + manualPage + "|" + batteryShown + "|" + sw + "|" + minute + "|" + category + "|" + categories.Count + "|" + config.Favorites.Count +
                 "|" + (c != null ? c.Id : "") + "|" + (c != null && c.Favorite ? 1 : 0) + "|" +
                 (c != null ? c.PlayCount + ":" + c.LastPlayed : "") + "|" + sceneArtEpoch + "|" + CardTop.ToArgb();
         }

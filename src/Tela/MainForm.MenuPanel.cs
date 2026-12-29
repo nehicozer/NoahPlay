@@ -145,8 +145,12 @@ namespace NoahPlay
                     On = delegate { return config.SkipLauncher; }, Press = delegate { config.SkipLauncher = !config.SkipLauncher; config.Save(); Sfx("confirmar"); } });
                 list.Add(new Row { Label = "Procurar jogos de novo", Help = "Use depois de instalar ou remover um jogo.", Value = scanning ? "Procurando..." : allGames.Count + (allGames.Count == 1 ? " jogo" : " jogos"),
                     Press = delegate { Sfx("confirmar"); RefreshLibrary(); } });
+                list.Add(new Row { Label = "Adicionar um jogo", Help = "Faltou algum? Escolha o programa ou o atalho dele e ele entra na biblioteca.", Value = "Escolher",
+                    Press = delegate { Sfx("confirmar"); AddGame(); } });
+                list.Add(new Row { Label = "Como usar o Noah", Help = "O manual: jogos, controle e TV, passo a passo.", Value = "Ler",
+                    Press = delegate { Sfx("confirmar"); OpenManual(); } });
                 list.Add(new Row { Label = "Controles e atalhos", Help = "Todos os botões do controle e as teclas do teclado.", Value = "Ver",
-                    Press = delegate { Sfx("confirmar"); showHelp = true; } });
+                    Press = delegate { Sfx("confirmar"); manualPage = -1; showHelp = true; } });
                 list.Add(new Row { Label = "Atualizar o Noah", Help = "O Noah já se atualiza sozinho ao abrir. Aqui você procura na hora. Seus favoritos e capas continuam.", Value = updateChecking ? "Procurando..." : Updater.VersionText,
                     Press = delegate { Sfx("confirmar"); CheckUpdate(true); } });
             }

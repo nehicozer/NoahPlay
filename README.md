@@ -113,6 +113,10 @@ interface própria, com capas, sons e suporte a controle.
 
 ## Jogos
 
+- Procura na Steam, Xbox e Game Pass (também fora da pasta XboxGames), Epic, GOG, Riot, EA, Ubisoft,
+  Rockstar, Battle.net, Amazon Games e nas pastas Jogos/Games dos discos.
+- Faltou um jogo: Configurações > Geral > Adicionar um jogo (programa ou atalho).
+- Na primeira abertura aparece o manual; depois fica em Configurações > Geral > Como usar o Noah.
 - O catálogo é usado ao detectar jogos instalados.
 - Capas em alta resolução são baixadas da Steam em segundo plano, uma vez por jogo
   (`%APPDATA%\NoahPlay\CapasHD`). Se não houver, fica a capa do catálogo.
