@@ -78,14 +78,6 @@ interface própria, com capas, sons e suporte a controle.
 - O aviso não aparece com a TV dormindo, durante uma transmissão ou quando o Noah é aberto
   pela própria TV. Fire TV com Vega OS (como o Stick 4K Select) não aceita os aplicativos.
 - Fechar o Noah encerra a transmissão. Abrir de novo com ele aberto só traz a janela.
-- Se o Moonlight estiver pedindo a imagem em menos de 1080p, o Noah avisa na tela: o Moonlight
-  vem em 720p, e os textos ficam borrados. A resolução pedida fica no log.txt.
-- **Jogo só na TV** (Configurações > Tela): o Sunshine transmite uma tela virtual, o Noah e os jogos vão
-  para ela e o monitor do PC fica livre. Precisa do [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver)
-  instalado. A tela liga ao começar a transmissão e desliga ao terminar.
-- Nesse modo, Riot, CS2 e jogos com antitrapaça abrem no monitor: o Noah não mexe na janela deles.
-- O Windows continua com um só teclado, mouse, som e janela ativa. Ao clicar em outro programa no PC,
-  há jogos que pausam ou param de aceitar o controle.
 - **F4** escolhe o monitor, a TV ou o projetor conectado.
 - Com Alt+Tab ou a tecla Windows, o Noah sai da frente para os outros programas.
 - O Noah adapta a interface à tela sem alterar a resolução do Windows ou os

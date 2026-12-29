@@ -37,17 +37,7 @@ namespace NoahPlay
             lastMouseMove = time;
             if (config.HomeMenu && launching == null) OpenHome();
             if (!Tv.OpenedFromTv && Tv.ShortcutIsOld()) { Toast("O atalho da TV ficou na pasta antiga do Noah. Aperte F7 uma vez para acertar."); toastUntil = time + 9f; }
-            WarnTvImage();
             Invalidate();
-        }
-
-        // a TV pediu uma imagem menor que a do PC: diz como acertar
-        void WarnTvImage()
-        {
-            string text = TvImage.Warning(Screen.FromControl(this).Bounds.Size);
-            if (text == null) return;
-            Toast(text);
-            toastUntil = time + 12f;
         }
 
         void SkipSplash()

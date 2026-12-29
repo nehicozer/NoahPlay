@@ -159,7 +159,7 @@ namespace NoahPlay
             finally { tvTimer.Change(TvCheckMs, Timeout.Infinite); }
         }
 
-        public static bool StreamingToTv()
+        private static bool StreamingToTv()
         {
             bool audio = false, video = false;
             foreach (IPEndPoint e in IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners())
