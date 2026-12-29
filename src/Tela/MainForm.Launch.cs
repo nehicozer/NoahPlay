@@ -526,7 +526,7 @@ namespace NoahPlay
             s.Names = WatchNames(g);
             s.TrustedDirs = BuildTrustedDirs(g);
             string initiator = "";
-            if ((g.LaunchMode == 0 || g.LaunchMode == 2 || g.LaunchMode == 3) && !string.IsNullOrEmpty(g.Exe))
+            if (((g.LaunchMode == 0 && !g.ByStore) || g.LaunchMode == 2 || g.LaunchMode == 3) && !string.IsNullOrEmpty(g.Exe))
             {
                 string exe = g.Exe.Trim().Trim('"');
                 if (exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) initiator = Path.GetFileNameWithoutExtension(exe);
@@ -1388,7 +1388,7 @@ namespace NoahPlay
                 return Math.Min(120.0, t[stage]);
             int mode = g != null ? g.LaunchMode : 0;
             double[] def = mode == 3 ? new double[] { 1.5, 6.0, 12.0, 1.0 }
-                : (mode == 1 || mode == 2) ? new double[] { 0.6, 10.0, 10.0, 1.0 }
+                : (mode == 1 || mode == 2 || g != null && g.ByStore) ? new double[] { 0.6, 10.0, 10.0, 1.0 }
                 : new double[] { 0.4, 2.0, 6.0, 1.0 };
             return def[stage];
         }

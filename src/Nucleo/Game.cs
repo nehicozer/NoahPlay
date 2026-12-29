@@ -18,6 +18,8 @@ namespace NoahPlay
         public string Watch = "";       // nomes de processo separados por ;
         public string Note = "", DriveLabel = "", Desc = "";
         public int LaunchMode = 0;      // 0 exe direto | 1 shell/url | 2 riot | 3 explorer shell:AppsFolder
+        // o exe existe, mas quem abre e a loja em que o jogo foi instalado (EA app, Ubisoft Connect)
+        public bool ByStore { get { return LaunchMode == 0 && !string.IsNullOrEmpty(Url); } }
         public int Tint = -1;           // matiz (0-359) para o cartao quando nao ha banner; -1 = automatico
 
         // runtime (nao vai para o cache)

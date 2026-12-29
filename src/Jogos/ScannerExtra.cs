@@ -590,6 +590,42 @@ namespace NoahPlay
 
         // ---------------- pastas soltas nos discos ----------------
 
+        // Jogo da EA ou da Ubisoft: endereco que faz a loja dele abrir o jogo, como o app do Xbox faz.
+        // Vazio = a loja nao conhece esta pasta (ou nao esta instalada) e o exe abre direto.
+        static string StoreUrl(string dir)
+        {
+            try
+            {
+                string data = Path.Combine(dir, @"__Installer\installerdata.xml");
+                if (File.Exists(data) && HasProtocol("origin2"))
+                {
+                    // o arquivo cita varias edicoes; a instalada e a que tem registro no Windows
+                    foreach (Match m in Regex.Matches(File.ReadAllText(data), @"<contentID>\s*(\d+)\s*</contentID>", RegexOptions.IgnoreCase))
+                        using (RegistryKey k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\Origin Games\" + m.Groups[1].Value))
+                            if (k != null) return "origin2://game/launch/?offerIds=" + m.Groups[1].Value;
+                }
+                if (!HasProtocol("uplay")) return "";
+                using (RegistryKey all = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs"))
+                {
+                    if (all == null) return "";
+                    foreach (string id in all.GetSubKeyNames())
+                        using (RegistryKey k = all.OpenSubKey(id))
+                        {
+                            string where = k != null ? k.GetValue("InstallDir") as string : null;
+                            if (string.IsNullOrEmpty(where)) continue;
+                            if (where.Replace('/', '\\').TrimEnd('\\').Equals(dir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return "uplay://launch/" + id + "/0";
+                        }
+                }
+            }
+            catch (Exception ex) { Log.Error("loja do jogo: " + dir, ex); }
+            return "";
+        }
+
+        static bool HasProtocol(string name)
+        {
+            using (RegistryKey k = Registry.ClassesRoot.OpenSubKey(name + @"\shell\open\command")) return k != null;
+        }
+
         static void ScanStandalone(List<Game> games)
         {
             var usedExe = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -654,6 +690,7 @@ namespace NoahPlay
                         g.Exe = fi.FullName;
                         g.Dir = fi.DirectoryName;
                         g.LaunchMode = 0;
+                        g.Url = StoreUrl(nd);
                         g.Watch = Path.GetFileNameWithoutExtension(fi.Name);
                         g.IconExe = fi.FullName;
                         string banner = FindBannerArt(nd);

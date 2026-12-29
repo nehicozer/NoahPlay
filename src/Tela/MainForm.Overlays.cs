@@ -16,6 +16,8 @@ namespace NoahPlay
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics target = e.Graphics;
+            // minimizada, a janela fica sem area: nao ha o que desenhar
+            if (WindowState == FormWindowState.Minimized || ClientSize.Width <= 0 || ClientSize.Height <= 0) return;
             if (HomeOnScreen) { PaintHome(target, e.ClipRectangle); return; }
             // so a logo pediu para ser redesenhada: nao mexe no resto da tela
             if (!screenBuffered && fullCache != null && HeaderLogoLive && LogoArea().Contains(e.ClipRectangle)) { PaintIdleLogo(target); return; }

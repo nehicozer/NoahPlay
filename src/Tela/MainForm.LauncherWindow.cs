@@ -196,8 +196,8 @@ namespace NoahPlay
                 }
             }
 
-            // ---- nada mais para esperar? (so quando o Noah abriu o exe do jogo direto) ----
-            if (g.LaunchMode != 0 || !initiatorSeen || gameAlive > 0 || best != null)
+            // ---- nada mais para esperar? (so nos jogos de pasta: exe direto ou pela loja dele) ----
+            if (g.LaunchMode != 0 || (!initiatorSeen && !g.ByStore) || gameAlive > 0 || best != null)
             {
                 t.FamilyGoneAt = DateTime.MinValue;
                 t.Expecting = false;

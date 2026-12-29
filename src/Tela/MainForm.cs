@@ -777,6 +777,7 @@ namespace NoahPlay
             switch (g.LaunchMode)
             {
                 case 0:
+                    if (g.ByStore) { psi.FileName = g.Url; psi.UseShellExecute = true; break; }
                     psi.FileName = g.Exe;
                     psi.Arguments = g.Args ?? "";
                     psi.WorkingDirectory = !string.IsNullOrEmpty(g.Dir) ? g.Dir : Path.GetDirectoryName(g.Exe);
