@@ -71,7 +71,7 @@ instalar SDK, Visual Studio ou pacotes de terceiros.
 | `src/Tela/` | Interface: biblioteca, detalhes, abertura dos jogos e skins |
 | `assets/` | Logo, ícone, manifesto e sons (embutidos no executável) |
 | `catalogo/` | Índice e capas dos jogos (`riot/` tem as capas da Riot) |
-| `ferramentas/sons/` | `preparar_sons.py` ajusta os sons do Mixkit usados no app; `gerar_sons.py` gera a abertura (`--app` volta aos sons antigos) |
+| `ferramentas/sons/` | Gerador dos sons (`gerar_sons.py --app` recria `assets/sons`) |
 | `compilar.bat` | Script de compilação |
 
 ## Fontes Riot
