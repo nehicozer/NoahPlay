@@ -75,17 +75,16 @@ namespace NoahPlay
             DrawNoahLogo(g, cx, logoTop, logoH);
             string status = SplashStatusText();
             bool busy = scanning || artLoading;
-            Font sf = F("Segoe UI", Math.Max(9f, 14f * k), FontStyle.Regular);
-            float sw = TextW(g, status, sf);
+            Font sf = FooterFont(Math.Max(10f, 18f * k));
+            float sw = FooterTextW(g, status, sf);
             float dot = Math.Max(3f, 4f * k), gap = 12f * k;
             float x = cx - (sw + 2f * dot + gap) / 2f;
             float sy = Math.Min(H - 40f * k, logoTop + logoH + 30f * k);
             float pulse = 0.65f + 0.35f * (float)Math.Sin(time * 5.5f);
             using (SolidBrush brush = new SolidBrush(A(Accent1, busy ? (int)(165 + 90f * pulse) : 230)))
                 g.FillEllipse(brush, x, sy + 9f * k - dot, dot * 2f, dot * 2f);
-            DrawText(g, status, sf, Color.FromArgb(225, 210, 224, 243),
-                new RectangleF(x + dot * 2f + gap, sy - 4f * k, sw + 12f * k, 26f * k),
-                StringAlignment.Near, StringAlignment.Center, true);
+            DrawFooterText(g, status, sf, FooterColor,
+                new RectangleF(x + dot * 2f + gap, sy - 6f * k, sw + 12f * k, 30f * k), StringAlignment.Near);
         }
 
         void DrawSplashFade(Graphics g)

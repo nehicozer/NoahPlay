@@ -174,8 +174,8 @@ namespace NoahPlay
             foreach (var dm in Scanner.DriveList) footParts.Add(dm.ChipText());
             footParts.Add("Configurações em %APPDATA%\\NoahPlay");
             string foot = string.Join("  ·  ", footParts.ToArray());
-            DrawText(g, foot, F("Segoe UI", 11.5f * u, FontStyle.Regular), TextMuted,
-                new RectangleF(p.X + pad, footerY, pw - pad * 2f, 22f * u), StringAlignment.Center, StringAlignment.Center, true);
+            DrawFooterText(g, foot, FooterFont(14.5f * u), FooterColor,
+                new RectangleF(p.X + pad, footerY, pw - pad * 2f, 24f * u), StringAlignment.Center);
         }
     }
 }

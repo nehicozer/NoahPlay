@@ -319,15 +319,6 @@ namespace NoahPlay
                     new string[] { "B / Esc", "Sair" }
                 };
 
-            var keyFont = F("Segoe UI", 11.5f * u, FontStyle.Bold);
-            var labFont = F("Segoe UI", 12.5f * u, FontStyle.Regular);
-            float gapItem = 22f * u, chipPad = 10f * u, chipGap = 7f * u;
-            float total = 0f;
-            for (int i = 0; i < items.Length; i++)
-            {
-                total += TextW(g, items[i][0], keyFont) + chipPad * 2f + chipGap + TextW(g, items[i][1], labFont);
-                if (i < items.Length - 1) total += gapItem;
-            }
             // linha fina acima
             float ly = l.Hints.Y - 3f * u;
             using (var line = new LinearGradientBrush(new RectangleF(l.Hints.X, ly, Math.Max(4f, l.Hints.Width), 2f * u), Color.FromArgb(0, 255, 255, 255), Color.FromArgb(34, 255, 255, 255), 0f))
@@ -339,23 +330,63 @@ namespace NoahPlay
                 g.FillRectangle(line, l.Hints.X, ly, l.Hints.Width, Math.Max(1f, 1.2f * u));
             }
 
-            float x = l.Hints.X + Math.Max(0f, (l.Hints.Width - total) / 2f);
-            float chipH = 27f * u;
-            float cy = l.Hints.Y + l.Hints.Height / 2f;
+            DrawKeyHints(g, items, l.Hints);
+        }
+
+        // ================= letras de rodape (todas as telas) =================
+
+        // Letra pequena, fina e acinzentada fica embacada, ainda mais na TV. Aqui ela e maior,
+        // mais grossa, quase branca e encaixada nos pontos da tela.
+        const float FooterSize = 16f, FooterKeySize = 15f;
+        static readonly Color FooterColor = Color.FromArgb(232, 238, 252);
+
+        Font FooterFont(float px) { return F("Segoe UI Semibold", px, FontStyle.Regular); }
+
+        static float FooterTextW(Graphics g, string text, Font font)
+        {
+            var before = g.TextRenderingHint;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            float w = TextW(g, text, font);
+            g.TextRenderingHint = before;
+            return w;
+        }
+
+        static void DrawFooterText(Graphics g, string text, Font font, Color color, RectangleF r, StringAlignment align)
+        {
+            var before = g.TextRenderingHint;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            DrawText(g, text, font, color, r, align, StringAlignment.Center, true);
+            g.TextRenderingHint = before;
+        }
+
+        float KeyHintWidth(Graphics g, string key, string label, float u)
+        {
+            return FooterTextW(g, key, FooterFont(FooterKeySize * u)) + 30f * u +
+                FooterTextW(g, label, FooterFont(FooterSize * u));
+        }
+
+        // um botao e o que ele faz; devolve onde comeca o proximo
+        float DrawKeyHint(Graphics g, string key, string label, float x, float cy, float u, bool main)
+        {
+            Font keyFont = FooterFont(FooterKeySize * u), textFont = FooterFont(FooterSize * u);
+            float kw = FooterTextW(g, key, keyFont) + 22f * u, lw = FooterTextW(g, label, textFont);
+            var r = new RectangleF(x, cy - 15f * u, kw, 30f * u);
+            FillRound(g, r, 9f * u, main ? A(Accent1, 58) : Color.FromArgb(34, 255, 255, 255));
+            StrokeRound(g, r, 9f * u, main ? A(Accent1, 190) : Color.FromArgb(105, 255, 255, 255), 1.2f * u);
+            DrawFooterText(g, key, keyFont, Color.White, r, StringAlignment.Center);
+            DrawFooterText(g, label, textFont, FooterColor, new RectangleF(r.Right + 8f * u, r.Y, lw + 8f * u, r.Height), StringAlignment.Near);
+            return r.Right + 8f * u + lw + 24f * u;
+        }
+
+        // fileira de botoes no meio da area; em telas estreitas diminui para caber inteira
+        void DrawKeyHints(Graphics g, string[][] items, RectangleF area)
+        {
+            float u = U, total = -24f * u;
+            foreach (string[] it in items) total += KeyHintWidth(g, it[0], it[1], u) + 24f * u;
+            if (total > area.Width) { u *= area.Width / total; total = area.Width; }
+            float x = area.X + (area.Width - total) / 2f;
             for (int i = 0; i < items.Length; i++)
-            {
-                string key = items[i][0], label = items[i][1];
-                float kw = TextW(g, key, keyFont) + chipPad * 2f;
-                var kr = new RectangleF(x, cy - chipH / 2f, kw, chipH);
-                bool hi = (i == 0);
-                FillRound(g, kr, 9f * u, hi ? A(Accent1, 34) : Color.FromArgb(18, 255, 255, 255));
-                StrokeRound(g, kr, 9f * u, hi ? A(Accent1, 120) : Color.FromArgb(56, 255, 255, 255), Math.Max(1f, 1.1f * u));
-                DrawText(g, key, keyFont, hi ? Color.FromArgb(235, 240, 255) : Color.FromArgb(236, 224, 232, 252), new RectangleF(kr.X + chipPad, kr.Y, kw - chipPad * 2f, chipH), StringAlignment.Center, StringAlignment.Center, true);
-                x += kw + chipGap;
-                float lw = TextW(g, label, labFont);
-                DrawText(g, label, labFont, TextSub, new RectangleF(x, cy - 14f * u, lw + 8f * u, 28f * u), StringAlignment.Near, StringAlignment.Center, true);
-                x += lw + gapItem;
-            }
+                x = DrawKeyHint(g, items[i][0], items[i][1], x, area.Y + area.Height / 2f, u, i == 0);
         }
     }
 }

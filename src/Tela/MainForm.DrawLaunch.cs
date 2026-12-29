@@ -56,15 +56,13 @@ namespace NoahPlay
             FillRound(g, bar, barH / 2f, Color.FromArgb(55, 255, 255, 255));
             if (progress > 0f)
                 FillRound(g, new RectangleF(bar.X, bar.Y, Math.Max(barH, barW * Clamp01(progress)), barH), barH / 2f, Accent1);
-            DrawText(g, LaunchStatusText(), F("Segoe UI", Math.Max(10f, 12f * k), FontStyle.Regular),
-                Color.FromArgb(230, 176, 238, 255), new RectangleF(cx - W * 0.42f, bar.Bottom + 7f * k, W * 0.84f, 24f * k),
-                StringAlignment.Center, StringAlignment.Center, true);
+            DrawFooterText(g, LaunchStatusText(), FooterFont(Math.Max(10f, 16f * k)),
+                FooterColor, new RectangleF(cx - W * 0.42f, bar.Bottom + 8f * k, W * 0.84f, 26f * k), StringAlignment.Center);
             if (!launchPresented && !closingGame)
-                DrawText(g, (handoffWaiting || (DateTime.UtcNow - launchStartedUtc).TotalSeconds >= 20)
-                    ? "A / Enter  ·  Ir ao jogo     ·     B / Esc  ·  Cancelar"
-                    : "B / Esc  ·  Cancelar abertura", F("Segoe UI", Math.Max(9f, 11f * k), FontStyle.Regular),
-                    TextSub, new RectangleF(cx - W * 0.42f, Math.Min(H - 24f * k, bar.Bottom + 30f * k), W * 0.84f, 22f * k),
-                    StringAlignment.Center, StringAlignment.Center, true);
+                DrawKeyHints(g, (handoffWaiting || (DateTime.UtcNow - launchStartedUtc).TotalSeconds >= 20)
+                    ? new string[][] { new string[] { "A / Enter", "Ir ao jogo" }, new string[] { "B / Esc", "Cancelar" } }
+                    : new string[][] { new string[] { "B / Esc", "Cancelar abertura" } },
+                    new RectangleF(cx - W * 0.42f, Math.Min(H - 36f * k, bar.Bottom + 42f * k), W * 0.84f, 30f * k));
         }
     }
 }

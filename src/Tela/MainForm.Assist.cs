@@ -370,81 +370,74 @@ namespace NoahPlay
                 if (backdrop == null) backdrop = new Canvas(Width, Height);
                 drawnNote = note;
                 float u = scale, right = panel.Width / u - Side;
-                using (Graphics g = Graphics.FromImage(backdrop.Bmp))
+                float old = owner.uOverride;
+                owner.uOverride = scale;
+                try
                 {
-                    g.Clear(Color.Transparent);
-                    Quality(g);
-                    // sombra macia em volta
-                    for (int k = 7; k >= 1; k--)
+                    using (Graphics g = Graphics.FromImage(backdrop.Bmp))
                     {
-                        float grow = Shadow * u * k / 8f;
-                        FillRound(g, RectangleF.Inflate(panel, grow, grow), 22f * u + grow, Color.FromArgb(13, 0, 0, 0));
-                    }
-                    owner.DrawPanelBox(g, panel, 22f * u, Accent1);
-                    // fio de luz no topo
-                    RectangleF shine = Area(PanelW * 0.2f, 1f, PanelW * 0.6f, 1.4f);
-                    using (var line = new LinearGradientBrush(RectangleF.Inflate(shine, 2f, 2f), Color.Transparent, Color.Transparent, 0f))
-                    {
-                        line.InterpolationColors = new ColorBlend(3)
+                        g.Clear(Color.Transparent);
+                        Quality(g);
+                        // sombra macia em volta
+                        for (int k = 7; k >= 1; k--)
                         {
-                            Colors = new Color[] { A(Accent1, 0), A(Mix(Accent1, Color.White, 0.35f), 210), A(Accent2, 0) },
-                            Positions = new float[] { 0f, 0.5f, 1f }
-                        };
-                        g.FillRectangle(line, shine);
+                            float grow = Shadow * u * k / 8f;
+                            FillRound(g, RectangleF.Inflate(panel, grow, grow), 22f * u + grow, Color.FromArgb(13, 0, 0, 0));
+                        }
+                        owner.DrawPanelBox(g, panel, 22f * u, Accent1);
+                        // fio de luz no topo
+                        RectangleF shine = Area(PanelW * 0.2f, 1f, PanelW * 0.6f, 1.4f);
+                        using (var line = new LinearGradientBrush(RectangleF.Inflate(shine, 2f, 2f), Color.Transparent, Color.Transparent, 0f))
+                        {
+                            line.InterpolationColors = new ColorBlend(3)
+                            {
+                                Colors = new Color[] { A(Accent1, 0), A(Mix(Accent1, Color.White, 0.35f), 210), A(Accent2, 0) },
+                                Positions = new float[] { 0f, 0.5f, 1f }
+                            };
+                            g.FillRectangle(line, shine);
+                        }
+
+                        // cabecalho: marca no meio, jogo aberto a esquerda
+                        Font head = owner.F("Segoe UI", 17f * u, FontStyle.Bold);
+                        float label = TextW(g, "Biblioteca", head) / u;
+                        float x = (panel.Width / u - headerMark.Width / u - 9f - label) / 2f;
+                        g.DrawImageUnscaled(headerMark, (int)Math.Round(panel.X + x * u), (int)Math.Round(panel.Y + 5f * u));
+                        DrawText(g, "Biblioteca", head, TextMain, Area(x + headerMark.Width / u + 9f, 3f, label + 6f, 36f), StringAlignment.Near, StringAlignment.Center, true);
+                        if (owner.launching != null)
+                        {
+                            Font small = owner.F("Segoe UI", 13f * u, FontStyle.Bold);
+                            string now = "Jogo atual: " + owner.launching.Title;
+                            float w = Math.Min(x - Side - 60f, TextW(g, now, small) / u + 4f);
+                            RectangleF chip = Area(Side, 9f, w + 40f, 27f);
+                            FillRound(g, chip, chip.Height / 2f, Color.FromArgb(18, 255, 255, 255));
+                            StrokeRound(g, chip, chip.Height / 2f, Color.FromArgb(42, 255, 255, 255), 1.1f * u);
+                            using (var dot = new SolidBrush(Good)) g.FillEllipse(dot, Area(Side + 13f, 18.5f, 8f, 8f));
+                            DrawText(g, now, small, TextSub, Area(Side + 28f, 9f, w, 27f), StringAlignment.Near, StringAlignment.Center, true);
+                        }
+
+                        // rodape: os mesmos botoes da biblioteca
+                        var keys = new List<string[]>();
+                        keys.Add(new string[] { "A / Enter", "Abrir" });
+                        if (owner.launching != null) keys.Add(new string[] { "X", "Encerrar jogo" });
+                        keys.Add(new string[] { "← →", "Navegar" });
+                        keys.Add(new string[] { "LB / RB", "Percorrer jogos" });
+                        keys.Add(new string[] { "B / Esc", "Voltar" });
+                        x = panel.X + Side * u;
+                        for (int i = 0; i < keys.Count; i++) x = owner.DrawKeyHint(g, keys[i][0], keys[i][1], x, panel.Y + (HintsY + 14f) * u, u, i == 0);
+
+                        // aviso a direita: discreto, ou em destaque quando algo deu errado
+                        bool warn = note.Length > 0;
+                        if (!warn && owner.launching != null) note = "Ao trocar, o jogo atual será fechado.";
+                        DrawFooterText(g, note, owner.FooterFont(15.5f * u), warn ? Warn : FooterColor,
+                            Area(right - 700f, TitleY + 35f, 700f, 24f), StringAlignment.Far);
                     }
-
-                    // cabecalho: marca no meio, jogo aberto a esquerda
-                    Font head = owner.F("Segoe UI", 17f * u, FontStyle.Bold);
-                    float label = TextW(g, "Biblioteca", head) / u;
-                    float x = (panel.Width / u - headerMark.Width / u - 9f - label) / 2f;
-                    g.DrawImageUnscaled(headerMark, (int)Math.Round(panel.X + x * u), (int)Math.Round(panel.Y + 5f * u));
-                    DrawText(g, "Biblioteca", head, TextMain, Area(x + headerMark.Width / u + 9f, 3f, label + 6f, 36f), StringAlignment.Near, StringAlignment.Center, true);
-                    if (owner.launching != null)
-                    {
-                        Font small = owner.F("Segoe UI", 13f * u, FontStyle.Bold);
-                        string now = "Jogo atual: " + owner.launching.Title;
-                        float w = Math.Min(x - Side - 60f, TextW(g, now, small) / u + 4f);
-                        RectangleF chip = Area(Side, 9f, w + 40f, 27f);
-                        FillRound(g, chip, chip.Height / 2f, Color.FromArgb(18, 255, 255, 255));
-                        StrokeRound(g, chip, chip.Height / 2f, Color.FromArgb(42, 255, 255, 255), 1.1f * u);
-                        using (var dot = new SolidBrush(Good)) g.FillEllipse(dot, Area(Side + 13f, 18.5f, 8f, 8f));
-                        DrawText(g, now, small, TextSub, Area(Side + 28f, 9f, w, 27f), StringAlignment.Near, StringAlignment.Center, true);
-                    }
-
-                    // rodape: os mesmos botoes da biblioteca
-                    var keys = new List<string[]>();
-                    keys.Add(new string[] { "A / Enter", "Abrir" });
-                    if (owner.launching != null) keys.Add(new string[] { "X", "Encerrar jogo" });
-                    keys.Add(new string[] { "← →", "Navegar" });
-                    keys.Add(new string[] { "LB / RB", "Percorrer jogos" });
-                    keys.Add(new string[] { "B / Esc", "Voltar" });
-                    x = Side;
-                    for (int i = 0; i < keys.Count; i++) x = DrawKey(g, keys[i][0], keys[i][1], x, i == 0);
-
-                    // aviso a direita: discreto, ou em destaque quando algo deu errado
-                    bool warn = note.Length > 0;
-                    if (!warn && owner.launching != null) note = "Ao trocar, o jogo atual será fechado.";
-                    DrawText(g, note, owner.F("Segoe UI", 14f * u, warn ? FontStyle.Bold : FontStyle.Regular), warn ? Warn : TextMuted,
-                        Area(x, HintsY, right - x, 28f), StringAlignment.Far, StringAlignment.Center, true);
                 }
+                finally { owner.uOverride = old; }
                 if (leftFade == null)
                 {
                     leftFade = EdgeFade(true);
                     rightFade = EdgeFade(false);
                 }
-            }
-
-            float DrawKey(Graphics g, string key, string label, float x, bool main)
-            {
-                float u = scale;
-                Font keyFont = owner.F("Segoe UI", 13f * u, FontStyle.Bold), textFont = owner.F("Segoe UI", 14.5f * u, FontStyle.Regular);
-                float kw = TextW(g, key, keyFont) / u + 22f, lw = TextW(g, label, textFont) / u + 4f;
-                RectangleF r = Area(x, HintsY, kw, 28f);
-                FillRound(g, r, 9f * u, main ? A(Accent1, 34) : Color.FromArgb(18, 255, 255, 255));
-                StrokeRound(g, r, 9f * u, main ? A(Accent1, 120) : Color.FromArgb(56, 255, 255, 255), 1.1f * u);
-                DrawText(g, key, keyFont, TextMain, r, StringAlignment.Center, StringAlignment.Center, true);
-                DrawText(g, label, textFont, TextSub, Area(x + kw + 8f, HintsY, lw, 28f), StringAlignment.Near, StringAlignment.Center, true);
-                return x + kw + lw + 28f;
             }
 
             // pedaco da borda do painel que vai sumindo: os cartoes entram e saem sem corte seco

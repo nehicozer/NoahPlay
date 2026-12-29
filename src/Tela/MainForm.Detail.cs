@@ -229,7 +229,7 @@ namespace NoahPlay
             DrawText(g, stat, F("Segoe UI", 12.5f * u, FontStyle.Regular), TextSub, new RectangleF(x, y, cw, 22f * u), StringAlignment.Near, StringAlignment.Near, true);
 
             // ----- botao JOGAR (fixo na base) -----
-            float hintH = 18f * u;
+            float hintH = 22f * u;
             float hintY = d.Bottom - pad - hintH + 3f * u;
             float bh = 58f * u;
             var btn = new RectangleF(x, hintY - 7f * u - bh, cw, bh);
@@ -253,8 +253,8 @@ namespace NoahPlay
                 var tri = new PointF[] { new PointF(x0, cy - 9.5f * u), new PointF(x0, cy + 9.5f * u), new PointF(x0 + triW, cy) };
                 using (var tb = new SolidBrush(Color.FromArgb(255, 12, 16, 44))) g.FillPolygon(tb, tri);
                 DrawText(g, label, bf, Color.FromArgb(255, 12, 16, 44), new RectangleF(x0 + triW + gapT, btn.Y, lw + 8f * u, btn.Height), StringAlignment.Near, StringAlignment.Center, true);
-                DrawText(g, "A ou Enter para abrir  ·  X ou F para favoritar", F("Segoe UI", 12f * u, FontStyle.Regular), TextMuted,
-                    new RectangleF(x, hintY, cw, hintH), StringAlignment.Center, StringAlignment.Center, true);
+                DrawFooterText(g, "A ou Enter para abrir  ·  X ou F para favoritar", FooterFont(15f * u), FooterColor,
+                    new RectangleF(x, hintY, cw, hintH), StringAlignment.Center);
                 playButtonRect = btn;
             }
         }
