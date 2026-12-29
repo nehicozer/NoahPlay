@@ -147,7 +147,7 @@ namespace NoahPlay
                     Press = delegate { Sfx("confirmar"); RefreshLibrary(); } });
                 list.Add(new Row { Label = "Controles e atalhos", Help = "Todos os botões do controle e as teclas do teclado.", Value = "Ver",
                     Press = delegate { Sfx("confirmar"); showHelp = true; } });
-                list.Add(new Row { Label = "Atualizar o Noah", Help = "Procura uma versão nova e pergunta antes de trocar. Seus favoritos e capas continuam.", Value = updateChecking ? "Procurando..." : Updater.VersionText,
+                list.Add(new Row { Label = "Atualizar o Noah", Help = "O Noah já se atualiza sozinho ao abrir. Aqui você procura na hora. Seus favoritos e capas continuam.", Value = updateChecking ? "Procurando..." : Updater.VersionText,
                     Press = delegate { Sfx("confirmar"); CheckUpdate(true); } });
             }
             else if (settingsTab == TabSound)
@@ -181,6 +181,8 @@ namespace NoahPlay
                 }
                 list.Add(new Row { Label = "Jogar na TV", Value = sunshineOn ? "Sunshine ligado" : "Preparar", Help = "Prepara o Sunshine e o aviso no Fire TV. É só uma vez; o Windows vai pedir permissão.",
                     Press = delegate { Sfx("confirmar"); PrepareTv(); } });
+                list.Add(new Row { Label = "Abrir ao ligar o controle", Help = "Quando um controle liga no Fire TV, o Noah abre na TV. Dá para cancelar em 5 segundos.",
+                    On = delegate { return config.TvPadStart; }, Press = delegate { config.TvPadStart = !config.TvPadStart; config.Save(); Tv.UpdateFireTv(config.TvPadStart); Sfx("confirmar"); } });
             }
             return list;
         }
