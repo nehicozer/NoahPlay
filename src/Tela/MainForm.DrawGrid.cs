@@ -291,7 +291,7 @@ namespace NoahPlay
             if (exitConfirm)
                 hints = new KeyHint[] { new KeyHint("A", "Enter", "Fechar"), new KeyHint("B", "Esc", "Cancelar") };
             else if (showHelp)
-                hints = new KeyHint[] { new KeyHint("B", "Esc", "Fechar ajuda") };
+                hints = new KeyHint[] { new KeyHint("RB", "F9", "Dar sua opinião"), new KeyHint("B", "Esc", "Fechar ajuda") };
             else
                 hints = new KeyHint[] {
                     new KeyHint("A", "Enter", "Jogar"),
@@ -300,6 +300,7 @@ namespace NoahPlay
                     new KeyHint("LB RB", "Q E", "Categoria"),
                     new KeyHint("Start", "H", "Ajuda e TV"),
                     new KeyHint(null, "F3 F4", "Skin / Tela"),
+                    new KeyHint(null, "F9", "Opinião"),
                     new KeyHint("B", "Esc", "Menu")
                 };
 

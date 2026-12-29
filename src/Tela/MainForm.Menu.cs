@@ -216,13 +216,6 @@ namespace NoahPlay
             Invalidate();
         }
 
-        // o formulario entra aqui quando o servidor de feedback estiver pronto
-        void OpenFeedback()
-        {
-            Sfx("aviso");
-            Toast("O envio de feedback chega em uma próxima atualização.");
-        }
-
         // ================= botoes, teclado e mouse =================
 
         void HomeButton(Pad.Btn b)

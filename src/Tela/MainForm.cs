@@ -168,6 +168,7 @@ namespace NoahPlay
             WindowState = FormWindowState.Maximized;
             Activate();
             Sounds.Play("abertura");
+            Feedback.SendWaitingLater();
             // aberto de novo (atalho ou TV): mostra esta janela, sem passar por cima de um jogo aberto
             Tv.OnShowRequest(delegate { Ui(delegate { if (launching == null) RestoreMain(); }); });
         }
@@ -225,6 +226,7 @@ namespace NoahPlay
         protected override void OnActivated(EventArgs e)
         {
             base.OnActivated(e);
+            if (feedback != null) { feedback.Activate(); return; }
             // ignora o "mouse parado": so troca a selecao quando o mouse se mexer de verdade
             lastMousePos = Cursor.Position;
             mousePosInit = true;
@@ -988,6 +990,7 @@ namespace NoahPlay
         void HandleButton(Pad.Btn b)
         {
             if (settingsDialog != null) { NavigateSettings(b); return; }
+            if (feedback != null) { feedback.Navigate(b); return; }
             if (assist != null)
             {
                 assist.Navigate(b);
@@ -1008,6 +1011,7 @@ namespace NoahPlay
             {
                 if (b == Pad.Btn.Y) { ChooseSkin(); return; }
                 if (b == Pad.Btn.X) { ChooseDisplay(); return; }
+                if (b == Pad.Btn.RB) { OpenFeedback(); return; }
                 if (b == Pad.Btn.B || b == Pad.Btn.A || b == Pad.Btn.Start || b == Pad.Btn.Back) { showHelp = false; Sfx("voltar"); Invalidate(); }
                 return;
             }
@@ -1070,6 +1074,11 @@ namespace NoahPlay
             if (e.KeyCode == Keys.F7 && launching == null)
             {
                 PrepareTv();
+                e.Handled = true; e.SuppressKeyPress = true; return;
+            }
+            if (e.KeyCode == Keys.F9 && launching == null)
+            {
+                OpenFeedback();
                 e.Handled = true; e.SuppressKeyPress = true; return;
             }
             if (e.KeyCode == Keys.F6 && launching == null && !showHelp && !exitConfirm)
@@ -1256,7 +1265,7 @@ namespace NoahPlay
                 if (edges.Count > 0)
                 {
                     foreach (var b in edges) HandleButton(b);
-                    if (WindowState != FormWindowState.Minimized &&
+                    if (WindowState != FormWindowState.Minimized && feedback == null &&
                         (!launchPresented || closingGame || assist != null))
                     { Invalidate(); Update(); } // resposta imediata
                 }
