@@ -67,7 +67,7 @@ namespace NoahPlay
             return ((int)Math.Round(W)) + "x" + ((int)Math.Round(H)) + "|" + selected + "|" + recentId + "|" + viewGames.Count + "|" + allGames.Count +
                 "|" + (scanning ? 1 : 0) + (artLoading ? 2 : 0) + (showHelp ? 4 : 0) + (exitConfirm ? 8 : 0) +
                 (pad.Connected ? 16 : 0) + (sunshineOn ? 32 : 0) + (launching != null ? 64 : 0) +
-                "|" + sw + "|" + minute + "|" + category + "|" + categories.Count + "|" + config.Favorites.Count +
+                "|" + batteryShown + "|" + sw + "|" + minute + "|" + category + "|" + categories.Count + "|" + config.Favorites.Count +
                 "|" + (c != null ? c.Id : "") + "|" + (c != null && c.Favorite ? 1 : 0) + "|" +
                 (c != null ? c.PlayCount + ":" + c.LastPlayed : "") + "|" + sceneArtEpoch + "|" + CardTop.ToArgb();
         }
@@ -92,7 +92,7 @@ namespace NoahPlay
             // se so a selecao ou a rolagem mudou, redesenha apenas a grade e o painel de detalhes
             string chrome = pw + "x" + ph + "|" + allGames.Count + "|" + (scanning ? 1 : 0) + (artLoading ? 2 : 0) +
                 (pad.Connected ? 4 : 0) + (sunshineOn ? 8 : 0) + (launching != null ? 16 : 0) + "|" +
-                DateTime.Now.Minute + "|" + category + "|" + categories.Count + "|" + config.Favorites.Count + "|" + sceneArtEpoch;
+                DateTime.Now.Minute + "|" + batteryShown + "|" + category + "|" + categories.Count + "|" + config.Favorites.Count + "|" + sceneArtEpoch;
             bool partial = chrome == chromeKey && !showHelp && !exitConfirm;
             chromeKey = (showHelp || exitConfirm) ? "" : chrome;
             Rectangle area = partial
