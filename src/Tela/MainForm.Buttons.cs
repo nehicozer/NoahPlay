@@ -3,6 +3,7 @@
 //  Com controle ligado aparecem os botoes dele, nas cores de
 //  sempre; sem controle, as teclas. Cada botao e desenhado grande
 //  uma vez e reduzido, para o contorno sair liso em qualquer tela.
+//  O encaixe e o metal seguem a cor da skin; A, B, X e Y nao mudam.
 // ============================================================
 using System;
 using System.Collections.Generic;
@@ -23,7 +24,7 @@ namespace NoahPlay
 
         // Letra pequena, fina e acinzentada fica embacada, ainda mais na TV. Aqui ela e maior,
         // mais grossa, quase branca e encaixada nos pontos da tela.
-        const float FooterSize = 16f, ButtonSize = 32f, ButtonGap = 5f, HintGap = 26f;
+        const float FooterSize = 16f, ButtonSize = 35f, ButtonDepth = 3.4f, ButtonGap = 6f, HintGap = 26f;
         static readonly Color FooterColor = Color.FromArgb(232, 238, 252);
 
         Font FooterFont(float px) { return F("Segoe UI Semibold", px, FontStyle.Regular); }
@@ -91,28 +92,31 @@ namespace NoahPlay
         float ButtonWidth(Graphics g, string b, bool onPad, float u)
         {
             if (onPad && (IsFace(b) || b == "Dpad")) return ButtonSize * u;
-            float w = FooterTextW(g, b, FooterFont(14.5f * u)) + (onPad ? 26f : 20f) * u;
+            float w = FooterTextW(g, b, FooterFont(14.5f * u)) + (onPad ? 28f : 24f) * u;
             return Math.Max(ButtonSize * u, w);
         }
 
         void DrawButton(Graphics g, string b, bool onPad, float x, float cy, float width, float u)
         {
-            int w = (int)Math.Round(width), h = (int)Math.Round(ButtonSize * u), room = (int)Math.Ceiling(3f * u);
+            int w = (int)Math.Round(width), h = (int)Math.Round(ButtonSize * u), room = (int)Math.Ceiling(6f * u);
             int left = (int)Math.Round(x), top = (int)Math.Round(cy - h / 2f);
             g.DrawImageUnscaled(ButtonShape(b, onPad, w, h, room), left - room, top - room);
             if (onPad && b == "Dpad") return;
             bool face = onPad && IsFace(b);
             Color ink = face && b == "Y" ? Color.FromArgb(58, 40, 0) : Color.White;
-            // a tecla tem a frente embaixo: a letra fica no meio da parte de cima
-            var r = new RectangleF(left, top, w, onPad ? h : h - 3f * u);
-            DrawFooterText(g, b, FooterFont((face ? 19f : 14.5f) * u), ink, r, StringAlignment.Center);
+            // letra no meio da tampa (que fica acima da lateral), com um sulco por baixo
+            Font font = FooterFont((face ? 19f : 14.5f) * u);
+            var r = new RectangleF(left, top, w, h - ButtonDepth * u);
+            DrawFooterText(g, b, font, face && b == "Y" ? Color.FromArgb(120, 255, 240, 190) : Color.FromArgb(150, 0, 0, 0),
+                new RectangleF(r.X, r.Y + 1.1f * u, r.Width, r.Height), StringAlignment.Center);
+            DrawFooterText(g, b, font, ink, r, StringAlignment.Center);
         }
 
         readonly Dictionary<string, Bitmap> buttonShapes = new Dictionary<string, Bitmap>();
 
         Bitmap ButtonShape(string b, bool onPad, int w, int h, int room)
         {
-            string key = (onPad ? b : "tecla") + "|" + w + "x" + h;
+            string key = (onPad ? b : "tecla") + "|" + w + "x" + h + "|" + Accent1.ToArgb();
             Bitmap ready;
             if (buttonShapes.TryGetValue(key, out ready)) return ready;
             if (buttonShapes.Count > 120)
@@ -165,59 +169,80 @@ namespace NoahPlay
             using (var brush = new LinearGradientBrush(RectangleF.Inflate(b, 1f, 1f), top, bottom, 90f)) g.FillPath(brush, path);
         }
 
-        // contorno por dentro: uma forma cheia clara com outra um pouco menor por cima
-        static void PaintBody(Graphics g, RectangleF r, Func<RectangleF, float, GraphicsPath> shape, float u,
-            Color rimTop, Color rimBottom, Color top, Color bottom)
+        // De baixo para cima: sombra, encaixe na cor da skin, vao escuro, lateral do botao e tampa.
+        // shape recebe o retangulo e quanto ele encolheu, para os cantos continuarem paralelos.
+        static void PaintBody(Graphics g, RectangleF r, Func<RectangleF, float, GraphicsPath> shape, float u, Color cap, int shine)
         {
-            using (var p = shape(new RectangleF(r.X, r.Y + 1.8f * u, r.Width, r.Height), 0f))
-            using (var b = new SolidBrush(Color.FromArgb(110, 0, 0, 0))) g.FillPath(b, p);
-            using (var p = shape(r, 0f)) FillShape(g, p, rimTop, rimBottom);
-            using (var p = shape(RectangleF.Inflate(r, -1.5f * u, -1.5f * u), 1.5f * u)) FillShape(g, p, top, bottom);
+            for (int k = 5; k >= 1; k--)
+                using (var p = shape(RectangleF.Inflate(new RectangleF(r.X, r.Y + 2f * u, r.Width, r.Height), k * 0.7f * u, k * 0.7f * u), -k * 0.7f * u))
+                using (var soft = new SolidBrush(Color.FromArgb(30, 0, 0, 0))) g.FillPath(soft, p);
+            using (var p = shape(r, 0f)) FillShape(g, p, Mix(Accent1, Color.White, 0.3f), Mix(Accent1, Color.Black, 0.55f));
+            using (var p = Inside(r, shape, 1.4f * u, 0f)) FillShape(g, p, Color.FromArgb(4, 6, 12), Color.FromArgb(20, 26, 40));
+            using (var p = Inside(r, shape, 2.3f * u, 0f)) FillShape(g, p, Mix(cap, Color.Black, 0.35f), Mix(cap, Color.Black, 0.68f));
+
+            float raise = ButtonDepth * u;
+            using (var p = Inside(r, shape, 2.3f * u, raise)) FillShape(g, p, Mix(cap, Color.White, 0.72f), Mix(cap, Color.Black, 0.12f));
+            using (var p = Inside(r, shape, 3.3f * u, raise))
+            {
+                FillShape(g, p, Mix(cap, Color.White, 0.1f), Mix(cap, Color.Black, 0.3f));
+                // tampa abaulada: luz de cima, um pouco a esquerda
+                RectangleF b = p.GetBounds();
+                GraphicsState state = g.Save();
+                g.SetClip(p, CombineMode.Intersect);
+                using (var light = new GraphicsPath())
+                {
+                    light.AddEllipse(b.X - b.Width * 0.12f, b.Y - b.Height * 0.55f, b.Width * 1.05f, b.Height * 1.25f);
+                    using (var glow = new PathGradientBrush(light))
+                    {
+                        glow.CenterPoint = new PointF(b.X + b.Width * 0.38f, b.Y + b.Height * 0.08f);
+                        glow.CenterColor = Color.FromArgb(shine, 255, 255, 255);
+                        glow.SurroundColors = new Color[] { Color.FromArgb(0, 255, 255, 255) };
+                        g.FillPath(glow, light);
+                    }
+                }
+                g.Restore(state);
+            }
+        }
+
+        static GraphicsPath Inside(RectangleF r, Func<RectangleF, float, GraphicsPath> shape, float inset, float raise)
+        {
+            return shape(new RectangleF(r.X + inset, r.Y + inset, r.Width - inset * 2f, r.Height - inset * 2f - raise), inset);
         }
 
         static void PaintButton(Graphics g, string b, bool onPad, RectangleF r, float u)
         {
-            Color steelTop = Color.FromArgb(70, 82, 110), steelBottom = Color.FromArgb(34, 42, 62);
-            Color rimTop = Color.FromArgb(190, 204, 232), rimBottom = Color.FromArgb(84, 98, 130);
-
+            // metal escuro com um toque da skin
+            Color metal = Mix(Color.FromArgb(50, 57, 76), Accent1, 0.16f);
             if (!onPad)
             {
-                // tecla: frente escura embaixo e tampa clara por cima
-                PaintBody(g, r, delegate(RectangleF q, float inset) { return Round(q, 8f * u - inset); }, u,
-                    rimTop, Color.FromArgb(70, 82, 110), Color.FromArgb(24, 30, 46), Color.FromArgb(18, 23, 36));
-                using (var cap = Round(new RectangleF(r.X + 1.5f * u, r.Y + 1.5f * u, r.Width - 3f * u, r.Height - 6f * u), 6.5f * u))
-                    FillShape(g, cap, steelTop, Color.FromArgb(44, 53, 77));
+                PaintBody(g, r, delegate(RectangleF q, float inset) { return Round(q, Math.Max(2f * u, 9.5f * u - inset)); }, u, metal, 72);
                 return;
             }
             if (IsFace(b))
             {
                 Color c = b == "A" ? Color.FromArgb(33, 128, 54) : b == "B" ? Color.FromArgb(206, 48, 52)
                     : b == "X" ? Color.FromArgb(36, 108, 212) : Color.FromArgb(246, 188, 40);
-                PaintBody(g, r, delegate(RectangleF q, float inset) { return Round(q, q.Width / 2f); }, u,
-                    Mix(c, Color.White, 0.62f), Mix(c, Color.White, 0.12f), Mix(c, Color.White, 0.14f), Mix(c, Color.Black, 0.2f));
-                // reflexo de luz na metade de cima
-                using (var shine = new GraphicsPath())
-                {
-                    shine.AddEllipse(r.X + r.Width * 0.2f, r.Y + r.Height * 0.09f, r.Width * 0.6f, r.Height * 0.36f);
-                    FillShape(g, shine, Color.FromArgb(95, 255, 255, 255), Color.FromArgb(0, 255, 255, 255));
-                }
+                PaintBody(g, r, delegate(RectangleF q, float inset) { var p = new GraphicsPath(); p.AddEllipse(q); return p; }, u, c, 105);
                 return;
             }
             if (b == "Dpad")
             {
-                PaintBody(g, r, delegate(RectangleF q, float inset) { return CrossPath(q, 11f * u - inset * 2f, 2.5f * u); }, u, rimTop, rimBottom, steelTop, steelBottom);
-                float cy = r.Y + r.Height / 2f;
+                PaintBody(g, r, delegate(RectangleF q, float inset) { return CrossPath(q, 15f * u - inset * 2f, Math.Max(1.2f * u, 4f * u - inset * 0.8f)); }, u, metal, 72);
+                float cy = r.Y + (r.Height - ButtonDepth * u) / 2f, near = 5f * u, far = 10f * u, half = 3.2f * u;
                 using (var ink = new SolidBrush(Color.White))
                 {
-                    g.FillPolygon(ink, new PointF[] { new PointF(r.X + 3.6f * u, cy), new PointF(r.X + 9f * u, cy - 3.6f * u), new PointF(r.X + 9f * u, cy + 3.6f * u) });
-                    g.FillPolygon(ink, new PointF[] { new PointF(r.Right - 3.6f * u, cy), new PointF(r.Right - 9f * u, cy - 3.6f * u), new PointF(r.Right - 9f * u, cy + 3.6f * u) });
+                    g.FillPolygon(ink, new PointF[] { new PointF(r.X + near, cy), new PointF(r.X + far, cy - half), new PointF(r.X + far, cy + half) });
+                    g.FillPolygon(ink, new PointF[] { new PointF(r.Right - near, cy), new PointF(r.Right - far, cy - half), new PointF(r.Right - far, cy + half) });
                 }
                 return;
             }
             // LB e RB com o canto de fora arredondado, como no controle; os outros em pilula
-            float left = b == "RB" ? 7f * u : 15f * u, right = b == "LB" ? 7f * u : 15f * u;
-            float low = b == "LB" || b == "RB" ? 7f * u : 15f * u;
-            PaintBody(g, r, delegate(RectangleF q, float inset) { return CornersPath(q, left - inset, right - inset, low - inset); }, u, rimTop, rimBottom, steelTop, steelBottom);
+            float left = b == "RB" ? 8f * u : 15f * u, right = b == "LB" ? 8f * u : 15f * u;
+            float low = b == "LB" || b == "RB" ? 8f * u : 15f * u;
+            PaintBody(g, r, delegate(RectangleF q, float inset)
+            {
+                return CornersPath(q, Math.Max(2f * u, left - inset), Math.Max(2f * u, right - inset), Math.Max(2f * u, low - inset));
+            }, u, metal, 72);
         }
 
         static GraphicsPath CornersPath(RectangleF r, float topLeft, float topRight, float bottom)

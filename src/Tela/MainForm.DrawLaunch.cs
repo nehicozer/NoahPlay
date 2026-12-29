@@ -62,7 +62,7 @@ namespace NoahPlay
                 DrawKeyHints(g, (handoffWaiting || (DateTime.UtcNow - launchStartedUtc).TotalSeconds >= 20)
                     ? new KeyHint[] { new KeyHint("A", "Enter", "Ir ao jogo"), new KeyHint("B", "Esc", "Cancelar") }
                     : new KeyHint[] { new KeyHint("B", "Esc", "Cancelar abertura") },
-                    new RectangleF(cx - W * 0.42f, Math.Min(H - 38f * k, bar.Bottom + 42f * k), W * 0.84f, 32f * k), k);
+                    new RectangleF(cx - W * 0.42f, Math.Min(H - 38f * k, bar.Bottom + 42f * k), W * 0.84f, 35f * k), k);
         }
     }
 }
