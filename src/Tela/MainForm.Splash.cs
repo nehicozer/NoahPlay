@@ -36,6 +36,7 @@ namespace NoahPlay
             if (guard) splashGuardUntil = DateTime.Now.AddMilliseconds(500);
             lastMouseMove = time;
             if (config.HomeMenu && launching == null) OpenHome();
+            if (!Tv.OpenedFromTv && Tv.ShortcutIsOld()) { Toast("O atalho da TV ficou na pasta antiga do Noah. Aperte F7 uma vez para acertar."); toastUntil = time + 9f; }
             Invalidate();
         }
 
@@ -67,7 +68,7 @@ namespace NoahPlay
 
         void DrawSplash(Graphics g)
         {
-            DrawBackground(g);
+            DrawSplashStars(g);
             float k = SceneScale();
             float cx = W / 2f;
             // logo oficial completa, o maior que couber acima do texto de carregamento

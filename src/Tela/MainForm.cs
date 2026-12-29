@@ -99,8 +99,6 @@ namespace NoahPlay
             Sounds.WatchTv();
             try { Directory.CreateDirectory(config.CustomDir); } catch { }
             category = string.IsNullOrEmpty(config.LastCategory) ? "Todos" : config.LastCategory;
-            Scanner.ProbeDrives();
-            Scanner.FindRiot();
             sunshineOn = DetectSunshine();
 
             Text = "Noah Play";
@@ -374,9 +372,12 @@ namespace NoahPlay
             Thread t = new Thread(delegate()
             {
                 List<Game> list;
-                try { list = Scanner.Scan(); } catch { list = new List<Game>(); }
+                // discos e Riot sao lidos aqui, em segundo plano, para a janela abrir na hora
+                try { list = Scanner.Scan(delegate { Ui(delegate { sceneArtEpoch++; Invalidate(); }); }); } catch { list = new List<Game>(); }
                 bool firstTime = old.Count == 0;
-                if (firstTime) Ui(delegate { ApplyScan(list); });
+                if (firstTime) { config.SaveCache(list); Ui(delegate { ApplyScan(list); }); }
+                // espera as capas que ja estao sendo carregadas, para nao ler tudo duas vezes
+                if (preload != null) preload.Join();
                 try
                 {
                     int n = 0;
@@ -385,11 +386,10 @@ namespace NoahPlay
                         Game o;
                         if (old.TryGetValue(g.Id, out o))
                         {
-                            if (o.BannerPath == g.BannerPath) g.Banner = o.Banner;
                             if (o.LogoPath == g.LogoPath) g.Logo = o.Logo;
                             if (o.IconPng == g.IconPng && o.IconExe == g.IconExe) g.Icon = o.Icon;
                         }
-                        Scanner.LoadArt(g);
+                        Scanner.LoadArt(g, o);
                         if (firstTime && ++n % 8 == 0) Ui(delegate { sceneArtEpoch++; Invalidate(); });
                     }
                 }
@@ -407,6 +407,7 @@ namespace NoahPlay
                 WebArt.SaveThumbs(list);
             });
             t.IsBackground = true;
+            t.Priority = ThreadPriority.BelowNormal; // a tela vem primeiro
             t.Start();
             Invalidate();
         }
@@ -433,10 +434,12 @@ namespace NoahPlay
             if (any) Ui(delegate { if (allGames == list) config.SaveCache(list); });
         }
 
+        Thread preload; // capas do cache sendo lidas na abertura
+
         void PreloadArt(List<Game> list)
         {
             artLoading = true;
-            Thread t = new Thread(delegate()
+            preload = new Thread(delegate()
             {
                 try
                 {
@@ -450,17 +453,17 @@ namespace NoahPlay
                 catch { }
                 Ui(delegate { artLoading = false; sceneArtEpoch++; Invalidate(); });
             });
-            t.IsBackground = true;
-            t.Start();
+            preload.IsBackground = true;
+            preload.Priority = ThreadPriority.BelowNormal; // a tela vem primeiro
+            preload.Start();
         }
 
         void ApplyScan(List<Game> list)
         {
             string keepId = Current != null ? Current.Id : null;
             allGames = list;
-            ClearCardCache();
             foreach (var g in list) ApplyConfigToGame(g);
-            config.SaveCache(list);
+            PruneCardCache(list);
             sceneArtEpoch++;
             RebuildCategories(keepId);
             Invalidate();
@@ -1032,6 +1035,7 @@ namespace NoahPlay
 
         void HandleButton(Pad.Btn b)
         {
+            lastInputMs = frameClock.Elapsed.TotalMilliseconds;
             if (settingsDialog != null) { NavigateSettings(b); return; }
             if (feedback != null) { feedback.Navigate(b); return; }
             if (assist != null)
@@ -1182,6 +1186,7 @@ namespace NoahPlay
             lastMousePos = cp;
             mousePosInit = true;
             lastMouseMove = time;
+            lastInputMs = frameClock.Elapsed.TotalMilliseconds;
             if (cursorHidden) ShowCursorNow();
             if (splashActive || InSplashGuard()) return;
             if (showHelp || exitConfirm || UpdateOnScreen || launching != null) return;
@@ -1285,6 +1290,7 @@ namespace NoahPlay
         {
             base.OnMouseWheel(e);
             if (splashActive || InSplashGuard()) return;
+            lastInputMs = frameClock.Elapsed.TotalMilliseconds;
             if (showHelp || exitConfirm || UpdateOnScreen || launching != null) return;
             if (HomeOn) { HomeWheel(e.Delta > 0 ? -1 : 1); return; }
             MoveSelection(0, e.Delta > 0 ? -1 : 1, GetLayout());
@@ -1341,6 +1347,7 @@ namespace NoahPlay
                     EndSplash(true);
             }
 
+            float scrollBefore = scrollY;
             if (Math.Abs(scrollTarget - scrollY) > 0.4f) scrollY += (scrollTarget - scrollY) * Math.Min(1f, dt * 18f);
             else scrollY = scrollTarget;
 
@@ -1354,7 +1361,9 @@ namespace NoahPlay
             bool fading = splashFadeAt >= 0f && time - splashFadeAt < SplashFadeSeconds || UpdateOnScreen;
             bool toastOn = toastText.Length > 0 && time < toastUntil + 0.1f;
             bool backgroundGame = launchPresented && launching != null && !closingGame && !Focused;
-            bool otherBusy = splashActive || (launching != null && !backgroundGame) || Math.Abs(scrollTarget - scrollY) > 0.4f || fading || toastOn || StepShowcase(dt, minimized || backgroundGame);
+            bool otherBusy = splashActive || (launching != null && !backgroundGame) ||
+                // a rolagem pode chegar ao fim em um passo so: esse ultimo quadro tambem precisa aparecer
+                scrollY != scrollBefore || Math.Abs(scrollTarget - scrollY) > 0.4f || fading || toastOn || StepShowcase(dt, minimized || backgroundGame);
             bool busy = otherBusy;
             int want = (minimized || backgroundGame || (!Focused && !busy && !splashActive)) ? HiddenInterval : (busy ? ActiveInterval : (!Focused ? HiddenInterval : IdleInterval));
             if (timer.Interval != want) timer.Interval = want;

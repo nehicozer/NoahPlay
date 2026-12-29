@@ -24,8 +24,8 @@ namespace NoahPlay
         string chromeKey = "";
         const int HiddenInterval = 250;  // minimizado / sem foco: quase nao acorda
 
-        Bitmap sceneCache;      // camada da biblioteca com fundo transparente
-        Bitmap fullCache;       // cena completa opaca (fundo + biblioteca, sem estrelas)
+        Frame sceneCache;       // camada da biblioteca com fundo transparente
+        Frame fullCache;        // cena completa opaca (fundo + biblioteca, sem estrelas)
         int sceneCacheW, sceneCacheH;
         string sceneKey = "";
         int bgStamp = 0, sceneBgStamp = 0; // o fundo trocou sem a biblioteca trocar
@@ -47,13 +47,13 @@ namespace NoahPlay
 
         void ClearSceneCache()
         {
-            ReleaseFullGdi();
             if (sceneCache != null) { try { sceneCache.Dispose(); } catch { } sceneCache = null; }
             if (fullCache != null) { try { fullCache.Dispose(); } catch { } fullCache = null; }
             sceneCacheW = 0;
             sceneCacheH = 0;
             sceneKey = "";
             chromeKey = "";
+            detailKey = null;
             sceneStars.Clear();
             sceneStarBg.Clear();
         }
@@ -83,8 +83,8 @@ namespace NoahPlay
             if (sceneCache == null || sceneCacheW != pw || sceneCacheH != ph)
             {
                 ClearSceneCache();
-                sceneCache = new Bitmap(pw, ph, PixelFormat.Format32bppPArgb);
-                fullCache = new Bitmap(pw, ph, PixelFormat.Format32bppPArgb);
+                sceneCache = new Frame(pw, ph);
+                fullCache = new Frame(pw, ph);
                 sceneCacheW = pw;
                 sceneCacheH = ph;
             }
@@ -93,17 +93,24 @@ namespace NoahPlay
             string chrome = pw + "x" + ph + "|" + allGames.Count + "|" + (scanning ? 1 : 0) + (artLoading ? 2 : 0) +
                 (pad.Connected ? 4 : 0) + (sunshineOn ? 8 : 0) + (launching != null ? 16 : 0) + "|" +
                 DateTime.Now.Minute + "|" + category + "|" + categories.Count + "|" + config.Favorites.Count + "|" + sceneArtEpoch;
-            bool partial = chrome == chromeKey && !showHelp && !exitConfirm && !scanning;
+            bool partial = chrome == chromeKey && !showHelp && !exitConfirm;
             chromeKey = (showHelp || exitConfirm) ? "" : chrome;
             Rectangle area = partial
-                ? Rectangle.FromLTRB((int)(l.Grid.X - FocusRoom) - 2, (int)(l.Detail.Y - FocusRoom), (int)(l.Detail.Right + 4f * U), (int)Math.Ceiling(l.Grid.Bottom + FocusRoom))
+                ? Rectangle.FromLTRB((int)(l.Grid.X - FocusRoom) - 2, (int)(l.Detail.Y - FocusRoom), (int)(l.Detail.Right + 4f * U),
+                    (int)Math.Min(Math.Ceiling(l.Grid.Bottom + FocusRoom), l.Hints.Y - 4f * U)) // sem apagar a linha fina do rodape
                 : new Rectangle(0, 0, pw, ph);
+            // rolando, ou com o mesmo jogo selecionado, o painel de detalhes nao muda: fica como esta
+            object[] detail = DetailKey();
+            bool sameDetail = partial && detailKey != null && SameItems(detail, detailKey);
+            detailKey = detail;
+            if (sameDetail) area.Width = (int)(l.Detail.X - 8f * U) - area.X;
+            area.Intersect(new Rectangle(0, 0, pw, ph));
 
             // so a luz do fundo mudou (skin Vitrine): a biblioteca ja desenhada serve
-            if (!same) using (Graphics cg = Graphics.FromImage(sceneCache))
+            if (!same) sceneCache.Clear(area);
+            if (!same) using (Graphics cg = Graphics.FromImage(sceneCache.Bmp))
             {
                 cg.SetClip(area);
-                cg.Clear(Color.FromArgb(0, 0, 0, 0));
                 cg.SmoothingMode = SmoothingMode.AntiAlias;
                 cg.InterpolationMode = InterpolationMode.HighQualityBicubic;
                 cg.PixelOffsetMode = PixelOffsetMode.HighQuality;
@@ -114,7 +121,7 @@ namespace NoahPlay
                     DrawTabs(cg, l);
                 }
                 DrawGrid(cg, l);
-                DrawDetail(cg, l);
+                if (!sameDetail) DrawDetail(cg, l);
                 if (!partial && launching == null)
                 {
                     if (exitConfirm) DrawExitConfirm(cg);
@@ -126,21 +133,16 @@ namespace NoahPlay
             if (sceneBgStamp != bgStamp) area = new Rectangle(0, 0, pw, ph);
             sceneBgStamp = bgStamp;
             // fundo (sem estrelas) + camada da biblioteca = cena opaca
-            if (bgCache == null || bgCacheW != pw || bgCacheH != ph || bgCache.Width != pw || bgCache.Height != ph)
-                BuildBgCache(pw, ph);
-            using (Graphics fg = Graphics.FromImage(fullCache))
-            {
-                fg.SetClip(area);
-                fg.Clear(Color.FromArgb(255, 10, 16, 29));
-                if (bgCache != null) fg.DrawImageUnscaled(bgCache, 0, 0);
-                fg.DrawImageUnscaled(sceneCache, 0, 0);
-            }
+            EnsureBgCache(pw, ph);
+            fullCache.CopyFrom(bgCache, area, area.X, area.Y);
+            fullCache.DrawOver(sceneCache, area);
 
             // so as estrelas que cairiam em cima do fundo (fora dos paineis) precisam ser animadas
             sceneStars.Clear();
             sceneStarBg.Clear();
             float u = U;
             float cw = W, ch = H;
+            Bitmap scene = sceneCache.Bmp;
             for (int i = 0; i < stars.Length; i++)
             {
                 Star s = stars[i];
@@ -148,16 +150,44 @@ namespace NoahPlay
                 int x0 = (int)Math.Round(x - r), x1 = (int)Math.Round(x + r);
                 int y0 = (int)Math.Round(y - r), y1 = (int)Math.Round(y + r);
                 if (x0 < 0 || y0 < 0 || x1 >= pw || y1 >= ph) continue;
-                if (sceneCache.GetPixel(x0, y0).A != 0 || sceneCache.GetPixel(x1, y0).A != 0 ||
-                    sceneCache.GetPixel(x0, y1).A != 0 || sceneCache.GetPixel(x1, y1).A != 0 ||
-                    sceneCache.GetPixel((int)Math.Round(x), (int)Math.Round(y)).A != 0) continue;
+                if (scene.GetPixel(x0, y0).A != 0 || scene.GetPixel(x1, y0).A != 0 ||
+                    scene.GetPixel(x0, y1).A != 0 || scene.GetPixel(x1, y1).A != 0 ||
+                    scene.GetPixel((int)Math.Round(x), (int)Math.Round(y)).A != 0) continue;
                 sceneStars.Add(i);
                 Color bg = Color.FromArgb(10, 16, 29);
-                try { bg = fullCache.GetPixel((int)Math.Round(x), (int)Math.Round(y)); } catch { }
+                try { bg = fullCache.Bmp.GetPixel((int)Math.Round(x), (int)Math.Round(y)); } catch { }
                 sceneStarBg.Add(bg);
             }
             sceneKey = key;
-            BuildFullGdi();
+        }
+
+        // tudo que aparece no painel de detalhes (o resto ja esta na chave do quadro)
+        object[] detailKey;
+
+        object[] DetailKey()
+        {
+            Game c = Current;
+            if (c == null) return new object[0];
+            return new object[] { c, c.Banner, c.Logo, c.Icon, c.Title, c.Favorite, c.PlayCount, c.LastPlayed, CardTop, CardBot, DateTime.Today };
+        }
+
+        static bool SameItems(object[] a, object[] b)
+        {
+            if (a.Length != b.Length) return false;
+            for (int i = 0; i < a.Length; i++) if (!object.Equals(a[i], b[i])) return false;
+            return true;
+        }
+
+        // imagem no tamanho original: copia ponto a ponto, sem o filtro (lento) de redimensionar
+        static void Blit(Graphics g, Bitmap img, int x, int y)
+        {
+            InterpolationMode mode = g.InterpolationMode;
+            PixelOffsetMode offset = g.PixelOffsetMode;
+            g.InterpolationMode = InterpolationMode.NearestNeighbor;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            g.DrawImage(img, new Rectangle(x, y, img.Width, img.Height), 0, 0, img.Width, img.Height, GraphicsUnit.Pixel);
+            g.InterpolationMode = mode;
+            g.PixelOffsetMode = offset;
         }
 
         // redesenho economico enquanto a tela esta parada:
@@ -166,40 +196,8 @@ namespace NoahPlay
         int lastIdleMinute = -1;
         bool idleOnlyFrame = false;   // o proximo OnPaint e so a atualizacao das estrelas
 
-        // copia GDI da cena em cache: deixa repor os retangulos das estrelas com BitBlt rapido
-        // (sem recriar o buffer de tela inteira a cada quadro parado)
-        [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr hdc);
         [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
         [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
-        [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr hdc);
-        [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr dst, int x, int y, int w, int h, IntPtr src, int sx, int sy, int rop);
-        IntPtr fullGdiDc = IntPtr.Zero, fullGdiBmp = IntPtr.Zero, fullGdiOld = IntPtr.Zero;
-
-        void ReleaseFullGdi()
-        {
-            try { if (fullGdiDc != IntPtr.Zero && fullGdiOld != IntPtr.Zero) SelectObject(fullGdiDc, fullGdiOld); } catch { }
-            try { if (fullGdiBmp != IntPtr.Zero) DeleteObject(fullGdiBmp); } catch { }
-            try { if (fullGdiDc != IntPtr.Zero) DeleteDC(fullGdiDc); } catch { }
-            fullGdiDc = IntPtr.Zero;
-            fullGdiBmp = IntPtr.Zero;
-            fullGdiOld = IntPtr.Zero;
-        }
-
-        void BuildFullGdi()
-        {
-            ReleaseFullGdi();
-            if (fullCache == null) return;
-            try
-            {
-                IntPtr dc = CreateCompatibleDC(IntPtr.Zero);
-                if (dc == IntPtr.Zero) return;
-                IntPtr bmp = fullCache.GetHbitmap();
-                if (bmp == IntPtr.Zero) { DeleteDC(dc); return; }
-                IntPtr old = SelectObject(dc, bmp);
-                fullGdiDc = dc; fullGdiBmp = bmp; fullGdiOld = old;
-            }
-            catch { ReleaseFullGdi(); }
-        }
 
         Rectangle StarRect(Star s, float cw, float ch, float u)
         {
@@ -271,7 +269,7 @@ namespace NoahPlay
         {
             if (fullCache == null) return;
             float u = U, cw = W, ch = H;
-            if (fullGdiDc == IntPtr.Zero || fullGdiBmp == IntPtr.Zero)
+            if (!fullCache.HasGdi)
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 DrawSceneStars(g);
@@ -285,7 +283,7 @@ namespace NoahPlay
                 {
                     Rectangle rc = StarRect(stars[sceneStars[k]], cw, ch, u);
                     if (rc.Width > 0 && rc.Height > 0)
-                        BitBlt(dst, rc.X, rc.Y, rc.Width, rc.Height, fullGdiDc, rc.X, rc.Y, 0x00CC0020 /* SRCCOPY */);
+                        fullCache.BlitTo(dst, rc, rc.X, rc.Y);
                 }
                 // estrelas: halo suave + nucleo, com a cor ja misturada ao fundo local
                 for (int k = 0; k < sceneStars.Count; k++)

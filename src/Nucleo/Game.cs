@@ -22,6 +22,7 @@ namespace NoahPlay
 
         // runtime (nao vai para o cache)
         public Bitmap Icon, Banner, Logo;
+        public string ArtSource = "", ArtStamp = ""; // arquivo de onde a capa foi lida (tamanho e data)
         public bool Favorite;
         public int PlayCount;
         public long LastPlayed;

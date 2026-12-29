@@ -1,7 +1,7 @@
 // ============================================================
 // NOAH PLAY - ponto de entrada
 // Uso normal: NoahPlay.exe
-// Pela TV:    NoahTV.exe --tv (chamado pelo Sunshine; ver Tv.cs)
+// Pela TV:    NoahPlay.exe --tv (chamado pelo Sunshine; ver Tv.cs)
 // Diagnostico: NoahPlay.exe --scan relatorio.txt
 // ============================================================
 using System;
@@ -35,7 +35,6 @@ namespace NoahPlay
 
             if (!Tv.ClaimSingleInstance()) return 0; // ja esta aberto: so vem para a frente
             Tv.OpenedFromTv = args != null && args.Length > 0 && args[0] == Tv.FromTvArg;
-            Tv.RefreshStub();
             try
             {
                 AppDomain.CurrentDomain.UnhandledException += delegate(object sender, UnhandledExceptionEventArgs ue)

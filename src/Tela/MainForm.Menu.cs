@@ -45,7 +45,7 @@ namespace NoahPlay
         AssistForm.Canvas[] wallColumns;
         bool[] wallReady;
         int wallRows, tilePitch, wallTileW, wallTileH, warmTick;
-        Bitmap homeBackFrom;
+        Frame homeBackFrom;
         string homeTopKey = "";
         class StageCard { public string Look; public AssistForm.Canvas Image; }
         readonly Dictionary<string, StageCard> stageCards = new Dictionary<string, StageCard>();
@@ -113,7 +113,8 @@ namespace NoahPlay
         AssistForm.Canvas RenderLibrary()
         {
             var picture = new AssistForm.Canvas(Math.Max(1, ClientSize.Width), Math.Max(1, ClientSize.Height));
-            using (Graphics g = Graphics.FromImage(picture.Bmp)) PaintScene(g);
+            EnsureSceneCache();
+            using (Graphics g = Graphics.FromImage(picture.Bmp)) { Blit(g, fullCache.Bmp, 0, 0); PaintScene(g); }
             return picture;
         }
 
@@ -404,13 +405,13 @@ namespace NoahPlay
 
         void BuildHomeBack(int w, int h)
         {
-            if (bgCache == null || bgCache.Width != w || bgCache.Height != h) BuildBgCache(w, h);
+            EnsureBgCache(w, h);
             if (homeBack != null && (homeBack.Width != w || homeBack.Height != h)) DisposeHome();
             if (homeBack == null) homeBack = new AssistForm.Canvas(w, h);
             using (Graphics g = Graphics.FromImage(homeBack.Bmp))
             {
                 g.Clear(Color.FromArgb(10, 16, 29));
-                g.DrawImageUnscaled(bgCache, 0, 0);
+                Blit(g, bgCache.Bmp, 0, 0);
                 if (visitorUnder != null) g.DrawImageUnscaled(visitorUnder, visitorAt.X, visitorAt.Y);
             }
             homeBackFrom = bgCache;

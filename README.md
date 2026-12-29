@@ -48,7 +48,7 @@ interface própria, com capas, sons e suporte a controle.
 ## Telas
 
 - **F7** prepara o PC para a TV, uma vez só: o Sunshine passa a ligar com o Windows e
-  "Noah Play" aparece no Moonlight. Trocar o Noah de pasta não quebra o atalho.
+  "Noah Play" aparece no Moonlight. Se o Noah mudar de pasta, ele avisa para apertar F7 de novo.
 - Ao abrir o Noah, o Sunshine liga junto se estiver parado, e o Fire TV mostra um aviso:
   OK no controle remoto vai direto para o Noah Play no Moonlight.
 - Para o aviso, ligue antes a **Depuração ADB** no Fire TV (Configurações > Minha Fire TV >
@@ -110,6 +110,9 @@ instalar SDK, Visual Studio ou pacotes de terceiros.
 ## Desempenho
 
 - Parado na biblioteca, o app só repinta as estrelas e a logo.
+- Com a tela tranquila, os cartões perto do jogo selecionado são preparados aos poucos; ao
+  navegar, eles só são colados na tela.
+- Capas que não mudaram não são lidas de novo ao atualizar a biblioteca.
 - A logo (capas passando e neon na cor da skin) para quando um jogo está na
   frente ou o app está minimizado.
 
