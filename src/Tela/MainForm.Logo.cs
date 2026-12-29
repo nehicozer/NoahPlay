@@ -263,8 +263,15 @@ namespace NoahPlay
         RectangleF HeaderLogoRect(LayoutInfo l)
         {
             float u = U;
-            float h = 104f * u, w = h * MarkW / MarkH;
-            return new RectangleF((W - w) / 2f, l.Header.Y, w, h); // mesma altura do bloco do relogio
+            float h = 136f * u, w = h * MarkW / MarkH;
+            var r = new RectangleF((W - w) / 2f, 12f * u, w, h); // do alto da tela ate a linha das abas
+            // muitas lojas instaladas: as abas chegam ao meio da tela e a logo fica acima delas
+            if (tabHits.Count > 0 && tabHits[tabHits.Count - 1].Rect.Right > r.X - 12f * u)
+            {
+                h = 104f * u; w = h * MarkW / MarkH;
+                r = new RectangleF((W - w) / 2f, l.Header.Y, w, h);
+            }
+            return r;
         }
 
         void DrawHeaderLogo(Graphics g, LayoutInfo l)
