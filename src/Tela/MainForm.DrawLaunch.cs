@@ -6,7 +6,10 @@ namespace NoahPlay
 {
     public partial class MainForm
     {
-        // Layout da abertura do jogo: tres zonas sem sobreposicao.
+        const float ClosingSeconds = 3.5f;     // tempo que o Noah espera para confirmar que o jogo fechou
+        static readonly object loaderClosing = new object();
+
+        // Layout da abertura do jogo: logo, capa e textos sem sobreposicao.
         void DrawLaunch(Graphics g)
         {
             Game gm = launching;
@@ -16,24 +19,21 @@ namespace NoahPlay
             using (SolidBrush dim = new SolidBrush(Color.FromArgb(235, 4, 10, 22)))
                 g.FillRectangle(dim, 0, 0, W, H);
 
-            float progress = closingGame ? 0.46f : LaunchProgress();
-            StepLoader(gm, progress, LaunchStops);
+            // abrindo, a luz se fecha em volta da capa; fechando, ela se desfaz
+            if (closingGame) StepLoader(loaderClosing, 1f, 1f - 0.94f * Clamp01(loaderFor == loaderClosing ? (time - loaderStart) / ClosingSeconds : 0f));
+            else StepLoader(gm, 0f, LaunchProgress());
 
             // Logo oficial na parte superior, inclusive em telas menores.
-            bool cover = loaderModel == LoaderCover;
-            float logoH = Math.Min(H * (cover ? 0.20f : 0.49f), W * 0.70f * LogoH / LogoW);
+            float logoH = Math.Min(H * 0.20f, W * 0.70f * LogoH / LogoW);
             float logoTop = Math.Max(10f * k, H * 0.035f);
             DrawNoahLogo(g, cx, logoTop, logoH);
 
-            // Nome e informacoes abaixo da logo, nunca por cima dela.
-            float titleTop = Math.Max(logoTop + logoH + 34f * k, H * 0.57f);
-            if (cover)
-            {
-                // a capa do jogo ocupa o centro e o contorno dela e o carregamento
-                float ch = Math.Min(H * 0.41f, W * 0.8f * 9f / 16f), top = logoTop + logoH + 38f * k;
-                DrawCover(g, gm.Banner, new RectangleF(cx - ch * 8f / 9f, top, ch * 16f / 9f, ch), k);
-                titleTop = top + ch + 58f * k;
-            }
+            // A capa do jogo ocupa o centro e o contorno dela e o carregamento.
+            float coverH = Math.Min(H * 0.41f, W * 0.8f * 9f / 16f), coverTop = logoTop + logoH + 38f * k;
+            DrawCover(g, gm, new RectangleF(cx - coverH * 8f / 9f, coverTop, coverH * 16f / 9f, coverH), k);
+
+            // Nome e informacoes abaixo da capa.
+            float titleTop = coverTop + coverH + 58f * k;
             float titleH = Math.Max(32f * k, H * 0.06f);
             string title = string.IsNullOrEmpty(gm.Title) ? "JOGO" : gm.Title.ToUpperInvariant();
             float titleSize = Math.Max(12f, 38f * k);
@@ -44,8 +44,8 @@ namespace NoahPlay
                 titleSize -= 2f;
                 titleFont = F("Segoe UI", titleSize, FontStyle.Bold);
             }
-            DrawText(g, closingGame ? "FECHANDO" : "ABRINDO", F("Segoe UI", Math.Max(10f, 12f * k), FontStyle.Bold),
-                A(Accent1, 220), new RectangleF(cx - maxWidth / 2f, titleTop - 24f * k, maxWidth, 20f * k),
+            DrawText(g, closingGame ? "FECHANDO" : "ABRINDO", F("Segoe UI", Math.Max(10f, 15f * k), FontStyle.Bold),
+                A(Accent1, 220), new RectangleF(cx - maxWidth / 2f, titleTop - Math.Max(19f, 25f * k), maxWidth, Math.Max(19f, 24f * k)),
                 StringAlignment.Center, StringAlignment.Center, true);
             DrawText(g, title, titleFont, Color.FromArgb(245, 233, 246, 255),
                 new RectangleF(cx - maxWidth / 2f, titleTop, maxWidth, titleH),
@@ -53,24 +53,19 @@ namespace NoahPlay
 
             float subTop = titleTop + titleH + 10f * k;
             DrawText(g, closingGame ? "Aguardando o jogo encerrar." : LaunchSubtitle(gm),
-                F("Segoe UI", Math.Max(10f, 13f * k), FontStyle.Regular), TextSub,
+                F("Segoe UI", Math.Max(10f, 17f * k), FontStyle.Regular), TextSub,
                 new RectangleF(cx - W * 0.42f, subTop, W * 0.84f, 36f * k),
                 StringAlignment.Center, StringAlignment.Center, true);
 
-            // Progresso ancorado na base da tela, com distancia do bloco de titulo.
-            float barW = Math.Min(W * 0.72f, 860f * k);
-            float barH = (loaderModel == LoaderSteps ? 84f : loaderModel == LoaderBlocks ? 44f : 24f) * k;
-            float barY = Math.Max(subTop + 46f * k, H - (loaderModel == LoaderSteps ? 176f : loaderModel == LoaderBlocks ? 142f : 126f) * k);
-            RectangleF bar = new RectangleF(cx - barW / 2f, barY, barW, barH);
-            if (cover) bar = new RectangleF(bar.X, H - 104f * k, barW, 0f);
-            else DrawLoader(g, bar, LaunchStops, LaunchStepNames, k);
+            // Etapa e botoes ancorados na base da tela.
+            float baseY = H - 104f * k;
             DrawFooterText(g, LaunchStatusText(), FooterFont(Math.Max(10f, 16f * k)),
-                FooterColor, new RectangleF(cx - W * 0.42f, bar.Bottom + 10f * k, W * 0.84f, 26f * k), StringAlignment.Center);
+                FooterColor, new RectangleF(cx - W * 0.42f, baseY + 10f * k, W * 0.84f, 26f * k), StringAlignment.Center);
             if (!launchPresented && !closingGame)
                 DrawKeyHints(g, (handoffWaiting || (DateTime.UtcNow - launchStartedUtc).TotalSeconds >= 20)
                     ? new KeyHint[] { new KeyHint("A", "Enter", "Ir ao jogo"), new KeyHint("B", "Esc", "Cancelar") }
                     : new KeyHint[] { new KeyHint("B", "Esc", "Cancelar abertura") },
-                    new RectangleF(cx - W * 0.42f, Math.Min(H - 38f * k, bar.Bottom + 46f * k), W * 0.84f, 32f * k), k);
+                    new RectangleF(cx - W * 0.46f, Math.Min(H - 38f * k, baseY + 46f * k), W * 0.84f, 35f * k), k);
         }
     }
 }

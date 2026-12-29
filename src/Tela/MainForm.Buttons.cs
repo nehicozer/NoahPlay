@@ -3,6 +3,8 @@
 //  Com controle ligado aparecem os botoes dele, nas cores de
 //  sempre; sem controle, as teclas. Cada botao e desenhado grande
 //  uma vez e reduzido, para o contorno sair liso em qualquer tela.
+//  O botao e escuro e a cor fica so na letra, como um neon fino:
+//  A, B, X e Y nas cores de sempre, o resto na cor da skin.
 // ============================================================
 using System;
 using System.Collections.Generic;
@@ -23,7 +25,7 @@ namespace NoahPlay
 
         // Letra pequena, fina e acinzentada fica embacada, ainda mais na TV. Aqui ela e maior,
         // mais grossa, quase branca e encaixada nos pontos da tela.
-        const float FooterSize = 16f, ButtonSize = 32f, ButtonGap = 5f, HintGap = 26f;
+        const float FooterSize = 16f, ButtonSize = 35f, ButtonDepth = 3.4f, ButtonGap = 6f, HintGap = 26f;
         static readonly Color FooterColor = Color.FromArgb(232, 238, 252);
 
         Font FooterFont(float px) { return F("Segoe UI Semibold", px, FontStyle.Regular); }
@@ -91,28 +93,22 @@ namespace NoahPlay
         float ButtonWidth(Graphics g, string b, bool onPad, float u)
         {
             if (onPad && (IsFace(b) || b == "Dpad")) return ButtonSize * u;
-            float w = FooterTextW(g, b, FooterFont(14.5f * u)) + (onPad ? 26f : 20f) * u;
+            float w = FooterTextW(g, b, FooterFont(14.5f * u)) + (onPad ? 28f : 24f) * u;
             return Math.Max(ButtonSize * u, w);
         }
 
         void DrawButton(Graphics g, string b, bool onPad, float x, float cy, float width, float u)
         {
-            int w = (int)Math.Round(width), h = (int)Math.Round(ButtonSize * u), room = (int)Math.Ceiling(3f * u);
+            int w = (int)Math.Round(width), h = (int)Math.Round(ButtonSize * u), room = (int)Math.Ceiling(6f * u);
             int left = (int)Math.Round(x), top = (int)Math.Round(cy - h / 2f);
             g.DrawImageUnscaled(ButtonShape(b, onPad, w, h, room), left - room, top - room);
-            if (onPad && b == "Dpad") return;
-            bool face = onPad && IsFace(b);
-            Color ink = face && b == "Y" ? Color.FromArgb(58, 40, 0) : Color.White;
-            // a tecla tem a frente embaixo: a letra fica no meio da parte de cima
-            var r = new RectangleF(left, top, w, onPad ? h : h - 3f * u);
-            DrawFooterText(g, b, FooterFont((face ? 19f : 14.5f) * u), ink, r, StringAlignment.Center);
         }
 
         readonly Dictionary<string, Bitmap> buttonShapes = new Dictionary<string, Bitmap>();
 
         Bitmap ButtonShape(string b, bool onPad, int w, int h, int room)
         {
-            string key = (onPad ? b : "tecla") + "|" + w + "x" + h;
+            string key = (onPad ? "" : "tecla ") + b + "|" + w + "x" + h + "|" + Accent1.ToArgb();
             Bitmap ready;
             if (buttonShapes.TryGetValue(key, out ready)) return ready;
             if (buttonShapes.Count > 120)
@@ -165,59 +161,193 @@ namespace NoahPlay
             using (var brush = new LinearGradientBrush(RectangleF.Inflate(b, 1f, 1f), top, bottom, 90f)) g.FillPath(brush, path);
         }
 
-        // contorno por dentro: uma forma cheia clara com outra um pouco menor por cima
-        static void PaintBody(Graphics g, RectangleF r, Func<RectangleF, float, GraphicsPath> shape, float u,
-            Color rimTop, Color rimBottom, Color top, Color bottom)
+        // De baixo para cima: sombra, encaixe na cor da skin, vao escuro, lateral do botao e tampa.
+        // shape recebe o retangulo e quanto ele encolheu, para os cantos continuarem paralelos.
+        static void PaintBody(Graphics g, RectangleF r, Func<RectangleF, float, GraphicsPath> shape, float u, Color cap)
         {
-            using (var p = shape(new RectangleF(r.X, r.Y + 1.8f * u, r.Width, r.Height), 0f))
-            using (var b = new SolidBrush(Color.FromArgb(110, 0, 0, 0))) g.FillPath(b, p);
-            using (var p = shape(r, 0f)) FillShape(g, p, rimTop, rimBottom);
-            using (var p = shape(RectangleF.Inflate(r, -1.5f * u, -1.5f * u), 1.5f * u)) FillShape(g, p, top, bottom);
+            for (int k = 5; k >= 1; k--)
+                using (var p = shape(RectangleF.Inflate(new RectangleF(r.X, r.Y + 2f * u, r.Width, r.Height), k * 0.7f * u, k * 0.7f * u), -k * 0.7f * u))
+                using (var soft = new SolidBrush(Color.FromArgb(30, 0, 0, 0))) g.FillPath(soft, p);
+            using (var p = shape(r, 0f)) FillShape(g, p, Mix(Accent1, Color.White, 0.3f), Mix(Accent1, Color.Black, 0.55f));
+            using (var p = shape(Inside(r, 1.4f * u, 0f), 1.4f * u)) FillShape(g, p, Color.FromArgb(4, 6, 12), Color.FromArgb(20, 26, 40));
+            using (var p = shape(Inside(r, 2.3f * u, 0f), 2.3f * u)) FillShape(g, p, Mix(cap, Color.Black, 0.35f), Mix(cap, Color.Black, 0.68f));
+
+            float raise = ButtonDepth * u;
+            using (var p = shape(Inside(r, 2.3f * u, raise), 2.3f * u)) FillShape(g, p, Mix(cap, Color.White, 0.5f), Mix(cap, Color.Black, 0.12f));
+            using (var p = shape(Inside(r, 3.3f * u, raise), 3.3f * u))
+            {
+                FillShape(g, p, Mix(cap, Color.White, 0.1f), Mix(cap, Color.Black, 0.3f));
+                // tampa abaulada: luz de cima, um pouco a esquerda
+                RectangleF b = p.GetBounds();
+                GraphicsState state = g.Save();
+                g.SetClip(p, CombineMode.Intersect);
+                using (var light = new GraphicsPath())
+                {
+                    light.AddEllipse(b.X - b.Width * 0.12f, b.Y - b.Height * 0.55f, b.Width * 1.05f, b.Height * 1.25f);
+                    using (var glow = new PathGradientBrush(light))
+                    {
+                        glow.CenterPoint = new PointF(b.X + b.Width * 0.38f, b.Y + b.Height * 0.08f);
+                        glow.CenterColor = Color.FromArgb(58, 255, 255, 255);
+                        glow.SurroundColors = new Color[] { Color.FromArgb(0, 255, 255, 255) };
+                        g.FillPath(glow, light);
+                    }
+                }
+                g.Restore(state);
+            }
+        }
+
+        static RectangleF Inside(RectangleF r, float inset, float raise)
+        {
+            return new RectangleF(r.X + inset, r.Y + inset, r.Width - inset * 2f, r.Height - inset * 2f - raise);
         }
 
         static void PaintButton(Graphics g, string b, bool onPad, RectangleF r, float u)
         {
-            Color steelTop = Color.FromArgb(70, 82, 110), steelBottom = Color.FromArgb(34, 42, 62);
-            Color rimTop = Color.FromArgb(190, 204, 232), rimBottom = Color.FromArgb(84, 98, 130);
-
+            // tampa escura e neutra, com um toque da skin, para o neon aparecer
+            Color cap = Mix(Color.FromArgb(34, 38, 50), Accent1, 0.08f);
+            var top = Inside(r, 3.3f * u, ButtonDepth * u);
             if (!onPad)
             {
-                // tecla: frente escura embaixo e tampa clara por cima
-                PaintBody(g, r, delegate(RectangleF q, float inset) { return Round(q, 8f * u - inset); }, u,
-                    rimTop, Color.FromArgb(70, 82, 110), Color.FromArgb(24, 30, 46), Color.FromArgb(18, 23, 36));
-                using (var cap = Round(new RectangleF(r.X + 1.5f * u, r.Y + 1.5f * u, r.Width - 3f * u, r.Height - 6f * u), 6.5f * u))
-                    FillShape(g, cap, steelTop, Color.FromArgb(44, 53, 77));
+                PaintBody(g, r, delegate(RectangleF q, float inset) { return Round(q, Math.Max(2f * u, 9.5f * u - inset)); }, u, cap);
+                PaintNeonText(g, b, top, u, Accent1);
                 return;
             }
             if (IsFace(b))
             {
-                Color c = b == "A" ? Color.FromArgb(33, 128, 54) : b == "B" ? Color.FromArgb(206, 48, 52)
-                    : b == "X" ? Color.FromArgb(36, 108, 212) : Color.FromArgb(246, 188, 40);
-                PaintBody(g, r, delegate(RectangleF q, float inset) { return Round(q, q.Width / 2f); }, u,
-                    Mix(c, Color.White, 0.62f), Mix(c, Color.White, 0.12f), Mix(c, Color.White, 0.14f), Mix(c, Color.Black, 0.2f));
-                // reflexo de luz na metade de cima
-                using (var shine = new GraphicsPath())
-                {
-                    shine.AddEllipse(r.X + r.Width * 0.2f, r.Y + r.Height * 0.09f, r.Width * 0.6f, r.Height * 0.36f);
-                    FillShape(g, shine, Color.FromArgb(95, 255, 255, 255), Color.FromArgb(0, 255, 255, 255));
-                }
+                PaintBody(g, r, delegate(RectangleF q, float inset) { var p = new GraphicsPath(); p.AddEllipse(q); return p; }, u, cap);
+                Color neon = b == "A" ? Color.FromArgb(48, 240, 110) : b == "B" ? Color.FromArgb(255, 52, 66)
+                    : b == "X" ? Color.FromArgb(46, 146, 255) : Color.FromArgb(255, 196, 40);
+                using (var letter = FaceLetter(b, top.X + top.Width / 2f, top.Y + top.Height / 2f, 13.4f * u)) PaintNeonTube(g, letter, top, u, neon);
                 return;
             }
             if (b == "Dpad")
             {
-                PaintBody(g, r, delegate(RectangleF q, float inset) { return CrossPath(q, 11f * u - inset * 2f, 2.5f * u); }, u, rimTop, rimBottom, steelTop, steelBottom);
-                float cy = r.Y + r.Height / 2f;
-                using (var ink = new SolidBrush(Color.White))
+                PaintBody(g, r, delegate(RectangleF q, float inset) { return CrossPath(q, 15f * u - inset * 2f, Math.Max(1.2f * u, 4f * u - inset * 0.8f)); }, u, cap);
+                float cy = top.Y + top.Height / 2f, near = 2.8f * u, far = 6.2f * u, half = 3f * u;
+                using (var arrows = new GraphicsPath())
                 {
-                    g.FillPolygon(ink, new PointF[] { new PointF(r.X + 3.6f * u, cy), new PointF(r.X + 9f * u, cy - 3.6f * u), new PointF(r.X + 9f * u, cy + 3.6f * u) });
-                    g.FillPolygon(ink, new PointF[] { new PointF(r.Right - 3.6f * u, cy), new PointF(r.Right - 9f * u, cy - 3.6f * u), new PointF(r.Right - 9f * u, cy + 3.6f * u) });
+                    arrows.AddLines(new PointF[] { new PointF(top.X + far, cy - half), new PointF(top.X + near, cy), new PointF(top.X + far, cy + half) });
+                    arrows.StartFigure();
+                    arrows.AddLines(new PointF[] { new PointF(top.Right - far, cy - half), new PointF(top.Right - near, cy), new PointF(top.Right - far, cy + half) });
+                    PaintNeonTube(g, arrows, RectangleF.Empty, u, Accent1);
                 }
                 return;
             }
             // LB e RB com o canto de fora arredondado, como no controle; os outros em pilula
-            float left = b == "RB" ? 7f * u : 15f * u, right = b == "LB" ? 7f * u : 15f * u;
-            float low = b == "LB" || b == "RB" ? 7f * u : 15f * u;
-            PaintBody(g, r, delegate(RectangleF q, float inset) { return CornersPath(q, left - inset, right - inset, low - inset); }, u, rimTop, rimBottom, steelTop, steelBottom);
+            float left = b == "RB" ? 8f * u : 15f * u, right = b == "LB" ? 8f * u : 15f * u;
+            float low = b == "LB" || b == "RB" ? 8f * u : 15f * u;
+            PaintBody(g, r, delegate(RectangleF q, float inset)
+            {
+                return CornersPath(q, Math.Max(2f * u, left - inset), Math.Max(2f * u, right - inset), Math.Max(2f * u, low - inset));
+            }, u, cap);
+            PaintNeonText(g, b, top, u, Accent1);
+        }
+
+        // ================= neon =================
+
+        // luz que o neon espalha na tampa
+        static void PaintSpill(Graphics g, RectangleF area, Color neon)
+        {
+            if (area.Width <= 0f) return;
+            using (var path = new GraphicsPath())
+            {
+                path.AddEllipse(area);
+                using (var light = new PathGradientBrush(path))
+                {
+                    light.CenterColor = A(neon, 62);
+                    light.SurroundColors = new Color[] { A(neon, 0) };
+                    g.FillPath(light, path);
+                }
+            }
+        }
+
+        static void StrokeNeon(Graphics g, GraphicsPath path, Color c, float width)
+        {
+            using (var pen = new Pen(c, width))
+            {
+                pen.LineJoin = LineJoin.Round;
+                pen.StartCap = pen.EndCap = LineCap.Round;
+                g.DrawPath(pen, path);
+            }
+        }
+
+        // tubo fino: brilho em volta, vidro colorido e um fio quase branco no meio
+        static void PaintNeonTube(Graphics g, GraphicsPath path, RectangleF spill, float u, Color neon)
+        {
+            PaintSpill(g, spill, neon);
+            for (int k = 5; k >= 1; k--) StrokeNeon(g, path, A(neon, 24), (2.2f + k * 1.15f) * u);
+            StrokeNeon(g, path, neon, 2.2f * u);
+            StrokeNeon(g, path, Mix(neon, Color.White, 0.78f), 0.85f * u);
+        }
+
+        // palavras (LB, Start, Enter...): a letra acesa, com o mesmo brilho em volta
+        static void PaintNeonText(Graphics g, string text, RectangleF top, float u, Color neon)
+        {
+            float cx = top.X + top.Width / 2f, cy = top.Y + top.Height / 2f;
+            if (text == "←" || text == "→")
+            {
+                float side = text == "→" ? 1f : -1f, half = 5.4f * u, head = 4.2f * u;
+                using (var arrow = new GraphicsPath())
+                {
+                    arrow.AddLine(cx - half * side, cy, cx + half * side, cy);
+                    arrow.StartFigure();
+                    arrow.AddLines(new PointF[] { new PointF(cx + (half - head) * side, cy - head), new PointF(cx + half * side, cy), new PointF(cx + (half - head) * side, cy + head) });
+                    PaintNeonTube(g, arrow, top, u, neon);
+                }
+                return;
+            }
+            using (var word = new GraphicsPath())
+            using (var tall = new GraphicsPath())
+            using (var font = new Font("Segoe UI Semibold", 14.5f * u, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var move = new Matrix())
+            {
+                word.AddString(text, font.FontFamily, (int)font.Style, font.Size, PointF.Empty, StringFormat.GenericTypographic);
+                // a altura vem da letra H: palavras com e sem "g" ficam na mesma linha
+                tall.AddString("H", font.FontFamily, (int)font.Style, font.Size, PointF.Empty, StringFormat.GenericTypographic);
+                RectangleF b = word.GetBounds(), h = tall.GetBounds();
+                move.Translate(cx - b.X - b.Width / 2f, cy - h.Y - h.Height / 2f);
+                word.Transform(move);
+                PaintSpill(g, top, neon);
+                for (int k = 4; k >= 1; k--) StrokeNeon(g, word, A(neon, 26), k * 1.3f * u);
+                using (var ink = new SolidBrush(Mix(neon, Color.White, 0.72f))) g.FillPath(ink, word);
+            }
+        }
+
+        // A, B, X e Y em linha unica, como um tubo dobrado
+        static GraphicsPath FaceLetter(string b, float cx, float cy, float h)
+        {
+            var p = new GraphicsPath();
+            float w = h * (b == "B" ? 0.66f : 0.86f), x = cx - w / 2f, y = cy - h / 2f;
+            if (b == "A")
+            {
+                p.AddLines(new PointF[] { new PointF(x, y + h), new PointF(cx, y), new PointF(x + w, y + h) });
+                p.StartFigure();
+                p.AddLine(x + w * 0.18f, y + h * 0.66f, x + w * 0.82f, y + h * 0.66f);
+            }
+            else if (b == "X")
+            {
+                p.AddLine(x, y, x + w, y + h);
+                p.StartFigure();
+                p.AddLine(x + w, y, x, y + h);
+            }
+            else if (b == "Y")
+            {
+                p.AddLines(new PointF[] { new PointF(x, y), new PointF(cx, y + h * 0.52f), new PointF(x + w, y) });
+                p.StartFigure();
+                p.AddLine(cx, y + h * 0.52f, cx, y + h);
+            }
+            else
+            {
+                float mid = h * 0.47f, small = mid, big = h - mid;
+                p.AddLine(x, y + mid, x, y);
+                p.AddArc(x + w * 0.92f - small, y, small, small, 270, 180);
+                p.AddLine(x + w * 0.5f, y + mid, x, y + mid);
+                p.StartFigure();
+                p.AddLine(x + w * 0.5f, y + mid, x + w * 0.5f, y + mid);
+                p.AddArc(x + w - big, y + mid, big, big, 270, 180);
+                p.AddLine(x, y + h, x, y + mid);
+            }
+            return p;
         }
 
         static GraphicsPath CornersPath(RectangleF r, float topLeft, float topRight, float bottom)

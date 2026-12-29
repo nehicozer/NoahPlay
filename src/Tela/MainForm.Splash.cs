@@ -76,20 +76,12 @@ namespace NoahPlay
             string status = SplashStatusText();
             Font sf = FooterFont(Math.Max(10f, 18f * k));
             float sw = FooterTextW(g, status, sf);
-            StepLoader(splashArt, SplashProgress(), SplashStops);
-            float barW = Math.Min(W * 0.6f, 620f * k), barH = (loaderModel == LoaderSteps ? 84f : 40f) * k;
-            float sy = Math.Min(H - barH - 58f * k, logoTop + logoH + 14f * k);
-            if (loaderModel == LoaderCover)
-            {
-                // sem capa para mostrar aqui: o contorno se fecha em volta do texto
-                var pill = new RectangleF(cx - sw / 2f - 38f * k, H - 104f * k, sw + 76f * k, 60f * k);
-                FillRound(g, pill, 30f * k, Color.FromArgb(150, 6, 11, 22));
-                DrawRing(g, pill, 29.9f * k, k * 0.72f);
-                DrawFooterText(g, status, sf, FooterColor, pill, StringAlignment.Center);
-                return;
-            }
-            DrawLoader(g, new RectangleF(cx - barW / 2f, sy, barW, barH), SplashStops, SplashStepNames, k);
-            DrawFooterText(g, status, sf, FooterColor, new RectangleF(cx - W * 0.42f, sy + barH + 8f * k, W * 0.84f, 30f * k), StringAlignment.Center);
+            // o contorno de luz se fecha em volta do texto
+            StepLoader(splashArt, 0f, SplashProgress());
+            var pill = new RectangleF(cx - sw / 2f - 38f * k, H - 104f * k, sw + 76f * k, 60f * k);
+            FillRound(g, pill, 30f * k, Color.FromArgb(150, 6, 11, 22));
+            DrawRing(g, pill, 29.9f * k, k * 0.72f);
+            DrawFooterText(g, status, sf, FooterColor, pill, StringAlignment.Center);
         }
 
         void DrawSplashFade(Graphics g)

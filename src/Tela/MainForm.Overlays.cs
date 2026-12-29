@@ -47,11 +47,11 @@ namespace NoahPlay
                 DrawBackground(g);
                 if (sceneCache != null) g.DrawImageUnscaled(sceneCache, 0, 0);
             }
+            if (launching == null || (launchPresented && !closingGame)) EndLoader();
             LayoutInfo l = GetLayout();
             if (HeaderLogoLive) DrawHeaderLogo(g, l);
             DrawToast(g, l);
             if (launching != null && (!launchPresented || closingGame)) DrawLaunchOverlay(g);
-            else loaderFor = null;
             DrawSplashFade(g);
         }
         void DrawPanelBox(Graphics g, RectangleF p, float rad, Color glowColor)
@@ -60,7 +60,7 @@ namespace NoahPlay
             FillRound(g, new RectangleF(p.X + 2f * u, p.Y + 10f * u, p.Width, p.Height), rad, Color.FromArgb(95, 0, 0, 0));
             FillRound(g, RectangleF.Inflate(p, 8f * u, 8f * u), rad + 8f * u, A(glowColor, 18));
             using (var path = Round(p, rad))
-            using (var bg = new LinearGradientBrush(new RectangleF(p.X, p.Y, Math.Max(4f, p.Width), Math.Max(4f, p.Height)), Color.FromArgb(252, 26, 36, 57), Color.FromArgb(252, 13, 20, 34), 90f))
+            using (var bg = new LinearGradientBrush(new RectangleF(p.X, p.Y, Math.Max(4f, p.Width), Math.Max(4f, p.Height)), A(Look.PanelTop, 252), A(Look.PanelBottom, 252), 90f))
             {
                 g.FillPath(bg, path);
                 using (var pen = new Pen(A(glowColor, 95), Math.Max(1f, 1.4f * u))) g.DrawPath(pen, path);

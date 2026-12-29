@@ -10,9 +10,6 @@ namespace NoahPlay
 {
     public partial class MainForm
     {
-        static readonly Color CardTop = Color.FromArgb(255, 24, 34, 52);
-        static readonly Color CardBot = Color.FromArgb(255, 13, 20, 34);
-
         float DrawPill(Graphics g, string text, float x, float y, float h, Color color, bool tinted)
         {
             float u = U;
@@ -77,7 +74,7 @@ namespace NoahPlay
             float u = U;
             var d = l.Detail;
             float rad = 24f * u;
-            using (var card = Round(d, rad))
+            using (var card = CardShape(d, u))
             {
                 using (var bg = new LinearGradientBrush(new RectangleF(d.X, d.Y - 2f, Math.Max(4f, d.Width), d.Height + 4f), CardTop, CardBot, 90f))
                     g.FillPath(bg, card);
@@ -99,8 +96,7 @@ namespace NoahPlay
                     DrawDetailContent(g, d, rad, card, game);
                 }
 
-                using (var pen = new Pen(Color.FromArgb(46, 255, 255, 255), Math.Max(1f, 1.2f * u))) g.DrawPath(pen, card);
-                DrawMirageFrame(g, d, u, true);
+                DrawCardEdge(g, d, u, false);
             }
         }
 
@@ -237,12 +233,11 @@ namespace NoahPlay
             {
                 float pulse = 0.5f + 0.5f * (float)Math.Sin(time * 3.2f);
                 FillRound(g, RectangleF.Inflate(btn, 5f * u, 5f * u), 20f * u, A(Accent1, (int)(24 + 22 * pulse)));
-                using (var bp = Round(btn, 16f * u))
+                using (var bp = CardShape(btn, u))
                 using (var grad = new LinearGradientBrush(new RectangleF(btn.X - 2f, btn.Y, btn.Width + 4f, btn.Height), Accent1, Accent2, 0f))
                 {
                     g.FillPath(grad, bp);
                     using (var pen = new Pen(Color.FromArgb(90, 255, 255, 255), Math.Max(1f, 1.1f * u))) g.DrawPath(pen, bp);
-                    DrawMirageFrame(g, btn, u, true);
                 }
                 var bf = F("Segoe UI", 20f * u, FontStyle.Bold);
                 string label = "JOGAR";
