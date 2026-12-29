@@ -172,6 +172,15 @@ namespace NoahPlay
             Feedback.SendWaitingLater();
             // aberto de novo (atalho ou TV): mostra esta janela, sem passar por cima de um jogo aberto
             Tv.OnShowRequest(delegate { Ui(delegate { if (launching == null) RestoreMain(); }); });
+            Tv.OnAppOpened(sunshineOn, delegate(bool ok)
+            {
+                Ui(delegate
+                {
+                    if (ok) sunshineOn = true;
+                    else if (launching == null) { Toast("O Sunshine está desligado. Aperte F7 uma vez para ele abrir junto com o Noah."); toastUntil = time + 8f; }
+                    Invalidate();
+                });
+            });
         }
 
         bool preparingTv;
@@ -186,14 +195,23 @@ namespace NoahPlay
             Invalidate();
             Thread t = new Thread(delegate()
             {
-                int result = Tv.Failed;
-                try { result = Tv.Prepare(); } catch (Exception ex) { Log.Error("preparar a TV", ex); }
+                int result = Tv.Failed, fire = FireTv.Failed;
+                try
+                {
+                    result = Tv.Prepare();
+                    if (result == Tv.Ok)
+                    {
+                        TvStep("Sunshine pronto. Procurando o Fire TV na rede...", 10f);
+                        fire = FireTv.Setup(delegate { TvStep("Olhe para a TV: marque \"Sempre permitir\" e aperte OK.", 60f); });
+                    }
+                }
+                catch (Exception ex) { Log.Error("preparar a TV", ex); }
                 Ui(delegate
                 {
                     preparingTv = false;
                     if (launching == null) RestoreMain();
                     sunshineOn = DetectSunshine();
-                    Toast(result == Tv.Ok ? "TV pronta! No Moonlight, escolha Noah Play." :
+                    Toast(result == Tv.Ok ? FireTvText(fire) :
                         result == Tv.NotInstalled ? "Não encontrei o Sunshine instalado neste PC." :
                         result == Tv.Cancelled ? "Permissão negada: a TV não foi configurada." :
                         "Não consegui configurar a TV. Veja o log.txt.");
@@ -203,6 +221,27 @@ namespace NoahPlay
             });
             t.IsBackground = true;
             t.Start();
+        }
+
+        // recado no meio do preparo, com a janela do Noah de volta na frente
+        void TvStep(string text, float seconds)
+        {
+            Ui(delegate
+            {
+                if (launching == null) RestoreMain();
+                Toast(text);
+                toastUntil = time + seconds;
+                Invalidate();
+            });
+        }
+
+        static string FireTvText(int result)
+        {
+            return result == FireTv.Ready ? "TV pronta! Ao abrir o Noah, o aviso aparece nela." :
+                result == FireTv.Denied ? "Sunshine pronto. Faltou permitir este PC na TV: aperte F7 de novo." :
+                result == FireTv.NoMoonlight ? "Sunshine pronto. Falta instalar o Moonlight no Fire TV." :
+                result == FireTv.NotFound ? "Sunshine pronto. Para o aviso na TV, ligue a Depuração ADB no Fire TV e aperte F7." :
+                "Sunshine pronto, mas o aviso da TV não foi instalado. Veja o log.txt.";
         }
 
         protected override void OnResize(EventArgs e)

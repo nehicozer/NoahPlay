@@ -14,9 +14,12 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.Win32;
 
@@ -30,10 +33,11 @@ namespace NoahPlay
 
         [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int processId);
 
-        static string Folder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NoahPlay"); } }
+        internal static string Folder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NoahPlay"); } }
         static string Stub { get { return Path.Combine(Folder, "NoahTV.exe"); } }
         static string Pointer { get { return Path.Combine(Folder, "pasta.txt"); } }
         static string CoverFile { get { return Path.Combine(Folder, "tv-capa.png"); } }
+        static string AppIdFile { get { return Path.Combine(Folder, "tv-jogo.txt"); } }
         static string Self { get { return Assembly.GetExecutingAssembly().Location; } }
 
         // ================= uma janela so =================
@@ -86,19 +90,82 @@ namespace NoahPlay
         // e isso que faz a transmissao encerrar junto.
         public static void RunFromTv()
         {
+            SaveAppId();
             if (IsOpen()) ShowRunning();
             else
             {
                 string target = "";
                 try { target = File.ReadAllText(Pointer, Encoding.UTF8).Trim(); } catch { }
                 if (!File.Exists(target)) return;
-                var psi = new ProcessStartInfo(target);
+                var psi = new ProcessStartInfo(target, FromTvArg);
                 psi.WorkingDirectory = Path.GetDirectoryName(target);
                 psi.UseShellExecute = false;
                 Process.Start(psi);
                 for (int i = 0; i < 60 && !IsOpen(); i++) Thread.Sleep(500);
             }
             while (IsOpen()) Thread.Sleep(500);
+        }
+
+        // O Sunshine diz o numero do Noah na lista do Moonlight. Com ele, o aviso da TV
+        // abre a transmissao direto; ate la, abre a tela inicial do Moonlight.
+        static void SaveAppId()
+        {
+            string id = Environment.GetEnvironmentVariable("SUNSHINE_APP_ID");
+            if (string.IsNullOrEmpty(id)) return;
+            try { File.WriteAllText(AppIdFile, id); } catch (Exception ex) { Log.Error("numero do Noah no Moonlight", ex); }
+        }
+
+        // ================= ao abrir o Noah =================
+
+        public const string FromTvArg = "--da-tv";
+        public static bool OpenedFromTv; // ja esta sendo visto na TV: sem aviso
+
+        // Em segundo plano, depois da janela aparecer: liga o Sunshine se estiver parado e avisa a TV.
+        // sunshineStarted recebe true se o Sunshine foi ligado e false se o Windows nao deixou.
+        public static void OnAppOpened(bool sunshineOn, Action<bool> sunshineStarted)
+        {
+            var t = new Thread(delegate()
+            {
+                try
+                {
+                    Thread.Sleep(1500); // a abertura do app vem primeiro
+                    if (!sunshineOn)
+                    {
+                        string service, root;
+                        if (!FindSunshine(out service, out root)) return;
+                        int code = Run("sc.exe", "start \"" + service + "\"");
+                        bool ok = code == 0 || code == 1056; // 1056: ja estava ligado
+                        sunshineStarted(ok);
+                        if (!ok) { Log.WriteLine("[TV] o Sunshine nao ligou: sc start = " + code); return; }
+                    }
+                    if (OpenedFromTv) return;
+                    string app = File.Exists(AppIdFile) ? File.ReadAllText(AppIdFile).Trim() : "";
+                    FireTv.Notify(PcId(), app);
+                }
+                catch (Exception ex) { Log.Error("TV ao abrir", ex); }
+            });
+            t.IsBackground = true;
+            t.Priority = ThreadPriority.BelowNormal;
+            t.Start();
+        }
+
+        // Identidade deste PC no Moonlight. Espera o Sunshine terminar de ligar.
+        static string PcId()
+        {
+            for (int i = 0; i < 20; i++)
+            {
+                try
+                {
+                    using (var web = new WebClient())
+                    {
+                        web.Proxy = null;
+                        Match m = Regex.Match(web.DownloadString("http://127.0.0.1:47989/serverinfo"), "<uniqueid>([^<]+)</uniqueid>");
+                        return m.Success ? m.Groups[1].Value : "";
+                    }
+                }
+                catch (WebException) { Thread.Sleep(1000); }
+            }
+            return "";
         }
 
         // renova a copia usada pela TV e a pasta atual
@@ -127,7 +194,7 @@ namespace NoahPlay
             try { SaveCover(); } catch (Exception ex) { Log.Error("capa da TV", ex); }
             try
             {
-                var psi = new ProcessStartInfo(Self, "--configurar-sunshine \"" + Stub + "\" \"" + CoverFile + "\"");
+                var psi = new ProcessStartInfo(Self, "--configurar-sunshine \"" + Stub + "\" \"" + CoverFile + "\" " + WindowsIdentity.GetCurrent().User.Value);
                 psi.Verb = "runas";
                 psi.UseShellExecute = true;
                 using (Process p = Process.Start(psi))
@@ -145,7 +212,7 @@ namespace NoahPlay
         }
 
         // parte com permissao de administrador
-        public static int Configure(string stub, string cover)
+        public static int Configure(string stub, string cover, string user)
         {
             string service, root;
             if (!FindSunshine(out service, out root)) return NotInstalled;
@@ -159,6 +226,7 @@ namespace NoahPlay
                 File.WriteAllText(file, changed, new UTF8Encoding(false));
 
                 Run("sc.exe", "config \"" + service + "\" start= auto");
+                AllowStart(service, user);
                 Run("net.exe", "stop \"" + service + "\"");
                 int started = Run("net.exe", "start \"" + service + "\"");
                 Log.WriteLine("[TV] Sunshine configurado em " + root + "; servico " + service + " iniciado=" + (started == 0));
@@ -167,14 +235,50 @@ namespace NoahPlay
             catch (Exception ex) { Log.Error("configurar o Sunshine", ex); return Failed; }
         }
 
+        // Deixa a pessoa ligar o Sunshine sem a pergunta do Windows. So ligar: parar e mudar seguem protegidos.
+        static void AllowStart(string service, string user)
+        {
+            string before;
+            if (Run("sc.exe", "sdshow \"" + service + "\"", out before) != 0) return;
+            string after = AddStartRight(before.Trim(), user);
+            if (after == null) { Log.WriteLine("[TV] permissao do servico em formato desconhecido; nada foi alterado"); return; }
+            if (after != before.Trim()) Run("sc.exe", "sdset \"" + service + "\" \"" + after + "\"");
+        }
+
+        // null = texto que nao deu para entender
+        internal static string AddStartRight(string sddl, string user)
+        {
+            if (!Regex.IsMatch(user, @"^S-1-[0-9-]+$")) return null;
+            Match m = Regex.Match(sddl, @"^(D:[A-Z]*(?:\([^()]*\))+)(S:.*)?$");
+            if (!m.Success) return null;
+            string right = "(A;;LCRP;;;" + user + ")"; // LC = ver o estado, RP = ligar
+            if (sddl.Contains(right)) return sddl;
+            return m.Groups[1].Value + right + m.Groups[2].Value;
+        }
+
         static int Run(string exe, string args)
         {
+            string output;
+            return Run(exe, args, out output);
+        }
+
+        static int Run(string exe, string args, out string output)
+        {
+            output = "";
             var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, exe), args);
             psi.UseShellExecute = false;
             psi.CreateNoWindow = true;
-            using (Process p = Process.Start(psi))
+            psi.RedirectStandardOutput = true;
+            var text = new StringBuilder();
+            using (Process p = new Process())
             {
+                p.StartInfo = psi;
+                p.OutputDataReceived += delegate(object s, DataReceivedEventArgs e) { if (e.Data != null) text.AppendLine(e.Data); };
+                p.Start();
+                p.BeginOutputReadLine();
                 if (!p.WaitForExit(40000)) return -1;
+                p.WaitForExit(); // termina de ler a saida
+                output = text.ToString();
                 return p.ExitCode;
             }
         }

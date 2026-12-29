@@ -39,6 +39,15 @@ interface própria, com capas, sons e suporte a controle.
 
 - **F7** prepara o PC para a TV, uma vez só: o Sunshine passa a ligar com o Windows e
   "Noah Play" aparece no Moonlight. Trocar o Noah de pasta não quebra o atalho.
+- Ao abrir o Noah, o Sunshine liga junto se estiver parado, e o Fire TV mostra um aviso:
+  OK no controle remoto vai direto para o Noah Play no Moonlight.
+- Para o aviso, ligue antes a **Depuração ADB** no Fire TV (Configurações > Minha Fire TV >
+  Opções do desenvolvedor), aperte **F7** e, na TV, marque "Sempre permitir" e OK. O F7
+  instala na TV um aplicativo mínimo que só mostra esse aviso.
+- Na primeira vez, o OK abre a tela inicial do Moonlight: escolha este PC, digite no Sunshine
+  o PIN que ele pedir e abra Noah Play. Daí em diante o OK já começa a transmissão.
+- O aviso não aparece com a TV dormindo, durante uma transmissão ou quando o Noah é aberto
+  pela própria TV. Fire TV com Vega OS (como o Stick 4K Select) não aceita o aviso.
 - Fechar o Noah encerra a transmissão. Abrir de novo com ele aberto só traz a janela.
 - **F4** escolhe o monitor, a TV ou o projetor conectado.
 - O Noah adapta a interface à tela sem alterar a resolução do Windows ou os
@@ -105,6 +114,7 @@ instalar SDK, Visual Studio ou pacotes de terceiros.
 | `catalogo/` | Índice e capas dos jogos (`riot/` tem as capas da Riot) |
 | `servidor/` | Tabelas e permissões do servidor de feedback |
 | `ferramentas/sons/` | Gerador dos sons (`gerar_sons.py --app` recria `assets/sons`) |
+| `ferramentas/tv/` | Fonte do aviso no Fire TV (`gerar_apk.sh` recria `assets/tv/noah-tv.apk`) |
 | `compilar.bat` | Script de compilação |
 
 ## Fontes Riot

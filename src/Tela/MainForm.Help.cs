@@ -123,8 +123,8 @@ namespace NoahPlay
 
             // passos
             string[] steps = new string[] {
-                "Só na primeira vez: aperte F7 neste PC e escolha Sim.",
-                "Na TV, abra o Moonlight e escolha este PC.",
+                "Só na primeira vez: ligue a Depuração ADB no Fire TV, aperte F7 neste PC e escolha Sim.",
+                "Ao abrir o Noah, aperte OK no aviso da TV (ou abra o Moonlight e escolha este PC).",
                 "Se o Moonlight pedir um PIN, digite o código que aparecer no Sunshine deste PC.",
                 "Escolha Noah Play. Pronto, é só jogar com o controle."
             };
