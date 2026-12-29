@@ -1042,6 +1042,18 @@ namespace NoahPlay
                 initiatorCount = s.InitiatorPids.Count;
                 foreach (int p in s.InitiatorPids) if (alive.Contains(p)) { initiatorAlive = true; break; }
             }
+            // o auxiliar do Xbox pode continuar aberto depois que o jogo fecha: sozinho ele nao reabre nada
+            bool canReopen = initiatorAlive;
+            if (initiatorAlive && g.LaunchMode == 3)
+            {
+                canReopen = false;
+                foreach (ProcEntry pe in procs)
+                {
+                    if (string.Equals(pe.Name, "gamelaunchhelper", StringComparison.OrdinalIgnoreCase)) continue;
+                    lock (s) canReopen = s.InitiatorPids.Contains(pe.Pid);
+                    if (canReopen) break;
+                }
+            }
 
             // ---- etapa 1: iniciador aberto ----
             if (!localInitiator) ReachStage(s, 1, elapsed, s.Diag);
@@ -1096,7 +1108,7 @@ namespace NoahPlay
 
             // ---- desiste se o jogo chegou a abrir e fechou antes de ficar pronto ----
             // a espera cobre jogos que fecham e reabrem sozinhos (pela loja ou por um atualizador)
-            if (stage >= 2 && gameAlive == 0 && !initiatorAlive && !s.Launcher.Present && !s.Launcher.Expecting)
+            if (stage >= 2 && gameAlive == 0 && !canReopen && !s.Launcher.Present && !s.Launcher.Expecting)
             {
                 if (s.GameGoneAt == DateTime.MinValue) s.GameGoneAt = DateTime.UtcNow;
                 else if ((DateTime.UtcNow - s.GameGoneAt).TotalSeconds >= (g.LaunchMode == 3 ? GameGoneAbortXbox : LauncherGoneAbort)) return 4;
