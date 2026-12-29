@@ -2,7 +2,9 @@
 """Gera os sons de interface do NoahPlay (macios, curtos, sem estalos).
 
 Uso: python3 gerar_sons.py <pasta de saida>    um .wav por som (mono, 16 bits, 44,1 kHz) e demos para ouvir
-     python3 gerar_sons.py --app                 atualiza assets/sons, os sons que o app usa
+     python3 gerar_sons.py --app                 recria em assets/sons os sons antigos do app
+
+O app hoje usa daqui so a abertura; os outros vem de preparar_sons.py (Mixkit), e --app volta aos antigos.
 
 Tres "modelos" de som, cada um com personalidade propria:
   A = madeira e sinos   B = gotas e cristal   C = sintetizador macio
