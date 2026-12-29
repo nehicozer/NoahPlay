@@ -21,6 +21,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Windows.Forms;
 
 namespace NoahPlay
 {
@@ -38,8 +39,8 @@ namespace NoahPlay
 
         // ================= F7: ligar este PC a TV =================
 
-        // asking = chamado quando a TV esta mostrando a pergunta de autorizacao
-        public static int Setup(string pcId, string appId, bool padStart, Action asking)
+        // asking = chamado quando a TV esta mostrando a pergunta de autorizacao; tuning = antes do ajuste da imagem
+        public static int Setup(string pcId, string appId, bool padStart, Action asking, Action tuning)
         {
             bool denied = false, noMoonlight = false;
             foreach (string ip in Candidates())
@@ -52,6 +53,8 @@ namespace NoahPlay
                         if (tv.Shell("pm path com.limelight").IndexOf("package:", StringComparison.Ordinal) < 0) { noMoonlight = true; continue; }
                         if (!Prepare(tv, pcId, appId, padStart)) return Failed;
                         File.WriteAllText(AddressFile, ip);
+                        tuning();
+                        Moonlight.Tune(tv.Shell, Screen.PrimaryScreen.Bounds.Size, true);
                         return Ready;
                     }
                 }
@@ -166,7 +169,12 @@ namespace NoahPlay
                     if (power.IndexOf("Asleep", StringComparison.Ordinal) >= 0) return true; // nao liga a TV sozinho
                     string front = tv.Shell("dumpsys activity activities | grep ResumedActivity");
                     if (front.IndexOf("com.limelight/.Game", StringComparison.Ordinal) >= 0) return true; // ja esta jogando
-                    if (power.IndexOf("Dreaming", StringComparison.Ordinal) >= 0) tv.Shell("input keyevent 224"); // sai do protetor de tela
+                    if (power.IndexOf("Dreaming", StringComparison.Ordinal) >= 0)
+                    {
+                        tv.Shell("input keyevent 224"); // sai do protetor de tela
+                        Thread.Sleep(1500);
+                    }
+                    Moonlight.Tune(tv.Shell, Screen.PrimaryScreen.Bounds.Size, false); // so na primeira vez de cada aparelho
                     string command = OpenCommand(pcId, appId);
                     string result = tv.Shell(command);
                     if (result.IndexOf("Error", StringComparison.Ordinal) >= 0) Log.WriteLine("[TV] o aviso nao abriu: " + result.Trim());

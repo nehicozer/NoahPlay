@@ -78,6 +78,11 @@ interface própria, com capas, sons e suporte a controle.
 - O aviso não aparece com a TV dormindo, durante uma transmissão ou quando o Noah é aberto
   pela própria TV. Fire TV com Vega OS (como o Stick 4K Select) não aceita os aplicativos.
 - Fechar o Noah encerra a transmissão. Abrir de novo com ele aberto só traz a janela.
+- Na primeira permissão, o Noah também escolhe a imagem no Moonlight da TV: a maior resolução que
+  a TV e o PC aguentam (1080p, ou 4K quando os dois e a rede acompanham) e a taxa de bits conforme
+  o Wi-Fi. É uma vez por aparelho, só aumenta o que estava lá, e o F7 repete.
+- Se o Moonlight estiver pedindo a imagem em menos de 1080p, o Noah avisa na tela: o Moonlight
+  vem em 720p, e os textos ficam borrados. A resolução pedida fica no log.txt.
 - **F4** escolhe o monitor, a TV ou o projetor conectado.
 - Com Alt+Tab ou a tecla Windows, o Noah sai da frente para os outros programas.
 - O Noah adapta a interface à tela sem alterar a resolução do Windows ou os

@@ -170,7 +170,7 @@ namespace NoahPlay
             Sounds.Play("abertura");
             Feedback.SendWaitingLater();
             // aberto de novo (atalho ou TV): mostra esta janela, sem passar por cima de um jogo aberto
-            Tv.OnShowRequest(delegate { Ui(delegate { if (launching == null) RestoreMain(); }); });
+            Tv.OnShowRequest(delegate { Ui(delegate { if (launching == null) { RestoreMain(); if (!splashActive) WarnTvImage(); } }); });
             Tv.OnAppOpened(sunshineOn, config.TvPadStart, delegate(bool ok)
             {
                 Ui(delegate
@@ -201,7 +201,8 @@ namespace NoahPlay
                     if (result == Tv.Ok)
                     {
                         TvStep("Sunshine pronto. Procurando o Fire TV na rede...", 10f);
-                        fire = Tv.SetupFireTv(config.TvPadStart, delegate { TvStep("Olhe para a TV: marque \"Sempre permitir\" e aperte OK.", 60f); });
+                        fire = Tv.SetupFireTv(config.TvPadStart, delegate { TvStep("Olhe para a TV: marque \"Sempre permitir\" e aperte OK.", 60f); },
+                            delegate { TvStep("Escolhendo a melhor imagem no Moonlight da TV. Não mexa no controle remoto.", 60f); });
                     }
                 }
                 catch (Exception ex) { Log.Error("preparar a TV", ex); }

@@ -102,6 +102,7 @@ namespace NoahPlay
         public static void RunFromTv()
         {
             SaveAppId();
+            TvImage.Save();
             if (IsOpen()) ShowRunning();
             else
             {
@@ -158,7 +159,7 @@ namespace NoahPlay
         static string AppId() { return File.Exists(AppIdFile) ? File.ReadAllText(AppIdFile).Trim() : ""; }
 
         // F7, depois do Sunshine pronto
-        public static int SetupFireTv(bool padStart, Action asking) { return FireTv.Setup(PcId(), AppId(), padStart, asking); }
+        public static int SetupFireTv(bool padStart, Action asking, Action tuning) { return FireTv.Setup(PcId(), AppId(), padStart, asking, tuning); }
 
         // Mudou um ajuste da TV: leva para ela agora. Desligada, recebe na proxima vez que o Noah abrir.
         public static void UpdateFireTv(bool padStart)
