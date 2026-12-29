@@ -1163,16 +1163,9 @@ namespace NoahPlay
                     ReturnToOpenedGame();
                 }
                 else if (b == Pad.Btn.A && !launchPresented &&
-                    (handoffWaiting || (DateTime.UtcNow - launchStartedUtc).TotalSeconds >= 20))
+                    CanGoToGame)
                 {
-                    if (launchReady) MinimizeForGame();
-                    else
-                    {
-                        launchPresented = true;
-                        LeaveTop();
-                        GoBehind();
-                        Invalidate();
-                    }
+                    MinimizeForGame();
                 }
                 return;
             }

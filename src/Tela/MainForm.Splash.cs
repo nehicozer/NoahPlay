@@ -100,6 +100,8 @@ namespace NoahPlay
 
         string LaunchSubtitle(Game game)
         {
+            string launcher = WaitingLauncher();
+            if (launcher.Length > 0) return "Termine o que ele está pedindo e o jogo abre em seguida.";
             string first;
             switch (game.LaunchMode)
             {
