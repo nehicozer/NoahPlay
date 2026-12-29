@@ -60,6 +60,14 @@ namespace NoahPlay
             return false;
         }
 
+        // Fechando, ja com tudo salvo: quem abrir de novo neste instante abre um Noah novo,
+        // em vez de chamar a janela que esta sumindo.
+        public static void ReleaseInstance()
+        {
+            if (show != null) { show.Close(); show = null; }
+            if (open != null) { open.Close(); open = null; }
+        }
+
         static bool IsOpen()
         {
             try { Mutex.OpenExisting(OpenName).Close(); return true; }

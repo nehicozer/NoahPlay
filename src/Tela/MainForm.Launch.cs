@@ -710,7 +710,7 @@ namespace NoahPlay
                             {
                                 if (launchSession != session || launching != g || closeRequested != null) return;
                                 closingGame = false;
-                                TopMost = false;
+                                LeaveTop();
                                 Invalidate();
                             });
                         gone = DateTime.MinValue;
@@ -886,8 +886,8 @@ namespace NoahPlay
                     if (launchPresented)
                     {
                         if (s.Diag != null) s.Diag.LogLine("retorno ao jogo ja aberto: hwnd=0x" + h.ToInt64().ToString("X") + " em primeiro plano");
-                        TopMost = false;
-                        SendToBack();
+                        LeaveTop();
+                        GoBehind();
                         ClearBackdropCaches();
                         Invalidate();
                         s.Returning = false;
@@ -964,7 +964,7 @@ namespace NoahPlay
                             handoffWaiting = false;
                             launchPresented = false;
                             launchSession = null;
-                            TopMost = false;
+                            LeaveTop();
                             return;
                         }
                         LaunchNotDetected();
@@ -980,7 +980,7 @@ namespace NoahPlay
                 Ui(delegate
                 {
                     if (launchSession != session || session.Cancelled || launching != g) return;
-                    if (launchPresented) { launching = null; launchReady = false; handoffWaiting = false; launchSession = null; TopMost = false; }
+                    if (launchPresented) { launching = null; launchReady = false; handoffWaiting = false; launchSession = null; LeaveTop(); }
                     else LaunchNotDetected();
                 });
             }
@@ -1222,7 +1222,7 @@ namespace NoahPlay
             IntPtr h = ChooseGameWindow(g, s);
             if (h == IntPtr.Zero) return;
             handoffWaiting = true;
-            if (TopMost) TopMost = false;
+            LeaveTop();
             bool ok = ForceForeground(h, s);
             if (s.Diag != null)
                 s.Diag.LogLine("handoff: hwnd=0x" + h.ToInt64().ToString("X") + " primeiroPlano=0x" + GetForegroundWindow().ToInt64().ToString("X") + " confirmado=" + ok);
@@ -1235,9 +1235,9 @@ namespace NoahPlay
             launchPresented = true;
             handoffWaiting = false;
             closingGame = false;
-            TopMost = false;
+            LeaveTop();
             lock (s) s.Presented = true;
-            SendToBack();
+            GoBehind();
             ClearBackdropCaches();
             Invalidate();
         }
@@ -1257,13 +1257,13 @@ namespace NoahPlay
                 // ainda sem janela do jogo: tira o overlay da frente e deixa o jogo aparecer
                 launchPresented = true;
                 handoffWaiting = false;
-                TopMost = false;
-                SendToBack();
+                LeaveTop();
+                GoBehind();
                 ClearBackdropCaches();
                 Invalidate();
                 return;
             }
-            if (TopMost) TopMost = false;
+            LeaveTop();
             launchPresented = true;
             handoffWaiting = false;
             bool ok = s != null && ForceForeground(window, s);
@@ -1271,7 +1271,7 @@ namespace NoahPlay
             {
                 try { if (IsIconic(window)) ShowWindow(window, ShowNormal); SetForegroundWindow(window); } catch { }
             }
-            SendToBack();
+            GoBehind();
             ClearBackdropCaches();
             Invalidate();
         }
@@ -1696,6 +1696,8 @@ namespace NoahPlay
                     foreach (WinInfo w in TopLevelWindows())
                     {
                         if (!w.Visible || string.IsNullOrEmpty(w.Title)) continue;
+                        // janelas que ja estavam abertas (navegador, conversas...) nao interessam e sao da pessoa
+                        if (existing.Contains(w.Pid)) continue;
                         string key = "pid=" + w.Pid + " hwnd=0x" + w.Hwnd.ToInt64().ToString("X") + " titulo=\"" + SafeLog(w.Title) +
                             "\" classe=\"" + SafeLog(w.Class) + "\" tamanho=" + (w.Right - w.Left) + "x" + (w.Bottom - w.Top) +
                             " pos=" + w.Left + "," + w.Top + (w.Iconic ? " minimizada" : "");
@@ -1705,7 +1707,7 @@ namespace NoahPlay
                         seenWindows[wk] = key;
                         string pname;
                         if (!namesByPid.TryGetValue(w.Pid, out pname)) pname = "?";
-                        LogLine("janela: " + key + " processo=" + pname + (existing.Contains(w.Pid) ? " (ja existia)" : ""));
+                        LogLine("janela: " + key + " processo=" + pname);
                     }
                 }
                 catch { }

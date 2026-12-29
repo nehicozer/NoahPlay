@@ -84,6 +84,7 @@ namespace NoahPlay
             if (key == null) return;
             string saved = File.ReadAllText(AddressFile).Trim();
             if (TryNotify(saved, key, pcId, appId)) return;
+            if (!SameNetwork(saved)) return; // fora de casa: nao sai procurando aparelhos na rede dos outros
             foreach (string ip in Scan()) // o roteador pode ter trocado o endereco
             {
                 if (ip == saved || !TryNotify(ip, key, pcId, appId)) continue;
@@ -138,10 +139,24 @@ namespace NoahPlay
 
         static bool IsOpen(string ip) { return OpenHosts(new List<string> { ip }).Count > 0; }
 
+        static bool SameNetwork(string ip)
+        {
+            int dot = ip.LastIndexOf('.');
+            return dot > 0 && Prefixes(null).Contains(ip.Substring(0, dot + 1));
+        }
+
         // aparelhos com a Depuracao ADB ligada na mesma rede do PC
         static List<string> Scan()
         {
             var hosts = new List<string>();
+            Prefixes(hosts);
+            return OpenHosts(hosts);
+        }
+
+        // comeco dos enderecos das redes deste PC (ex.: "192.168.0."); hosts recebe os vizinhos
+        static List<string> Prefixes(List<string> hosts)
+        {
+            var list = new List<string>();
             foreach (NetworkInterface nic in NetworkInterface.GetAllNetworkInterfaces())
             {
                 if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
@@ -152,11 +167,12 @@ namespace NoahPlay
                     if (a.Address.AddressFamily != AddressFamily.InterNetwork) continue;
                     byte[] b = a.Address.GetAddressBytes();
                     string prefix = b[0] + "." + b[1] + "." + b[2] + ".";
-                    for (int i = 1; i < 255; i++)
+                    if (!list.Contains(prefix)) list.Add(prefix);
+                    for (int i = 1; hosts != null && i < 255; i++)
                         if (i != b[3] && !hosts.Contains(prefix + i)) hosts.Add(prefix + i);
                 }
             }
-            return OpenHosts(hosts);
+            return list;
         }
 
         static List<string> OpenHosts(List<string> hosts)

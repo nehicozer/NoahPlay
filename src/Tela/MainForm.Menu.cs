@@ -57,6 +57,7 @@ namespace NoahPlay
 
         void OpenHome()
         {
+            panelFromLibrary = false;
             homeFromSplash = splashFadeAt == time;
             splashFadeAt = -1f;
             homeActive = true;
@@ -241,8 +242,8 @@ namespace NoahPlay
             homeInputAt = time;
             if (NickEditing) return NickKey(e);
             e.SuppressKeyPress = true;
-            if (e.KeyCode == Keys.F3) { OpenPanel(HomeView.Settings); SetTab(TabLook); }
-            else if (e.KeyCode == Keys.F4) { OpenPanel(HomeView.Settings); SetTab(TabScreen); }
+            if (e.KeyCode == Keys.F3) OpenSettings(TabLook);
+            else if (e.KeyCode == Keys.F4) OpenSettings(TabScreen);
             else if (e.KeyCode != Keys.F6) { e.SuppressKeyPress = false; return false; }
             return true;
         }
@@ -264,6 +265,7 @@ namespace NoahPlay
                 {
                     if (homeView != HomeView.Menu)
                     {
+                        panelFromLibrary = false;
                         // com o painel aberto, clicar em outro item fecha o painel e mostra o item
                         ClosePanel(true);
                         SelectItem(hit.Key, false);

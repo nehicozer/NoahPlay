@@ -34,7 +34,7 @@ interface própria, com capas, sons e suporte a controle.
 
 ## Skins
 
-- **F3** abre a escolha de aparência.
+- **F3** abre a escolha de aparência, nas Configurações. Ao fechar, volta para onde você estava.
 - Noah Verde: aurora boreal sobre a serra e os pinheiros.
 - Noah Rosa: seda com ouro rosé.
 - Noah Oceano: fundo do mar, com luz do sol, arraia, peixes, algas e corais.
@@ -60,8 +60,22 @@ interface própria, com capas, sons e suporte a controle.
   pela própria TV. Fire TV com Vega OS (como o Stick 4K Select) não aceita o aviso.
 - Fechar o Noah encerra a transmissão. Abrir de novo com ele aberto só traz a janela.
 - **F4** escolhe o monitor, a TV ou o projetor conectado.
+- Com Alt+Tab ou a tecla Windows, o Noah sai da frente para os outros programas.
 - O Noah adapta a interface à tela sem alterar a resolução do Windows ou os
   gráficos dos jogos.
+
+## Controle
+
+- Os botões só valem para o Noah quando é ele que está na tela. Com um jogo ou outro programa
+  na frente, só **Start + Y** (menu rápido) funciona.
+
+## Se algo der errado
+
+- `%APPDATA%\NoahPlay\log.txt` diz quando o Noah abriu, quando fechou e por quê: Sair,
+  Alt+F4, outro programa, Windows desligando ou queda. Erros também ficam lá.
+- O log pode ter nomes de jogos e pastas do PC. Leia antes de enviar para alguém.
+- Ajustes e biblioteca são gravados com uma cópia da versão anterior (`.bak`), usada se o
+  arquivo de ajustes estragar.
 
 ## Continuar jogando
 

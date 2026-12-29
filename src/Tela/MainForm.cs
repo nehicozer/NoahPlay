@@ -189,7 +189,7 @@ namespace NoahPlay
         {
             if (preparingTv) return;
             preparingTv = true;
-            TopMost = false; // a pergunta do Windows precisa aparecer na frente
+            LeaveTop(); // a pergunta do Windows precisa aparecer na frente
             Toast("Preparando a TV. Se o Windows perguntar, escolha Sim.");
             Invalidate();
             Thread t = new Thread(delegate()
@@ -261,12 +261,16 @@ namespace NoahPlay
             Sounds.Front = false;
             // o jogo assumiu a tela: o som do Noah some para nao tocar por cima dele
             if (launching != null && launchPresented) Sounds.FadeOut(200);
+            // Alt+Tab ou tecla Windows: a pessoa quer outro programa, que ficaria escondido atras do Noah
+            if (launching == null && TopMost && (KeyDown(0x12 /* Alt */) || KeyDown(0x5B) || KeyDown(0x5C) /* Windows */)) { gaveWay = true; LeaveTop(); }
         }
 
         protected override void OnActivated(EventArgs e)
         {
             base.OnActivated(e);
             Sounds.Front = true;
+            if (gaveWay && launching == null && !preparingTv && !updateRunning) TopMost = true;
+            gaveWay = false;
             if (feedback != null) { feedback.Activate(); return; }
             // ignora o "mouse parado": so troca a selecao quando o mouse se mexer de verdade
             lastMousePos = Cursor.Position;
@@ -279,6 +283,9 @@ namespace NoahPlay
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            base.OnFormClosing(e);
+            if (e.Cancel) return; // atualizacao no meio: a tela continua viva ate terminar
+            Session.Closed(CloseRequest(e.CloseReason));
             config.LastCategory = category;
             config.LastSelected = Current != null ? Current.Id : "";
             config.Save();
@@ -287,7 +294,73 @@ namespace NoahPlay
             ClearBackdropCaches();
             try { if (timer != null) timer.Stop(); if (padTimer != null) padTimer.Stop(); if (logoTimer != null) logoTimer.Stop(); } catch { }
             ShowCursorNow();
-            base.OnFormClosing(e);
+            Tv.ReleaseInstance();
+        }
+
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+        static bool KeyDown(int key) { return GetAsyncKeyState(key) < 0; }
+
+        bool gaveWay; // saiu de cima de tudo para outro programa aparecer
+        bool closeCommand; // Alt+F4, ou "Fechar janela" na barra de tarefas
+
+        // Fechamento que nao partiu do menu Sair nem da atualizacao: de onde veio.
+        string CloseRequest(CloseReason why)
+        {
+            if (why == CloseReason.WindowsShutDown) return "o Windows esta desligando, reiniciando ou saindo da conta";
+            string text = closeCommand ? "Alt+F4 ou Fechar na barra de tarefas" :
+                "outro programa mandou fechar (ex.: o Sunshine ao encerrar a transmissao, ou o Gerenciador de Tarefas)";
+            if (Tv.OpenedFromTv) text += "; tinha sido aberto pela TV";
+            if (launching != null) text += "; com jogo aberto: " + launching.Title;
+            return text;
+        }
+
+        // ================= com quem esta o controle =================
+
+        [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
+        bool pickingFile; // janela do Windows de escolher arquivo: o controle nao age por tras dela
+
+        static bool IsOurWindow(IntPtr h)
+        {
+            if (h == IntPtr.Zero) return false;
+            uint pid;
+            GetWindowThreadProcessId(h, out pid);
+            return pid == OwnPid;
+        }
+
+        static readonly uint OwnPid = (uint)Process.GetCurrentProcess().Id;
+
+        // O Windows entrega o controle a todos os programas ao mesmo tempo. Os botoes so valem para o
+        // Noah quando e ele que a pessoa esta vendo; senao, jogar com o Noah atras mexia nele, e
+        // B, B, A podia ate fecha-lo.
+        bool PadIsOurs()
+        {
+            if (pickingFile) return false;
+            if (assist != null || feedback != null) return true;
+            bool focus = IsOurWindow(GetForegroundWindow()), inGame = launching != null && launchPresented && !closingGame;
+            if (focus && !inGame) return true;
+            // com jogo aberto, so com o foco e a vista; sem o foco, so por cima de tudo
+            // (o Windows nem sempre da o foco a quem abre pela TV)
+            if (!focus && (inGame || !TopMost)) return false;
+            Rectangle b = Bounds;
+            return IsOurWindow(WindowFromPoint(new POINT { X = b.X + b.Width / 2, Y = b.Y + b.Height / 2 }));
+        }
+
+
+        bool quietMove; // ver WndProc
+
+        // Deixa de ficar por cima de tudo sem puxar o foco. TopMost = false, sozinho, ativa a janela:
+        // depois de entregar a tela ao jogo, o Noah tomava o foco dele de volta.
+        void LeaveTop()
+        {
+            if (!TopMost) return;
+            quietMove = true;
+            try { TopMost = false; } finally { quietMove = false; }
+        }
+
+        // SendToBack sem ativar a janela: o foco fica com o jogo
+        void GoBehind()
+        {
+            SetWindowPos(Handle, new IntPtr(1) /* embaixo */, 0, 0, 0, 0, 0x0013 /* sem mover, sem redimensionar, sem ativar */);
         }
 
         Game Current
@@ -302,6 +375,12 @@ namespace NoahPlay
                 }
                 return (selected >= 0 && selected < viewGames.Count) ? viewGames[selected] : null;
             }
+        }
+
+        void ExitNow(string how)
+        {
+            Session.Because(how);
+            Close();
         }
 
         static bool DetectSunshine()
@@ -371,45 +450,57 @@ namespace NoahPlay
             foreach (var o in allGames) old[o.Id] = o;
             Thread t = new Thread(delegate()
             {
-                List<Game> list;
-                // discos e Riot sao lidos aqui, em segundo plano, para a janela abrir na hora
-                try { list = Scanner.Scan(delegate { Ui(delegate { sceneArtEpoch++; Invalidate(); }); }); } catch { list = new List<Game>(); }
-                bool firstTime = old.Count == 0;
-                if (firstTime) { config.SaveCache(list); Ui(delegate { ApplyScan(list); }); }
-                // espera as capas que ja estao sendo carregadas, para nao ler tudo duas vezes
-                if (preload != null) preload.Join();
-                try
+                try { ReadLibrary(old); }
+                catch (Exception ex)
                 {
-                    int n = 0;
-                    foreach (var g in list)
-                    {
-                        Game o;
-                        if (old.TryGetValue(g.Id, out o))
-                        {
-                            if (o.LogoPath == g.LogoPath) g.Logo = o.Logo;
-                            if (o.IconPng == g.IconPng && o.IconExe == g.IconExe) g.Icon = o.Icon;
-                        }
-                        Scanner.LoadArt(g, o);
-                        if (firstTime && ++n % 8 == 0) Ui(delegate { sceneArtEpoch++; Invalidate(); });
-                    }
+                    // a biblioteca que ja esta na tela continua valendo
+                    Log.Error("atualizar a biblioteca", ex);
+                    Ui(delegate { scanning = false; artLoading = false; sceneArtEpoch++; Invalidate(); });
                 }
-                catch { }
-                if (!firstTime) Ui(delegate { ApplyScan(list); });
-                try { config.SaveCache(list); } catch { }
-                Ui(delegate
-                {
-                    scanning = false; artLoading = false;
-                    sceneArtEpoch++;
-                    Invalidate();
-                    Toast("Biblioteca atualizada: " + list.Count + (list.Count == 1 ? " jogo" : " jogos"));
-                });
-                DownloadArt(list);
-                WebArt.SaveThumbs(list);
             });
             t.IsBackground = true;
             t.Priority = ThreadPriority.BelowNormal; // a tela vem primeiro
             t.Start();
             Invalidate();
+        }
+
+        // roda em segundo plano
+        void ReadLibrary(Dictionary<string, Game> old)
+        {
+            List<Game> list;
+            // discos e Riot sao lidos aqui, em segundo plano, para a janela abrir na hora
+            list = Scanner.Scan(delegate { Ui(delegate { sceneArtEpoch++; Invalidate(); }); });
+            bool firstTime = old.Count == 0;
+            if (firstTime) { config.SaveCache(list); Ui(delegate { ApplyScan(list); }); }
+            // espera as capas que ja estao sendo carregadas, para nao ler tudo duas vezes
+            if (preload != null) preload.Join();
+            try
+            {
+                int n = 0;
+                foreach (var g in list)
+                {
+                    Game o;
+                    if (old.TryGetValue(g.Id, out o))
+                    {
+                        if (o.LogoPath == g.LogoPath) g.Logo = o.Logo;
+                        if (o.IconPng == g.IconPng && o.IconExe == g.IconExe) g.Icon = o.Icon;
+                    }
+                    Scanner.LoadArt(g, o);
+                    if (firstTime && ++n % 8 == 0) Ui(delegate { sceneArtEpoch++; Invalidate(); });
+                }
+            }
+            catch { }
+            if (!firstTime) Ui(delegate { ApplyScan(list); });
+            try { config.SaveCache(list); } catch { }
+            Ui(delegate
+            {
+                scanning = false; artLoading = false;
+                sceneArtEpoch++;
+                Invalidate();
+                Toast("Biblioteca atualizada: " + list.Count + (list.Count == 1 ? " jogo" : " jogos"));
+            });
+            DownloadArt(list);
+            WebArt.SaveThumbs(list);
         }
 
         // capas da internet, em segundo plano: cada uma aparece assim que chega
@@ -929,7 +1020,7 @@ namespace NoahPlay
             if (windows.Count > 0)
             {
                 LaunchSession session = launchSession;
-                TopMost = false;
+                LeaveTop();
                 if (session != null) ForceForeground(windows[0], session);
                 else
                 {
@@ -1019,7 +1110,7 @@ namespace NoahPlay
                 check.Stop();
                 check.Dispose();
                 if (launching != game) return;
-                if (GameWindows().Count > 0) { closingGame = false; TopMost = false; pendingGame = null; closeRequested = null; chooseOther = false; if (assist == null) OpenAssistant(); Toast("O jogo não fechou. Saia pelo menu do jogo."); }
+                if (GameWindows().Count > 0) { closingGame = false; LeaveTop(); pendingGame = null; closeRequested = null; chooseOther = false; if (assist == null) OpenAssistant(); Toast("O jogo não fechou. Saia pelo menu do jogo."); }
                 else
                 {
                     // o jogo sumiu, mas o processo nao era acompanhado: volta para a biblioteca
@@ -1036,7 +1127,6 @@ namespace NoahPlay
         void HandleButton(Pad.Btn b)
         {
             lastInputMs = frameClock.Elapsed.TotalMilliseconds;
-            if (settingsDialog != null) { NavigateSettings(b); return; }
             if (feedback != null) { feedback.Navigate(b); return; }
             if (assist != null)
             {
@@ -1051,14 +1141,14 @@ namespace NoahPlay
             if (InSplashGuard()) return;
             if (exitConfirm)
             {
-                if (b == Pad.Btn.A) { Close(); return; }
+                if (b == Pad.Btn.A) { ExitNow(pad.Connected ? "Sair, pelo controle ou teclado" : "Sair, pelo teclado"); return; }
                 if (b == Pad.Btn.B || b == Pad.Btn.Start || b == Pad.Btn.Back) { exitConfirm = false; Sfx("voltar"); Invalidate(); }
                 return;
             }
             if (showHelp)
             {
-                if (b == Pad.Btn.Y) { ChooseSkin(); return; }
-                if (b == Pad.Btn.X) { ChooseDisplay(); return; }
+                if (b == Pad.Btn.Y) { OpenSettings(TabLook); return; }
+                if (b == Pad.Btn.X) { OpenSettings(TabScreen); return; }
                 if (b == Pad.Btn.RB) { OpenFeedback(); return; }
                 if (b == Pad.Btn.B || b == Pad.Btn.A || b == Pad.Btn.Start || b == Pad.Btn.Back) { showHelp = false; Sfx("voltar"); Invalidate(); }
                 return;
@@ -1079,8 +1169,8 @@ namespace NoahPlay
                     else
                     {
                         launchPresented = true;
-                        TopMost = false;
-                        SendToBack();
+                        LeaveTop();
+                        GoBehind();
                         Invalidate();
                     }
                 }
@@ -1109,15 +1199,17 @@ namespace NoahPlay
         {
             base.OnKeyDown(e);
             if (UpdateKey(e.KeyCode)) { e.Handled = true; e.SuppressKeyPress = true; return; }
-            if (HomeOn && !showHelp && !exitConfirm && !InSplashGuard() && HomeKey(e)) { e.Handled = true; e.SuppressKeyPress = !NickEditing; return; }
-            if (e.KeyCode == Keys.F3 && launching == null)
+            if (splashActive) { SkipSplash(); e.Handled = true; e.SuppressKeyPress = true; return; }
+            if (InSplashGuard()) { e.Handled = true; e.SuppressKeyPress = true; return; }
+            if (HomeOn && !showHelp && !exitConfirm && HomeKey(e)) { e.Handled = true; e.SuppressKeyPress = !NickEditing; return; }
+            if (e.KeyCode == Keys.F3 && launching == null && !exitConfirm)
             {
-                ChooseSkin();
+                OpenSettings(TabLook);
                 e.Handled = true; e.SuppressKeyPress = true; return;
             }
-            if (e.KeyCode == Keys.F4 && launching == null)
+            if (e.KeyCode == Keys.F4 && launching == null && !exitConfirm)
             {
-                ChooseDisplay();
+                OpenSettings(TabScreen);
                 e.Handled = true; e.SuppressKeyPress = true; return;
             }
             if (e.KeyCode == Keys.F7 && launching == null)
@@ -1135,14 +1227,12 @@ namespace NoahPlay
                 ChooseCover();
                 e.Handled = true; e.SuppressKeyPress = true; return;
             }
-            if (splashActive) { SkipSplash(); e.Handled = true; e.SuppressKeyPress = true; return; }
-            if (InSplashGuard()) { e.Handled = true; e.SuppressKeyPress = true; return; }
-            if (showHelp && e.KeyCode == Keys.J && launching == null && settingsDialog == null && assist == null)
+            if (showHelp && e.KeyCode == Keys.J && launching == null && assist == null)
             {
                 ToggleSkipLauncher();
                 e.Handled = true; e.SuppressKeyPress = true; return;
             }
-            if (launching == null && !exitConfirm && settingsDialog == null && assist == null)
+            if (launching == null && !exitConfirm && assist == null)
             {
                 bool handled = true;
                 if (e.KeyCode == Keys.M) ToggleSounds();
@@ -1221,7 +1311,7 @@ namespace NoahPlay
             if (InSplashGuard()) return;
             if (exitConfirm)
             {
-                if (confirmYesRect.Contains(e.Location)) { Close(); return; }
+                if (confirmYesRect.Contains(e.Location)) { ExitNow("Sair, pelo mouse"); return; }
                 exitConfirm = false; Invalidate();
                 return;
             }
@@ -1316,13 +1406,15 @@ namespace NoahPlay
                 }
                 if (edges.Count > 0)
                 {
-                    foreach (var b in edges) HandleButton(b);
+                    bool ours = PadIsOurs();
+                    if (!ours && !edges.Contains(Pad.Btn.Assistant)) return; // Start + Y vale sempre
+                    foreach (var b in edges) if (ours || b == Pad.Btn.Assistant) HandleButton(b);
                     if (WindowState != FormWindowState.Minimized && feedback == null &&
                         (!launchPresented || closingGame || assist != null))
                     { Invalidate(); Update(); } // resposta imediata
                 }
             }
-            catch { }
+            catch (Exception ex) { Log.Error("botao do controle", ex); }
         }
 
         // ================= timer (animacao) =================

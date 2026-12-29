@@ -92,7 +92,7 @@ namespace NoahPlay
             wait.Tick += delegate
             {
                 if (splashActive || InSplashGuard() || launching != null || showHelp || exitConfirm || preparingTv ||
-                    settingsDialog != null || feedback != null || assist != null || NickEditing || !Focused) return;
+                    feedback != null || assist != null || NickEditing || !Focused) return;
                 wait.Dispose();
                 updateAsking = true;
                 updateAskedMs = frameClock.Elapsed.TotalMilliseconds;
@@ -125,7 +125,7 @@ namespace NoahPlay
                 try
                 {
                     Updater.Install(info, delegate(string step) { Ui(delegate { updateStep = step; }); });
-                    Ui(delegate { updateStep = "Abrindo a versão nova..."; TopMost = false; });
+                    Ui(delegate { updateStep = "Abrindo a versão nova..."; LeaveTop(); });
                     if (!Updater.Restart()) error = "A versão nova não abriu. Voltei para a anterior.";
                 }
                 catch (Exception ex)
@@ -136,7 +136,7 @@ namespace NoahPlay
                 Ui(delegate
                 {
                     updateRunning = false;
-                    if (error.Length == 0) { Close(); return; }
+                    if (error.Length == 0) { ExitNow("a versao nova ja abriu"); return; }
                     RestoreMain();
                     Toast(error);
                     toastUntil = time + 8f;

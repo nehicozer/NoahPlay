@@ -98,6 +98,14 @@ namespace NoahPlay
             return false;
         }
 
+        static bool proven; // esta versao ja mostrou que abre bem
+
+        // Erro na tela antes disso: fecha, e a versao anterior percebe e volta sozinha.
+        public static void GiveUpIfNew()
+        {
+            if (Restarted && !proven) Environment.Exit(1);
+        }
+
         // Conta para a versao anterior que esta abriu bem. Dois segundos na tela bastam para
         // pegar erro na abertura e no primeiro desenho.
         public static void ReportReady(Form form)
@@ -110,6 +118,7 @@ namespace NoahPlay
                 t.Tick += delegate
                 {
                     t.Dispose();
+                    proven = true;
                     try { using (var e = EventWaitHandle.OpenExisting(ReadyName)) e.Set(); }
                     catch (Exception ex) { Log.Error("avisar que a versao nova abriu", ex); }
                 };
@@ -168,7 +177,7 @@ namespace NoahPlay
         static HttpWebResponse Open(string url, string accept)
         {
             // o .NET antigo nao liga o TLS 1.2 sozinho, e o GitHub exige
-            ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
+            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
             var req = (HttpWebRequest)WebRequest.Create(url);
             req.Timeout = 20000;
             req.ReadWriteTimeout = 20000;
@@ -316,7 +325,7 @@ namespace NoahPlay
         // Devolve os arquivos da versao anterior e tira os que so existiam na nova.
         public static void Rollback()
         {
-            foreach (string f in File.ReadAllLines(AddedList)) File.Delete(f);
+            foreach (string f in File.ReadAllLines(AddedList)) if (File.Exists(f)) File.Delete(f);
             foreach (string old in Directory.GetFiles(Backup, "*", SearchOption.AllDirectories))
             {
                 string target = Path.Combine(Root, old.Substring(Backup.Length + 1));
@@ -360,7 +369,9 @@ namespace NoahPlay
                 catch (Exception ex) { Log.Error("abrir a versao nova", ex); }
                 if (ok) return true;
                 Log.WriteLine("[Atualizacao] a versao nova nao abriu; voltando a anterior");
-                if (p != null && !p.HasExited) { p.Kill(); p.WaitForExit(10000); }
+                try { if (p != null && !p.HasExited) { p.Kill(); p.WaitForExit(10000); } }
+                catch (Exception ex) { Log.Error("fechar a versao nova", ex); } // ela pode ter acabado de fechar sozinha
+                Session.Mark();
                 Rollback();
                 return false;
             }

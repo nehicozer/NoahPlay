@@ -51,8 +51,25 @@ namespace NoahPlay
             Invalidate();
         }
 
+        bool panelFromLibrary; // aberto por atalho na biblioteca: ao fechar, volta para ela
+
+        // F3 e F4: a mesma tela de configuracoes do menu, ja na aba certa e na opcao em uso
+        void OpenSettings(int tab)
+        {
+            showHelp = false;
+            bool library = !HomeOn;
+            if (library) BackToHome();
+            OpenPanel(HomeView.Settings);
+            SetTab(tab);
+            settingsRow = Math.Max(0, Rows().FindIndex(delegate(Row r) { return r.Chosen; }));
+            focusSnap = true;
+            panelFromLibrary = library;
+            Invalidate();
+        }
+
         void ClosePanel(bool sound)
         {
+            if (panelFromLibrary) { Sfx("voltar"); LeaveHome(); return; }
             draggingVolume = false;
             nickEdit = null;
             homeView = HomeView.Menu;
