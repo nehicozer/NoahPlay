@@ -16,6 +16,8 @@ namespace NoahPlay
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics target = e.Graphics;
+            // minimizada, a janela fica sem area: nao ha o que desenhar
+            if (WindowState == FormWindowState.Minimized || ClientSize.Width <= 0 || ClientSize.Height <= 0) return;
             if (HomeOnScreen) { PaintHome(target, e.ClipRectangle); return; }
             // so a logo pediu para ser redesenhada: nao mexe no resto da tela
             if (!screenBuffered && fullCache != null && HeaderLogoLive && LogoArea().Contains(e.ClipRectangle)) { PaintIdleLogo(target); return; }
@@ -66,25 +68,28 @@ namespace NoahPlay
         {
             float u = U;
             using (var dim = new SolidBrush(Color.FromArgb(186, 5, 7, 20))) g.FillRectangle(dim, 0, 0, W, H);
-            float pw = Math.Min(W - 60f * u, 590f * u), ph = 272f * u;
+            float pw = Math.Min(W - 60f * u, 720f * u), ph = 330f * u;
             var p = new RectangleF((W - pw) / 2f, (H - ph) / 2f, pw, ph);
-            DrawPanelBox(g, p, 28f * u, Accent3);
-            DrawText(g, "Fechar o Noah Play?", F("Segoe UI", 26f * u, FontStyle.Bold), TextMain,
-                new RectangleF(p.X + 24f * u, p.Y + 28f * u, pw - 48f * u, 40f * u), StringAlignment.Center, StringAlignment.Center, true);
-            DrawText(g, "Os jogos que estiverem abertos continuam rodando. Você pode abrir o Noah Play de novo quando quiser.",
-                F("Segoe UI", 14f * u, FontStyle.Regular), TextSub,
-                new RectangleF(p.X + 40f * u, p.Y + 78f * u, pw - 80f * u, 64f * u), StringAlignment.Center, StringAlignment.Near, false);
-            float pad = 34f * u, bh = 52f * u;
-            float bw = (pw - pad * 2f - 14f * u) / 2f;
-            float by = p.Bottom - 28f * u - bh;
-            confirmNoRect = new RectangleF(p.X + pad, by, bw, bh);
-            confirmYesRect = new RectangleF(p.X + pad + bw + 14f * u, by, bw, bh);
-            FillRound(g, confirmNoRect, 15f * u, Color.FromArgb(20, 255, 255, 255));
-            StrokeRound(g, confirmNoRect, 15f * u, Color.FromArgb(64, 255, 255, 255), Math.Max(1f, 1.2f * u));
-            DrawText(g, "Cancelar", F("Segoe UI", 16f * u, FontStyle.Bold), Color.FromArgb(228, 218, 226, 250), confirmNoRect, StringAlignment.Center, StringAlignment.Center, true);
-            using (var bp = Round(confirmYesRect, 15f * u))
-            using (var br = new LinearGradientBrush(new RectangleF(confirmYesRect.X - 2f, confirmYesRect.Y, confirmYesRect.Width + 4f, confirmYesRect.Height), Color.FromArgb(255, 255, 110, 140), Color.FromArgb(255, 255, 160, 110), 0f)) g.FillPath(br, bp);
-            DrawText(g, "Fechar", F("Segoe UI", 16f * u, FontStyle.Bold), Color.FromArgb(255, 28, 14, 34), confirmYesRect, StringAlignment.Center, StringAlignment.Center, true);
+            DrawPanelBox(g, p, 28f * u, Accent1);
+            float x = p.X + 44f * u, w = pw - 88f * u;
+            DrawText(g, "Fechar o Noah Play?", F("Segoe UI", 34f * u, FontStyle.Bold), TextMain,
+                new RectangleF(x, p.Y + 34f * u, w, 48f * u), StringAlignment.Center, StringAlignment.Center, true);
+            DrawText(g, "Os jogos abertos continuam rodando.", F("Segoe UI", 22f * u, FontStyle.Regular), TextSub,
+                new RectangleF(x, p.Y + 104f * u, w, 36f * u), StringAlignment.Center, StringAlignment.Center, true);
+            float gap = 18f * u, bw = (w - gap) / 2f, bh = 64f * u, by = p.Bottom - 40f * u - bh;
+            confirmNoRect = new RectangleF(x, by, bw, bh);
+            confirmYesRect = new RectangleF(x + bw + gap, by, bw, bh);
+            DrawConfirmButton(g, confirmNoRect, "Cancelar", Color.FromArgb(228, 218, 226, 250), Color.FromArgb(64, 255, 255, 255));
+            DrawConfirmButton(g, confirmYesRect, "Fechar", Color.FromArgb(255, 255, 196, 200), Color.FromArgb(230, 255, 112, 132));
+        }
+        // botao escuro: a cor fica so na letra e no contorno fino
+        void DrawConfirmButton(Graphics g, RectangleF r, string text, Color letter, Color edge)
+        {
+            float u = U;
+            FillRound(g, r, 18f * u, Color.FromArgb(110, 8, 10, 18));
+            FillRound(g, r, 18f * u, A(edge, 22));
+            StrokeRound(g, r, 18f * u, edge, Math.Max(1f, 1.6f * u));
+            DrawText(g, text, F("Segoe UI", 22f * u, FontStyle.Bold), letter, r, StringAlignment.Center, StringAlignment.Center, true);
         }
     }
 }

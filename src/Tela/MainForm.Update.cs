@@ -1,7 +1,8 @@
 // ============================================================
 //  NOAH PLAY - aviso de versao nova e atualizacao
-//  Procura ao abrir (e insiste se a conexao falhar). A (ou Enter) atualiza; B deixa
-//  para a proxima vez. F8, ou LB na ajuda, procura na hora.
+//  Ao abrir, procura e baixa sem avisar, e troca quando a pessoa nao esta mexendo.
+//  Se um jogo abrir antes, a troca fica para a proxima abertura, logo no comeco.
+//  F8, ou LB na ajuda, procura na hora e ai pergunta: A (ou Enter) atualiza, B deixa.
 // ============================================================
 using System;
 using System.Drawing;
@@ -20,8 +21,11 @@ namespace NoahPlay
         volatile bool updateRunning;  // baixando e trocando
         string updateStep = "";
         double updateAskedMs;
+        bool updateGamePlayed;        // um jogo ja abriu: o Noah nao se fecha mais sozinho nesta vez
+        const double UpdateQuietMs = 4000;
         RectangleF updateYesRect = RectangleF.Empty;
 
+        public bool Opening { get { return splashActive || InSplashGuard(); } }
         bool UpdateOnScreen { get { return updateAsking || updateRunning; } }
 
         void StartUpdateCheck()
@@ -31,7 +35,10 @@ namespace NoahPlay
                 // fechar no meio da troca deixaria a pasta pela metade
                 if (updateRunning && e.CloseReason == CloseReason.UserClosing) e.Cancel = true;
             };
-            if (Updater.Commit.Length > 0) CheckUpdate(false);
+            if (Updater.Restarted) ToastWhenFree("Noah atualizado.");
+            Updater.Info waiting = Updater.Waiting(); // baixada na vez passada: nao depende da internet
+            if (waiting != null) UpdateAlone(waiting, 0);
+            else if (Updater.Commit.Length > 0) CheckUpdate(false);
         }
 
         void CheckUpdate(bool asked)
@@ -67,12 +74,21 @@ namespace NoahPlay
                 {
                     if (!asked) Updater.Hurry.WaitOne(4000); // a abertura do app vem primeiro
                     info = Updater.CheckWithRetry(asked);
+                    if (!asked && info != null)
+                    {
+                        if (!info.Newer || Updater.Refused(info.Commit)) info = null;
+                        else Updater.Prepare(info, delegate { });
+                    }
                 }
                 catch (Exception ex) { failed = true; Log.Error("procurar versao nova", ex); }
                 Ui(delegate
                 {
                     updateChecking = false;
-                    if (info != null && (info.Newer || updateAskedNow)) { updateFound = info; AskWhenFree(); }
+                    if (info != null && !failed)
+                    {
+                        if (updateAskedNow) { updateFound = info; AskWhenFree(); }
+                        else UpdateAlone(info, UpdateQuietMs);
+                    }
                     else if (updateAskedNow)
                     {
                         Toast(failed ? "Não consegui procurar. Confira a internet." : "O Noah já está na última versão.");
@@ -84,22 +100,50 @@ namespace NoahPlay
             t.Start();
         }
 
-        // a pergunta espera a biblioteca ficar livre: nunca aparece por cima de um jogo
-        void AskWhenFree()
+        // Espera a biblioteca ficar livre: nada da atualizacao aparece por cima de um jogo.
+        // "go" devolve false para continuar esperando.
+        void WhenFree(Func<bool> go)
         {
             var wait = new System.Windows.Forms.Timer();
             wait.Interval = 300;
             wait.Tick += delegate
             {
                 if (splashActive || InSplashGuard() || launching != null || showHelp || exitConfirm || preparingTv ||
-                    settingsDialog != null || feedback != null || assist != null || NickEditing || !Focused) return;
-                wait.Dispose();
+                    feedback != null || assist != null || NickEditing || !Focused) return;
+                if (go()) wait.Dispose();
+            };
+            wait.Start();
+        }
+
+        void AskWhenFree()
+        {
+            WhenFree(delegate
+            {
                 updateAsking = true;
                 updateAskedMs = frameClock.Elapsed.TotalMilliseconds;
                 Sfx("aviso");
                 Invalidate();
-            };
-            wait.Start();
+                return true;
+            });
+        }
+
+        // Troca sem perguntar, depois de "quietMs" sem ninguem mexer.
+        void UpdateAlone(Updater.Info info, double quietMs)
+        {
+            WhenFree(delegate
+            {
+                if (updateGamePlayed || UpdateOnScreen || updateChecking) return true; // fica para a proxima abertura
+                if (frameClock.Elapsed.TotalMilliseconds - lastInputMs < quietMs) return false;
+                updateFound = info;
+                RunUpdate();
+                Invalidate();
+                return true;
+            });
+        }
+
+        void ToastWhenFree(string text)
+        {
+            WhenFree(delegate { Toast(text); Invalidate(); return true; });
         }
 
         void AnswerUpdate(bool yes)
@@ -125,8 +169,8 @@ namespace NoahPlay
                 try
                 {
                     Updater.Install(info, delegate(string step) { Ui(delegate { updateStep = step; }); });
-                    Ui(delegate { updateStep = "Abrindo a versão nova..."; TopMost = false; });
-                    if (!Updater.Restart()) error = "A versão nova não abriu. Voltei para a anterior.";
+                    Ui(delegate { updateStep = "Abrindo a versão nova..."; LeaveTop(); });
+                    if (!Updater.Restart(info.Commit)) error = "A versão nova não abriu. Voltei para a anterior.";
                 }
                 catch (Exception ex)
                 {
@@ -136,7 +180,7 @@ namespace NoahPlay
                 Ui(delegate
                 {
                     updateRunning = false;
-                    if (error.Length == 0) { Close(); return; }
+                    if (error.Length == 0) { ExitNow("a versao nova ja abriu"); return; }
                     RestoreMain();
                     Toast(error);
                     toastUntil = time + 8f;

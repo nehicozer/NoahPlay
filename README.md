@@ -5,9 +5,20 @@ interface própria, com capas, sons e suporte a controle.
 
 ## Como abrir
 
-- Abra `NoahPlay.exe` ou `Noah Play.bat`.
+- Instalado: pelo ícone **Noah Play** na Área de Trabalho ou no Menu Iniciar.
+- Pela pasta do código: `NoahPlay.exe` ou `Noah Play.bat`.
 - Para recompilar, use `compilar.bat`.
 - Mantenha a pasta `catalogo` junto do executável.
+
+## Instalar
+
+- `NoahPlay-Instalador.exe`, em [Releases](https://github.com/nehicozer/noahplay/releases/latest),
+  instala só para o seu usuário, sem pedir senha de administrador, em
+  `%LOCALAPPDATA%\Programs\Noah Play`.
+- Para remover: Configurações do Windows > Aplicativos > Noah Play. Perfil, favoritos e capas
+  ficam em `%APPDATA%\NoahPlay`, para o caso de instalar de novo.
+- Cada mudança que entra na `main` vira uma versão publicada: `.github/workflows/noah.yml`
+  compila, monta o instalador e o pacote, testa a instalação e a atualização e publica.
 
 ## Menu inicial
 
@@ -24,17 +35,19 @@ interface própria, com capas, sons e suporte a controle.
 
 ## Atualizar
 
-- Ao abrir, o Noah procura uma versão nova no GitHub e pergunta: **A** (ou Enter)
-  atualiza, **B** deixa para a próxima vez. **F8**, ou **LB** na ajuda, procura na hora.
-- Ele baixa o código, compila com o `compilar.bat`, confere e só então troca os arquivos.
+- Ao abrir, o Noah procura uma versão nova no GitHub, baixa por trás e se atualiza sozinho
+  quando ninguém está mexendo. Se um jogo abrir antes, troca na próxima abertura.
+- Sem internet, abre normalmente. **F8**, ou **LB** na ajuda, procura na hora e pergunta antes.
+- Ele baixa o pacote pronto, confere e só então troca os arquivos.
   Favoritos, capas e ajustes ficam em `%APPDATA%\NoahPlay` e não são tocados.
-- Se algo falhar ou a versão nova não abrir, a anterior volta sozinha.
-- Funciona na pasta baixada pelo GitHub (**Code > Download ZIP**). Em uma pasta com `.git`,
+- Se algo falhar ou a versão nova não abrir, a anterior volta sozinha, e aquela
+  versão não é tentada de novo sem você pedir.
+- Funciona instalado e na pasta baixada pelo GitHub (**Code > Download ZIP**). Em uma pasta com `.git`,
   a atualização fica desligada.
 
 ## Skins
 
-- **F3** abre a escolha de aparência.
+- **F3** abre a escolha de aparência, nas Configurações. Ao fechar, volta para onde você estava.
 - Noah Verde: aurora boreal sobre a serra e os pinheiros.
 - Noah Rosa: seda com ouro rosé.
 - Noah Oceano: fundo do mar, com luz do sol, arraia, peixes, algas e corais.
@@ -51,17 +64,37 @@ interface própria, com capas, sons e suporte a controle.
   "Noah Play" aparece no Moonlight. Se o Noah mudar de pasta, ele avisa para apertar F7 de novo.
 - Ao abrir o Noah, o Sunshine liga junto se estiver parado, e o Fire TV mostra um aviso:
   OK no controle remoto vai direto para o Noah Play no Moonlight.
-- Para o aviso, ligue antes a **Depuração ADB** no Fire TV (Configurações > Minha Fire TV >
+- **Direto pela TV:** o Noah Play aparece nos aplicativos do Fire TV. Abrir por ali já começa a
+  transmissão, com o Noah aberto ou fechado no PC. Se o PC estiver suspenso, a TV o acorda e espera
+  até um minuto (Wake-on-LAN precisa estar ligado na placa de rede).
+- **Pelo controle:** ligar um controle Bluetooth pareado com o Fire TV abre o Noah depois de 5
+  segundos, com opção de cancelar. Não faz nada durante uma transmissão. Desliga em Configurações >
+  Tela e TV > Abrir ao ligar o controle.
+- Para isso, ligue antes a **Depuração ADB** no Fire TV (Configurações > Minha Fire TV >
   Opções do desenvolvedor), aperte **F7** e, na TV, marque "Sempre permitir" e OK. O F7
-  instala na TV um aplicativo mínimo que só mostra esse aviso.
+  instala os aplicativos na TV; depois, o Noah os atualiza sozinho ao abrir.
 - Na primeira vez, o OK abre a tela inicial do Moonlight: escolha este PC, digite no Sunshine
   o PIN que ele pedir e abra Noah Play. Daí em diante o OK já começa a transmissão.
 - O aviso não aparece com a TV dormindo, durante uma transmissão ou quando o Noah é aberto
-  pela própria TV. Fire TV com Vega OS (como o Stick 4K Select) não aceita o aviso.
+  pela própria TV. Fire TV com Vega OS (como o Stick 4K Select) não aceita os aplicativos.
 - Fechar o Noah encerra a transmissão. Abrir de novo com ele aberto só traz a janela.
 - **F4** escolhe o monitor, a TV ou o projetor conectado.
+- Com Alt+Tab ou a tecla Windows, o Noah sai da frente para os outros programas.
 - O Noah adapta a interface à tela sem alterar a resolução do Windows ou os
   gráficos dos jogos.
+
+## Controle
+
+- Os botões só valem para o Noah quando é ele que está na tela. Com um jogo ou outro programa
+  na frente, só **Start + Y** (menu rápido) funciona.
+
+## Se algo der errado
+
+- `%APPDATA%\NoahPlay\log.txt` diz quando o Noah abriu, quando fechou e por quê: Sair,
+  Alt+F4, outro programa, Windows desligando ou queda. Erros também ficam lá.
+- O log pode ter nomes de jogos e pastas do PC. Leia antes de enviar para alguém.
+- Ajustes e biblioteca são gravados com uma cópia da versão anterior (`.bak`), usada se o
+  arquivo de ajustes estragar.
 
 ## Continuar jogando
 
@@ -126,6 +159,7 @@ instalar SDK, Visual Studio ou pacotes de terceiros.
 | `assets/` | Logo, ícone, manifesto e sons (embutidos no executável) |
 | `catalogo/` | Índice e capas dos jogos (`riot/` tem as capas da Riot) |
 | `servidor/` | Tabelas e permissões do servidor de feedback |
+| `ferramentas/instalador/` | Receita do instalador e teste de instalação e atualização |
 | `ferramentas/sons/` | Gerador dos sons (`gerar_sons.py --app` recria `assets/sons`) |
 | `ferramentas/tv/` | Fonte do aviso no Fire TV (`gerar_apk.sh` recria `assets/tv/noah-tv.apk`) |
 | `compilar.bat` | Script de compilação |

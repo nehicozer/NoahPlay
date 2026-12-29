@@ -132,7 +132,7 @@ namespace NoahPlay
             try
             {
                 byte[] body = File.ReadAllBytes(file);
-                ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
                 var req = (HttpWebRequest)WebRequest.Create(Server + "/rest/v1/feedback");
                 req.Method = "POST";
                 req.Timeout = Timeout;

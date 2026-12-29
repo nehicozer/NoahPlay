@@ -37,12 +37,10 @@ namespace NoahPlay
             Tv.OpenedFromTv = args != null && args.Length > 0 && args[0] == Tv.FromTvArg;
             try
             {
-                AppDomain.CurrentDomain.UnhandledException += delegate(object sender, UnhandledExceptionEventArgs ue)
-                {
-                    try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "noah-erro.txt"), DateTime.Now.ToString("s") + " " + ue.ExceptionObject + "\r\n"); } catch { }
-                };
+                Session.WatchErrors();
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
+                Session.Opened();
                 MainForm form = new MainForm();
                 // A barra de tarefas do Windows usa o Icon da janela principal.
                 // O executavel recebe noah.ico pelo parametro /win32icon em compilar.bat.
@@ -55,12 +53,14 @@ namespace NoahPlay
                 }
                 catch (Exception) { /* Mantem o icone padrao se nao houver recurso. */ }
                 form.ShowIcon = true;
-                Updater.ReportReady(form);
+                Updater.ReportReady(form, delegate { return form.Opening; });
                 Application.Run(form);
+                Session.Closed("a janela terminou sem aviso");
             }
             catch (Exception ex)
             {
-                try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "noah-erro.txt"), ex.ToString()); } catch { }
+                Session.Because("erro ao abrir: " + ex);
+                Session.Closed("");
                 if (Updater.Restarted) return 1; // a versao anterior percebe e volta sozinha
                 MessageBox.Show("Ocorreu um erro ao abrir o Noah Play:\n\n" + ex.Message, "Noah Play", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }

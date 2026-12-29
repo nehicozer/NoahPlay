@@ -14,7 +14,7 @@ namespace NoahPlay
 {
     public static partial class Scanner
     {
-        static readonly Regex BadExe = new Regex(@"(?i)(unins|crash|report|handler|setup|install|redist|vcredist|dxsetup|dxwebsetup|dotnet|prereq|easyanti|eac_|_eac|battleye|beclient|cefsharp|cef|helper|node|update|overlay|touch|qtwebengine|vc_redist|cleanup|repair|diagnostic|dump|conhost|obs64|benchmark|trial|showcase|autorun|activation|telemetry|gamelaunchhelper|subprocess|websocket|patcher|bugreport|wakeup|watchdog|elevation|injector|speech|touchup|crashpad|wget|toolbox|updater|7z|winrar|ccleaner)");
+        static readonly Regex BadExe = new Regex(@"(?i)(unins|crash|report|handler|setup|install|redist|vcredist|dxsetup|dxwebsetup|dotnet|prereq|easyanti|eac_|_eac|battleye|beclient|cefsharp|cef|helper|node|update|overlay|touch|qtwebengine|vc_redist|cleanup|repair|diagnostic|dump|conhost|obs64|benchmark|trial|showcase|autorun|activation|telemetry|gamelaunchhelper|subprocess|websocket|patcher|bugreport|wakeup|watchdog|elevation|injector|speech|touchup|crashpad|wget|toolbox|versionservice|updater|7z|winrar|ccleaner)");
 
         static readonly HashSet<string> SkipDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
             "redist","_commonredist","redistributable","redistributables","installer","installers","__installer",
@@ -95,11 +95,41 @@ namespace NoahPlay
                     if (name.IndexOf("plus", StringComparison.Ordinal) >= 0) score -= 35.0;
                     if (name.IndexOf("launcher", StringComparison.Ordinal) >= 0) score -= 8.0;
                     if (name.StartsWith("start_")) score -= 10.0;
+                    // jogo em Unity: o exe e pequeno, mas tem a pasta <nome>_Data ao lado
+                    if (Directory.Exists(Path.Combine(f.DirectoryName, Path.GetFileNameWithoutExtension(f.Name) + "_Data"))) score += 30.0;
                     if (score > bestScore) { bestScore = score; best = f; }
                 }
                 return best;
             }
             catch (Exception ex) { Log.Error("varredura: escolher executavel em " + root, ex); return null; }
+        }
+
+        // Na Unreal, o exe da raiz pode ser so um iniciador pequeno; o jogo de verdade e o
+        // <Projeto>\Binaries\Win64\<nome>-Shipping.exe, que tem outro nome (ex.: Kingsroad
+        // -> ProjectT-Win64-Shipping). Vigiar o iniciador faz o Noah nao reconhecer o jogo.
+        static string WatchNameFor(string root, string exe)
+        {
+            string picked = Path.GetFileNameWithoutExtension(exe ?? "");
+            try
+            {
+                var main = new FileInfo(exe);
+                if (!main.Exists || main.Length > 5 * 1048576) return picked;
+                FileInfo game = null;
+                foreach (string sub in Directory.GetDirectories(root))
+                {
+                    string bin = Path.Combine(sub, @"Binaries\Win64");
+                    if (!Directory.Exists(bin)) continue;
+                    foreach (string f in Directory.GetFiles(bin, "*-Shipping.exe"))
+                    {
+                        var fi = new FileInfo(f);
+                        if (BadExe.IsMatch(fi.Name) || fi.Length <= main.Length) continue;
+                        if (game == null || fi.Length > game.Length) game = fi;
+                    }
+                }
+                if (game != null) return Path.GetFileNameWithoutExtension(game.Name);
+            }
+            catch (Exception ex) { Log.Error("varredura: jogo da Unreal em " + root, ex); }
+            return picked;
         }
 
         static string CleanTitle(string folderName)
@@ -147,7 +177,7 @@ namespace NoahPlay
                     g.Dir = loc;
                     g.LaunchMode = 1;
                     g.Url = "com.epicgames.launcher://apps/" + ns + "%3A" + ci + "%3A" + an + "?action=launch&silent=true";
-                    g.Watch = Path.GetFileNameWithoutExtension(exe.Replace('/', '\\'));
+                    g.Watch = WatchNameFor(loc, full);
                     g.IconExe = full;
                     g.Note = "Epic Games";
                     g.DriveLabel = DriveLabelFor(loc);
@@ -590,6 +620,54 @@ namespace NoahPlay
 
         // ---------------- pastas soltas nos discos ----------------
 
+        // Jogo da EA ou da Ubisoft: endereco que faz a loja dele abrir o jogo, como o app do Xbox faz.
+        // Vazio = a loja nao conhece esta pasta (ou nao esta instalada) e o exe abre direto.
+        static string StoreUrl(string dir)
+        {
+            try
+            {
+                string data = Path.Combine(dir, @"__Installer\installerdata.xml");
+                if (File.Exists(data) && HasProtocol("origin2"))
+                {
+                    // o arquivo cita varias edicoes; a instalada e a que tem registro no Windows
+                    foreach (Match m in Regex.Matches(File.ReadAllText(data), @"<contentID>\s*(\d+)\s*</contentID>", RegexOptions.IgnoreCase))
+                        using (RegistryKey k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\Origin Games\" + m.Groups[1].Value))
+                            if (k != null) return "origin2://game/launch/?offerIds=" + m.Groups[1].Value;
+                }
+                if (!HasProtocol("uplay")) return "";
+                using (RegistryKey all = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs"))
+                {
+                    if (all == null) return "";
+                    foreach (string id in all.GetSubKeyNames())
+                        using (RegistryKey k = all.OpenSubKey(id))
+                        {
+                            string where = k != null ? k.GetValue("InstallDir") as string : null;
+                            if (string.IsNullOrEmpty(where)) continue;
+                            if (where.Replace('/', '\\').TrimEnd('\\').Equals(dir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return "uplay://launch/" + id + "/0";
+                        }
+                }
+            }
+            catch (Exception ex) { Log.Error("loja do jogo: " + dir, ex); }
+            return "";
+        }
+
+        static bool HasProtocol(string name)
+        {
+            using (RegistryKey k = Registry.ClassesRoot.OpenSubKey(name + @"\shell\open\command")) return k != null;
+        }
+
+        // Programas de loja instalados fora de "Arquivos de Programas" (ex.: F:\Launcher da Rockstar) nao sao jogos.
+        static readonly string[] StoreClients = {
+            "RockstarService.exe", "EpicGamesLauncher.exe", "Battle.net Launcher.exe", "GalaxyClient.exe", "steam.exe",
+            "UbisoftConnect.exe", "EADesktop.exe", "Origin.exe", "RiotClientServices.exe"
+        };
+
+        static bool IsStoreClientDir(string dir)
+        {
+            foreach (string exe in StoreClients) if (File.Exists(Path.Combine(dir, exe))) return true;
+            return false;
+        }
+
         static void ScanStandalone(List<Game> games)
         {
             var usedExe = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -638,9 +716,10 @@ namespace NoahPlay
                         bool inside = false;
                         foreach (var ud in usedDir) { if (nd.Equals(ud, StringComparison.OrdinalIgnoreCase) || nd.StartsWith(ud + "\\", StringComparison.OrdinalIgnoreCase)) { inside = true; break; } }
                         if (inside) continue;
+                        if (IsStoreClientDir(nd)) continue;
 
                         var fi = PickMainExe(gd, name, 4);
-                        if (fi == null) continue;
+                        if (fi == null || IsStoreClientDir(fi.DirectoryName)) continue;
                         if (usedExe.Contains(fi.FullName)) continue;
                         seenDirs.Add(nd);
 
@@ -654,7 +733,8 @@ namespace NoahPlay
                         g.Exe = fi.FullName;
                         g.Dir = fi.DirectoryName;
                         g.LaunchMode = 0;
-                        g.Watch = Path.GetFileNameWithoutExtension(fi.Name);
+                        g.Url = StoreUrl(nd);
+                        g.Watch = WatchNameFor(nd, fi.FullName);
                         g.IconExe = fi.FullName;
                         string banner = FindBannerArt(nd);
                         if (banner == "") banner = FindBannerArt(g.Dir);

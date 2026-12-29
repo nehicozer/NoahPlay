@@ -21,7 +21,7 @@ namespace NoahPlay
 
         void WarmCards()
         {
-            if (launching != null || assist != null || settingsDialog != null || feedback != null || viewGames.Count == 0) return;
+            if (launching != null || assist != null || feedback != null || viewGames.Count == 0) return;
             // no menu inicial, so depois da entrada e sem atrapalhar a saida
             if (HomeOnScreen && (homeLeaveAt >= 0f || homeOther != null || time - homeAt < EnterSeconds + 0.5f || panelT > 0f)) return;
             if (scrollY != scrollTarget) return;

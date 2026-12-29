@@ -130,6 +130,8 @@ namespace NoahPlay
             public double[] StageAt = new double[5];
             public IntPtr GameHwnd = IntPtr.Zero;
             public bool Presented;
+            public readonly LauncherTrack Launcher = new LauncherTrack();
+            public DateTime GameGoneAt = DateTime.MinValue; // so a thread que acompanha a abertura mexe
         }
 
         struct ProcEntry
@@ -190,11 +192,12 @@ namespace NoahPlay
         void CancelLaunch()
         {
             LaunchSession session = launchSession;
-            if (session == null || launching == null || launchPresented) return;
+            if (session == null || launching == null || (launchPresented && launchReady)) return;
             Game game = launching;
             session.Cancelled = true;
             launching = null;
             launchReady = false;
+            launchPresented = false;
             handoffWaiting = false;
             pendingGame = null;
             TopMost = true;
@@ -524,7 +527,7 @@ namespace NoahPlay
             s.Names = WatchNames(g);
             s.TrustedDirs = BuildTrustedDirs(g);
             string initiator = "";
-            if ((g.LaunchMode == 0 || g.LaunchMode == 2 || g.LaunchMode == 3) && !string.IsNullOrEmpty(g.Exe))
+            if (((g.LaunchMode == 0 && !g.ByStore) || g.LaunchMode == 2 || g.LaunchMode == 3) && !string.IsNullOrEmpty(g.Exe))
             {
                 string exe = g.Exe.Trim().Trim('"');
                 if (exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) initiator = Path.GetFileNameWithoutExtension(exe);
@@ -623,7 +626,9 @@ namespace NoahPlay
                 bool nameCand = ContainsName(s.CompanionNames, name);
                 bool titleCand = false;
                 List<WinInfo> pw;
-                if (wins != null && wins.TryGetValue(pid, out pw))
+                // o launcher do proprio jogo costuma ter o mesmo titulo (ex.: metal_slug_launcher): nao e o jogo
+                bool ownLauncher = s.GameWatchNames.Length > 0 && InitiatorLooksLikeLauncher(name);
+                if (!ownLauncher && wins != null && wins.TryGetValue(pid, out pw))
                 {
                     foreach (WinInfo w in pw)
                         if (TitleMatches(g.Title, w.Title)) { titleCand = true; break; }
@@ -677,6 +682,7 @@ namespace NoahPlay
             {
                 DateTime gone = DateTime.MinValue;
                 DateTime monStart = DateTime.UtcNow;
+                int frameTries = 0;
                 while ((DateTime.UtcNow - monStart).TotalHours < 10)
                 {
                     if (session.Cancelled) return;
@@ -710,10 +716,11 @@ namespace NoahPlay
                             {
                                 if (launchSession != session || launching != g || closeRequested != null) return;
                                 closingGame = false;
-                                TopMost = false;
+                                LeaveTop();
                                 Invalidate();
                             });
                         gone = DateTime.MinValue;
+                        try { FitGameWindow(g, session, ref frameTries); } catch { }
                         Thread.Sleep(1500);
                     }
                 }
@@ -735,6 +742,7 @@ namespace NoahPlay
         {
             if (g == null || launching != null) return;
             Sfx("abrir");
+            updateGamePlayed = true;
             LaunchSession session = BuildLaunchSession(g);
             foreach (ProcEntry pe in SnapshotProcesses()) session.Existing.Add(pe.Pid);
             session.Diag = new LaunchDiagnostics(g, session.Names, session.TrustedDirs, session.GameNames, session.InitiatorName);
@@ -782,6 +790,7 @@ namespace NoahPlay
                 " eLauncher=" + session.InitiatorIsLauncher + " clicarJogar=" + session.AllowAutoClick + " pularIniciador=" + session.SkipLauncher +
                 " nomesJogo=[" + string.Join(",", session.GameNames) + "] companheiros=[" + string.Join(",", session.CompanionNames) + "]" +
                 " pastasConfiaveis=[" + string.Join(" | ", session.TrustedDirs) + "]");
+            RememberVisibleWindows(session);
             // Deixa o Noah Play visivel durante a inicializacao. So sai da frente
             // quando o processo real do jogo aparecer e a janela dele estiver pronta.
             TopMost = true;
@@ -886,8 +895,8 @@ namespace NoahPlay
                     if (launchPresented)
                     {
                         if (s.Diag != null) s.Diag.LogLine("retorno ao jogo ja aberto: hwnd=0x" + h.ToInt64().ToString("X") + " em primeiro plano");
-                        TopMost = false;
-                        SendToBack();
+                        LeaveTop();
+                        GoBehind();
                         ClearBackdropCaches();
                         Invalidate();
                         s.Returning = false;
@@ -930,11 +939,14 @@ namespace NoahPlay
                 DateTime initGoneAt = DateTime.MinValue;
                 DateTime noneSeenAt = DateTime.MinValue;
                 int abort = 0;
+                double limit = 360;
                 while (true)
                 {
                     if (session.Cancelled) return;
                     double elapsed = Math.Max(0, (DateTime.UtcNow - start).TotalSeconds);
-                    if (elapsed >= 360) break;
+                    // login ou atualizacao no launcher nao gasta o tempo de espera do jogo
+                    if (session.Launcher.OnScreen) limit = Math.Max(limit, elapsed + 180);
+                    if (elapsed >= limit) break;
                     abort = PollLaunch(g, session, start, ref initGoneAt, ref noneSeenAt);
                     if (abort != 0) break;
                     bool presented;
@@ -952,7 +964,8 @@ namespace NoahPlay
                 {
                     if (session.Diag != null)
                         session.Diag.LogLine(abort == 1 ? "abortado: iniciador encerrou sem abrir o jogo"
-                            : abort == 2 ? "abortado: iniciador nao apareceu" : "tempo esgotado (360s) sem concluir a abertura");
+                            : abort == 2 ? "abortado: iniciador nao apareceu" : abort == 3 ? "abortado: o jogo e o launcher fecharam"
+                            : abort == 4 ? "abortado: o jogo fechou antes de ficar pronto" : "tempo esgotado sem concluir a abertura");
                     Ui(delegate
                     {
                         if (launchSession != session || launching != g || session.Cancelled) return;
@@ -964,10 +977,10 @@ namespace NoahPlay
                             handoffWaiting = false;
                             launchPresented = false;
                             launchSession = null;
-                            TopMost = false;
+                            LeaveTop();
                             return;
                         }
-                        LaunchNotDetected();
+                        LaunchNotDetected(abort == 4 ? "O jogo fechou antes de terminar de abrir. Noah Play continua pronto." : null);
                     });
                     return;
                 }
@@ -980,14 +993,15 @@ namespace NoahPlay
                 Ui(delegate
                 {
                     if (launchSession != session || session.Cancelled || launching != g) return;
-                    if (launchPresented) { launching = null; launchReady = false; handoffWaiting = false; launchSession = null; TopMost = false; }
-                    else LaunchNotDetected();
+                    if (launchPresented) { launching = null; launchReady = false; handoffWaiting = false; launchSession = null; LeaveTop(); }
+                    else LaunchNotDetected(null);
                 });
             }
         }
 
         // Uma passada da deteccao durante a abertura. Devolve 0 para continuar,
-        // 1 se o iniciador sumiu sem abrir o jogo e 2 se nada do iniciador apareceu.
+        // 1 se o iniciador sumiu sem abrir o jogo, 2 se nada do iniciador apareceu,
+        // 3 se o jogo e o launcher fecharam e 4 se o jogo abriu e fechou antes de ficar pronto.
         int PollLaunch(Game g, LaunchSession s, DateTime start, ref DateTime initGoneAt, ref DateTime noneSeenAt)
         {
             double elapsed = Math.Max(0, (DateTime.UtcNow - start).TotalSeconds);
@@ -1031,6 +1045,18 @@ namespace NoahPlay
                 initiatorCount = s.InitiatorPids.Count;
                 foreach (int p in s.InitiatorPids) if (alive.Contains(p)) { initiatorAlive = true; break; }
             }
+            // o auxiliar do Xbox pode continuar aberto depois que o jogo fecha: sozinho ele nao reabre nada
+            bool canReopen = initiatorAlive;
+            if (initiatorAlive && g.LaunchMode == 3)
+            {
+                canReopen = false;
+                foreach (ProcEntry pe in procs)
+                {
+                    if (string.Equals(pe.Name, "gamelaunchhelper", StringComparison.OrdinalIgnoreCase)) continue;
+                    lock (s) canReopen = s.InitiatorPids.Contains(pe.Pid);
+                    if (canReopen) break;
+                }
+            }
 
             // ---- etapa 1: iniciador aberto ----
             if (!localInitiator) ReachStage(s, 1, elapsed, s.Diag);
@@ -1048,10 +1074,13 @@ namespace NoahPlay
             lock (s) stage = s.Stage;
 
             // ---- etapa 3: janela do jogo respondendo ----
+            int gameAlive = 0;
+            bool gameHasWindow = false;
             if (stage >= 2)
             {
                 var live = new HashSet<int>();
                 foreach (int pid in (s.GamePids ?? new int[0])) if (IsSessionGameAlive(g, s, pid)) live.Add(pid);
+                gameAlive = live.Count;
                 WinInfo best = null;
                 long bestScore = -1;
                 foreach (WinInfo w in windows)
@@ -1063,6 +1092,7 @@ namespace NoahPlay
                     long score = (w.Iconic ? 0L : (1L << 50)) + (long)ww * hh;
                     if (best == null || score > bestScore) { best = w; bestScore = score; }
                 }
+                gameHasWindow = best != null;
                 if (best != null)
                 {
                     lock (s) s.GameHwnd = best.Hwnd;
@@ -1076,8 +1106,20 @@ namespace NoahPlay
             // ---- clique automatico em JOGAR, so na janela do proprio iniciador ----
             if (stage < 2) TryAutoClickLauncher(g, s, windows, DateTime.UtcNow);
 
+            // ---- launcher pedindo login, termos ou atualizacao ----
+            if (PollLauncher(g, s, procs, windows, gameAlive, gameHasWindow)) return 3;
+
+            // ---- desiste se o jogo chegou a abrir e fechou antes de ficar pronto ----
+            // a espera cobre jogos que fecham e reabrem sozinhos (pela loja ou por um atualizador)
+            if (stage >= 2 && gameAlive == 0 && !canReopen && !s.Launcher.Present && !s.Launcher.Expecting)
+            {
+                if (s.GameGoneAt == DateTime.MinValue) s.GameGoneAt = DateTime.UtcNow;
+                else if ((DateTime.UtcNow - s.GameGoneAt).TotalSeconds >= (g.LaunchMode == 3 ? GameGoneAbortXbox : LauncherGoneAbort)) return 4;
+            }
+            else s.GameGoneAt = DateTime.MinValue;
+
             // ---- desiste se o iniciador local sumiu sem abrir o jogo ----
-            if (localInitiator && stage < 2)
+            if (localInitiator && stage < 2 && !s.Launcher.Present && !s.Launcher.Expecting)
             {
                 DateTime now = DateTime.UtcNow;
                 if (initiatorCount > 0)
@@ -1222,7 +1264,7 @@ namespace NoahPlay
             IntPtr h = ChooseGameWindow(g, s);
             if (h == IntPtr.Zero) return;
             handoffWaiting = true;
-            if (TopMost) TopMost = false;
+            LeaveTop();
             bool ok = ForceForeground(h, s);
             if (s.Diag != null)
                 s.Diag.LogLine("handoff: hwnd=0x" + h.ToInt64().ToString("X") + " primeiroPlano=0x" + GetForegroundWindow().ToInt64().ToString("X") + " confirmado=" + ok);
@@ -1230,14 +1272,14 @@ namespace NoahPlay
             if (IsDisposed || launchSession != s || s.Cancelled || launching != g) return;
             double elapsed = Math.Max(0, (DateTime.UtcNow - launchStartedUtc).TotalSeconds);
             ReachStage(s, 4, elapsed, s.Diag);
-            SaveLaunchTimings(g, s);
+            if (!s.Launcher.WasShown) SaveLaunchTimings(g, s); // o tempo do login nao conta
             launchReady = true;
             launchPresented = true;
             handoffWaiting = false;
             closingGame = false;
-            TopMost = false;
+            LeaveTop();
             lock (s) s.Presented = true;
-            SendToBack();
+            GoBehind();
             ClearBackdropCaches();
             Invalidate();
         }
@@ -1254,16 +1296,11 @@ namespace NoahPlay
             }
             if (window == IntPtr.Zero)
             {
-                // ainda sem janela do jogo: tira o overlay da frente e deixa o jogo aparecer
-                launchPresented = true;
-                handoffWaiting = false;
-                TopMost = false;
-                SendToBack();
-                ClearBackdropCaches();
-                Invalidate();
+                // ainda sem janela do jogo: mostra o launcher ou deixa o jogo aparecer
+                StepAsideForLaunch();
                 return;
             }
-            if (TopMost) TopMost = false;
+            LeaveTop();
             launchPresented = true;
             handoffWaiting = false;
             bool ok = s != null && ForceForeground(window, s);
@@ -1271,12 +1308,12 @@ namespace NoahPlay
             {
                 try { if (IsIconic(window)) ShowWindow(window, ShowNormal); SetForegroundWindow(window); } catch { }
             }
-            SendToBack();
+            GoBehind();
             ClearBackdropCaches();
             Invalidate();
         }
 
-        void LaunchNotDetected()
+        void LaunchNotDetected(string message)
         {
             if (IsDisposed) return;
             Log.WriteLine("[Launch] nao detectado: " + (launching != null ? launching.Title : "?"));
@@ -1294,7 +1331,7 @@ namespace NoahPlay
             Activate();
             BringToFront();
             Invalidate();
-            Toast("O jogo não foi detectado. Noah Play continua pronto para outro jogo.");
+            Toast(message ?? "O jogo não foi detectado. Noah Play continua pronto para outro jogo.");
         }
 
         void RestoreAfterGame()
@@ -1380,7 +1417,7 @@ namespace NoahPlay
                 return Math.Min(120.0, t[stage]);
             int mode = g != null ? g.LaunchMode : 0;
             double[] def = mode == 3 ? new double[] { 1.5, 6.0, 12.0, 1.0 }
-                : (mode == 1 || mode == 2) ? new double[] { 0.6, 10.0, 10.0, 1.0 }
+                : (mode == 1 || mode == 2 || g != null && g.ByStore) ? new double[] { 0.6, 10.0, 10.0, 1.0 }
                 : new double[] { 0.4, 2.0, 6.0, 1.0 };
             return def[stage];
         }
@@ -1393,6 +1430,8 @@ namespace NoahPlay
             LaunchSession s = launchSession;
             int stage = 0;
             if (s != null) lock (s) { stage = s.Stage; if (stage > 4) stage = 4; }
+            string launcher = WaitingLauncher();
+            if (launcher.Length > 0) return "Esperando você no " + launcher;
             int pct = (int)Math.Round(LaunchProgress() * 100f);
             return LaunchStageNames[stage] + "  ·  " + pct + "%";
         }
@@ -1696,6 +1735,8 @@ namespace NoahPlay
                     foreach (WinInfo w in TopLevelWindows())
                     {
                         if (!w.Visible || string.IsNullOrEmpty(w.Title)) continue;
+                        // janelas que ja estavam abertas (navegador, conversas...) nao interessam e sao da pessoa
+                        if (existing.Contains(w.Pid)) continue;
                         string key = "pid=" + w.Pid + " hwnd=0x" + w.Hwnd.ToInt64().ToString("X") + " titulo=\"" + SafeLog(w.Title) +
                             "\" classe=\"" + SafeLog(w.Class) + "\" tamanho=" + (w.Right - w.Left) + "x" + (w.Bottom - w.Top) +
                             " pos=" + w.Left + "," + w.Top + (w.Iconic ? " minimizada" : "");
@@ -1705,7 +1746,7 @@ namespace NoahPlay
                         seenWindows[wk] = key;
                         string pname;
                         if (!namesByPid.TryGetValue(w.Pid, out pname)) pname = "?";
-                        LogLine("janela: " + key + " processo=" + pname + (existing.Contains(w.Pid) ? " (ja existia)" : ""));
+                        LogLine("janela: " + key + " processo=" + pname);
                     }
                 }
                 catch { }

@@ -100,12 +100,15 @@ namespace NoahPlay
 
         string LaunchSubtitle(Game game)
         {
+            string launcher = WaitingLauncher();
+            if (launcher.Length > 0) return "Termine o que ele está pedindo e o jogo abre em seguida.";
             string first;
             switch (game.LaunchMode)
             {
                 case 1: first = game.Source == "Steam" ? "A Steam vai abrir o jogo para você." : "O jogo vai iniciar em instantes."; break;
                 case 2: first = "O Riot Client vai abrir o jogo para você."; break;
                 case 3: first = "O jogo do Xbox vai iniciar em instantes."; break;
+                case 0: first = game.ByStore ? "O jogo vai abrir pelo " + LauncherOfFolder(game) + "." : "O jogo vai iniciar em instantes."; break;
                 default: first = "O jogo vai iniciar em instantes."; break;
             }
             return first + " O Noah Play volta sozinho quando você fechar o jogo.";

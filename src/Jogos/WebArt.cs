@@ -202,7 +202,7 @@ namespace NoahPlay
                 string miss = Path.Combine(Dir, Key(g) + ".miss");
                 if (File.Exists(art)) return false;
                 if (File.Exists(miss) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(miss)).TotalDays < 7) return false;
-                ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
 
                 // Para outros launchers, use o catalogo local ou uma capa escolhida.
                 // Evita enviar titulos locais a uma busca externa.

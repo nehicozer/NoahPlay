@@ -51,6 +51,7 @@ namespace NoahPlay
                 return "Steam · " + game.Exe;
             if (game.LaunchMode == 3) return "Xbox · " + game.Url;
             if (game.LaunchMode == 2) return "Riot Client · " + game.Exe;
+            if (game.ByStore) return LauncherOfFolder(game) + " · " + game.Exe;
             return game.Exe;
         }
 
