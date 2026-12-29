@@ -424,6 +424,8 @@ namespace NoahPlay
             using (var line = new LinearGradientBrush(new RectangleF(r.X - 2f, r.Y - 2f, r.Width + 4f, r.Height + 4f), A(Accent2, 90), A(Accent1, 215), 0f))
             using (var pen = new Pen(line, Math.Max(1f, 1.4f * u)))
             {
+                // fundo claro atras: uma base escura mantem a data legivel
+                using (var back = new SolidBrush(A(Look.PanelBottom, 175))) g.FillPath(back, path);
                 g.FillPath(fill, path);
                 g.DrawPath(pen, path);
             }

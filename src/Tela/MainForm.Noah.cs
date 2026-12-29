@@ -73,6 +73,7 @@ namespace NoahPlay
             Accent1 = Look.Primary;
             Accent2 = Accent3 = Look.Secondary;
             CardTop = Look.PanelTop; CardBot = Look.PanelBottom;
+            showTarget = null; showTo = null;
         }
 
         void ChooseSkin()

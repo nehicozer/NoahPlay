@@ -28,6 +28,7 @@ namespace NoahPlay
         Bitmap fullCache;       // cena completa opaca (fundo + biblioteca, sem estrelas)
         int sceneCacheW, sceneCacheH;
         string sceneKey = "";
+        int bgStamp = 0, sceneBgStamp = 0; // o fundo trocou sem a biblioteca trocar
         int sceneArtEpoch = 0;
         readonly List<int> sceneStars = new List<int>();   // estrelas visiveis nos espacos vazios
         readonly List<Color> sceneStarBg = new List<Color>(); // cor do fundo atras de cada estrela visivel
@@ -68,7 +69,7 @@ namespace NoahPlay
                 (pad.Connected ? 16 : 0) + (sunshineOn ? 32 : 0) + (launching != null ? 64 : 0) +
                 "|" + sw + "|" + minute + "|" + category + "|" + categories.Count + "|" + config.Favorites.Count +
                 "|" + (c != null ? c.Id : "") + "|" + (c != null && c.Favorite ? 1 : 0) + "|" +
-                (c != null ? c.PlayCount + ":" + c.LastPlayed : "") + "|" + sceneArtEpoch;
+                (c != null ? c.PlayCount + ":" + c.LastPlayed : "") + "|" + sceneArtEpoch + "|" + CardTop.ToArgb();
         }
 
         // redesenha a cena parada quando algo mudou (troca de jogo, categoria, rolagem, aviso...)
@@ -76,7 +77,8 @@ namespace NoahPlay
         {
             string key = SceneKey();
             int pw = Math.Max(1, (int)Math.Round(W)), ph = Math.Max(1, (int)Math.Round(H));
-            if (fullCache != null && sceneKey == key && sceneCacheW == pw && sceneCacheH == ph) return;
+            bool same = fullCache != null && sceneKey == key && sceneCacheW == pw && sceneCacheH == ph;
+            if (same && sceneBgStamp == bgStamp) return;
 
             if (sceneCache == null || sceneCacheW != pw || sceneCacheH != ph)
             {
@@ -97,7 +99,8 @@ namespace NoahPlay
                 ? Rectangle.FromLTRB((int)(l.Grid.X - FocusRoom) - 2, (int)(l.Detail.Y - FocusRoom), (int)(l.Detail.Right + 4f * U), (int)Math.Ceiling(l.Grid.Bottom + FocusRoom))
                 : new Rectangle(0, 0, pw, ph);
 
-            using (Graphics cg = Graphics.FromImage(sceneCache))
+            // so a luz do fundo mudou (skin Vitrine): a biblioteca ja desenhada serve
+            if (!same) using (Graphics cg = Graphics.FromImage(sceneCache))
             {
                 cg.SetClip(area);
                 cg.Clear(Color.FromArgb(0, 0, 0, 0));
@@ -120,6 +123,8 @@ namespace NoahPlay
                 }
             }
 
+            if (sceneBgStamp != bgStamp) area = new Rectangle(0, 0, pw, ph);
+            sceneBgStamp = bgStamp;
             // fundo (sem estrelas) + camada da biblioteca = cena opaca
             if (bgCache == null || bgCacheW != pw || bgCacheH != ph || bgCache.Width != pw || bgCache.Height != ph)
                 BuildBgCache(pw, ph);
@@ -233,6 +238,8 @@ namespace NoahPlay
         [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern IntPtr CreateSolidBrush(int colorRef);
         [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern bool Ellipse(IntPtr hdc, int left, int top, int right, int bottom);
 
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern IntPtr GetStockObject(int index);
+
         static int BlendStarChannel(int bg, int fg, float f)
         {
             int v = (int)(bg + (fg - bg) * f + 0.5f);
@@ -252,7 +259,10 @@ namespace NoahPlay
             IntPtr brush = CreateSolidBrush(colorRef);
             if (brush == IntPtr.Zero) return;
             IntPtr old = SelectObject(hdc, brush);
-            Ellipse(hdc, left, top, right, bottom);
+            // sem isto o Windows contorna cada pontinho com um risco preto, que aparece em fundo claro
+            IntPtr pen = SelectObject(hdc, GetStockObject(8 /* NULL_PEN */));
+            Ellipse(hdc, left, top, right + 1, bottom + 1);
+            SelectObject(hdc, pen);
             SelectObject(hdc, old);
             DeleteObject(brush);
         }

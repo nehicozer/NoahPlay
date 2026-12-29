@@ -1291,7 +1291,7 @@ namespace NoahPlay
             bool fading = splashFadeAt >= 0f && time - splashFadeAt < SplashFadeSeconds;
             bool toastOn = toastText.Length > 0 && time < toastUntil + 0.1f;
             bool backgroundGame = launchPresented && launching != null && !closingGame && !Focused;
-            bool otherBusy = splashActive || (launching != null && !backgroundGame) || Math.Abs(scrollTarget - scrollY) > 0.4f || fading || toastOn;
+            bool otherBusy = splashActive || (launching != null && !backgroundGame) || Math.Abs(scrollTarget - scrollY) > 0.4f || fading || toastOn || StepShowcase(dt, minimized || backgroundGame);
             bool busy = otherBusy;
             int want = (minimized || backgroundGame || (!Focused && !busy && !splashActive)) ? HiddenInterval : (busy ? ActiveInterval : (!Focused ? HiddenInterval : IdleInterval));
             if (timer.Interval != want) timer.Interval = want;
