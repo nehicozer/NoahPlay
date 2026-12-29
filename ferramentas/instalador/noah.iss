@@ -43,7 +43,22 @@ Name: "{autodesktop}\Noah Play"; Filename: "{app}\NoahPlay.exe"; WorkingDir: "{a
 [Run]
 Filename: "{app}\NoahPlay.exe"; Description: "{cm:LaunchProgram,Noah Play}"; Flags: nowait postinstall skipifsilent
 
+[UninstallRun]
+; tira o ajudante da Alexa do inicio do Windows e espera ele fechar
+Filename: "{app}\NoahPlay.exe"; Parameters: "--remover-voz"; RunOnceId: "Voz"
+
 [UninstallDelete]
 ; arquivos que chegaram depois, pelas atualizacoes
 Type: filesandordirs; Name: "{app}\.atualizacao"
 Type: filesandordirs; Name: "{app}\catalogo"
+
+[Code]
+{ o ajudante da Alexa usa o mesmo programa: fecha antes de trocar. O Noah abre outro sozinho }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+begin
+  if RegValueExists(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'NoahPlayVoz') then
+    Exec(ExpandConstant('{app}\NoahPlay.exe'), '--parar-voz', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := '';
+end;

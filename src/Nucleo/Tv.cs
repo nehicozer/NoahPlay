@@ -68,7 +68,7 @@ namespace NoahPlay
             if (open != null) { open.Close(); open = null; }
         }
 
-        static bool IsOpen()
+        internal static bool IsOpen()
         {
             try { Mutex.OpenExisting(OpenName).Close(); return true; }
             catch (WaitHandleCannotBeOpenedException) { return false; }

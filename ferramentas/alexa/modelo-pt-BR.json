@@ -1,0 +1,798 @@
+{
+ "interactionModel": {
+  "languageModel": {
+   "invocationName": "noah play",
+   "intents": [
+    {
+     "name": "AbrirJogoIntent",
+     "slots": [
+      {
+       "name": "jogo",
+       "type": "NOAH_JOGO"
+      }
+     ],
+     "samples": [
+      "{jogo}",
+      "abrir {jogo}",
+      "abrir o {jogo}",
+      "abrir a {jogo}",
+      "abre {jogo}",
+      "abre o {jogo}",
+      "abre a {jogo}",
+      "abra {jogo}",
+      "abra o {jogo}",
+      "abra a {jogo}",
+      "jogar {jogo}",
+      "jogar o {jogo}",
+      "quero jogar {jogo}",
+      "quero jogar o {jogo}",
+      "iniciar {jogo}",
+      "iniciar o {jogo}",
+      "inicia o {jogo}",
+      "abrir o jogo {jogo}",
+      "abre o jogo {jogo}",
+      "bota o {jogo}",
+      "coloca o {jogo}",
+      "vamos jogar {jogo}"
+     ]
+    },
+    {
+     "name": "CodigoIntent",
+     "slots": [
+      {
+       "name": "codigo",
+       "type": "AMAZON.NUMBER"
+      }
+     ],
+     "samples": [
+      "código {codigo}",
+      "o código é {codigo}",
+      "meu código é {codigo}",
+      "conectar {codigo}",
+      "conectar código {codigo}",
+      "conectar com o código {codigo}",
+      "ligar com o código {codigo}",
+      "usar o código {codigo}"
+     ]
+    },
+    {
+     "name": "MelhorarImagemIntent",
+     "slots": [],
+     "samples": [
+      "melhorar a imagem",
+      "melhora a imagem",
+      "melhorar a resolução",
+      "melhora a resolução",
+      "melhorar a qualidade",
+      "deixar a imagem melhor",
+      "a imagem está borrada",
+      "a imagem está ruim",
+      "aumentar a resolução"
+     ]
+    },
+    {
+     "name": "AMAZON.HelpIntent",
+     "samples": []
+    },
+    {
+     "name": "AMAZON.StopIntent",
+     "samples": []
+    },
+    {
+     "name": "AMAZON.CancelIntent",
+     "samples": []
+    },
+    {
+     "name": "AMAZON.NavigateHomeIntent",
+     "samples": []
+    },
+    {
+     "name": "AMAZON.FallbackIntent",
+     "samples": []
+    }
+   ],
+   "types": [
+    {
+     "name": "NOAH_JOGO",
+     "values": [
+      {
+       "name": {
+        "value": "33 Immortals"
+       }
+      },
+      {
+       "name": {
+        "value": "9 Kings"
+       }
+      },
+      {
+       "name": {
+        "value": "A Game About Digging A Hole Together"
+       }
+      },
+      {
+       "name": {
+        "value": "Abiotic Factor"
+       }
+      },
+      {
+       "name": {
+        "value": "Absolum"
+       }
+      },
+      {
+       "name": {
+        "value": "Abyssus"
+       }
+      },
+      {
+       "name": {
+        "value": "Aerial_Knight's DropShot"
+       }
+      },
+      {
+       "name": {
+        "value": "Age of Empires Definitive Edition"
+       }
+      },
+      {
+       "name": {
+        "value": "Age of Empires II Definitive Edition"
+       }
+      },
+      {
+       "name": {
+        "value": "Age of Empires III Definitive Edition"
+       }
+      },
+      {
+       "name": {
+        "value": "Age of Empires IV Anniversary Edition"
+       }
+      },
+      {
+       "name": {
+        "value": "Age of Mythology Retold"
+       }
+      },
+      {
+       "name": {
+        "value": "AION 2"
+       }
+      },
+      {
+       "name": {
+        "value": "Albion Online"
+       }
+      },
+      {
+       "name": {
+        "value": "Among Us"
+       }
+      },
+      {
+       "name": {
+        "value": "An Elder Scrolls Legend Battlespire"
+       }
+      },
+      {
+       "name": {
+        "value": "Aniimo"
+       }
+      },
+      {
+       "name": {
+        "value": "Anno 1800"
+       }
+      },
+      {
+       "name": {
+        "value": "ANNO Mutationem"
+       }
+      },
+      {
+       "name": {
+        "value": "Apex Legends"
+       }
+      },
+      {
+       "name": {
+        "value": "Aphelion"
+       }
+      },
+      {
+       "name": {
+        "value": "Ara History Untold Anniversary Edition"
+       }
+      },
+      {
+       "name": {
+        "value": "ARC Raiders"
+       }
+      },
+      {
+       "name": {
+        "value": "ARK Survival Ascended"
+       }
+      },
+      {
+       "name": {
+        "value": "ARK Ultimate Survivor Edition"
+       }
+      },
+      {
+       "name": {
+        "value": "Arkheron Game Preview"
+       }
+      },
+      {
+       "name": {
+        "value": "Arknights Endfield"
+       }
+      },
+      {
+       "name": {
+        "value": "Arx Fatalis"
+       }
+      },
+      {
+       "name": {
+        "value": "Asphalt Legends"
+       }
+      },
+      {
+       "name": {
+        "value": "Assassin's Creed Mirage"
+       }
+      },
+      {
+       "name": {
+        "value": "Assassin's Creed Valhalla"
+       }
+      },
+      {
+       "name": {
+        "value": "Avatar Frontiers of Pandora"
+       }
+      },
+      {
+       "name": {
+        "value": "Avowed"
+       }
+      },
+      {
+       "name": {
+        "value": "Baldur's Gate 3"
+       }
+      },
+      {
+       "name": {
+        "value": "Battlefield 6"
+       }
+      },
+      {
+       "name": {
+        "value": "BeamNG.drive"
+       }
+      },
+      {
+       "name": {
+        "value": "Black Desert"
+       }
+      },
+      {
+       "name": {
+        "value": "Bloons TD 6"
+       }
+      },
+      {
+       "name": {
+        "value": "Call of Duty"
+       }
+      },
+      {
+       "name": {
+        "value": "Call of Duty Black Ops 6 - Launcher"
+       }
+      },
+      {
+       "name": {
+        "value": "Call of Duty Modern Warfare II"
+       }
+      },
+      {
+       "name": {
+        "value": "Call of Duty Modern Warfare III"
+       }
+      },
+      {
+       "name": {
+        "value": "Counter-Strike 2"
+       }
+      },
+      {
+       "name": {
+        "value": "Crash Bandicoot N. Sane Trilogy"
+       }
+      },
+      {
+       "name": {
+        "value": "CS 2"
+       }
+      },
+      {
+       "name": {
+        "value": "Cyberpunk 2077"
+       }
+      },
+      {
+       "name": {
+        "value": "Dead by Daylight"
+       }
+      },
+      {
+       "name": {
+        "value": "Deadlock"
+       }
+      },
+      {
+       "name": {
+        "value": "Delta Force"
+       }
+      },
+      {
+       "name": {
+        "value": "Disney Speedstorm"
+       }
+      },
+      {
+       "name": {
+        "value": "Doki Doki Literature Club Plus"
+       }
+      },
+      {
+       "name": {
+        "value": "Don't Starve Together"
+       }
+      },
+      {
+       "name": {
+        "value": "Dota 2"
+       }
+      },
+      {
+       "name": {
+        "value": "Drunken Goddess Reflux"
+       }
+      },
+      {
+       "name": {
+        "value": "EA SPORTS FC 26"
+       }
+      },
+      {
+       "name": {
+        "value": "EA SPORTS FC 27"
+       }
+      },
+      {
+       "name": {
+        "value": "ELDEN RING"
+       }
+      },
+      {
+       "name": {
+        "value": "Escape the Backrooms"
+       }
+      },
+      {
+       "name": {
+        "value": "Euro Truck Simulator 2"
+       }
+      },
+      {
+       "name": {
+        "value": "EXODUS Demo"
+       }
+      },
+      {
+       "name": {
+        "value": "Fall Guys"
+       }
+      },
+      {
+       "name": {
+        "value": "Fallout 4"
+       }
+      },
+      {
+       "name": {
+        "value": "Farming Simulator 22"
+       }
+      },
+      {
+       "name": {
+        "value": "FC 26"
+       }
+      },
+      {
+       "name": {
+        "value": "FIFA"
+       }
+      },
+      {
+       "name": {
+        "value": "FINAL FANTASY VII REBIRTH"
+       }
+      },
+      {
+       "name": {
+        "value": "FINAL FANTASY VII REMAKE INTERGRADE"
+       }
+      },
+      {
+       "name": {
+        "value": "Fortnite"
+       }
+      },
+      {
+       "name": {
+        "value": "Forza"
+       }
+      },
+      {
+       "name": {
+        "value": "Forza Horizon 6"
+       }
+      },
+      {
+       "name": {
+        "value": "Freestyle Football 2"
+       }
+      },
+      {
+       "name": {
+        "value": "Garry's Mod"
+       }
+      },
+      {
+       "name": {
+        "value": "Gears of War E-Day"
+       }
+      },
+      {
+       "name": {
+        "value": "Genshin Impact"
+       }
+      },
+      {
+       "name": {
+        "value": "Geometry Dash"
+       }
+      },
+      {
+       "name": {
+        "value": "Grand Theft Auto V Enhanced"
+       }
+      },
+      {
+       "name": {
+        "value": "Grand Theft Auto V Legacy"
+       }
+      },
+      {
+       "name": {
+        "value": "Graveyard Keeper"
+       }
+      },
+      {
+       "name": {
+        "value": "GTA 5"
+       }
+      },
+      {
+       "name": {
+        "value": "Hearts of Iron IV"
+       }
+      },
+      {
+       "name": {
+        "value": "HELLDIVERS 2"
+       }
+      },
+      {
+       "name": {
+        "value": "Hogwarts Legacy"
+       }
+      },
+      {
+       "name": {
+        "value": "Hollow Knight Silksong"
+       }
+      },
+      {
+       "name": {
+        "value": "Honkai Star Rail"
+       }
+      },
+      {
+       "name": {
+        "value": "Icarus"
+       }
+      },
+      {
+       "name": {
+        "value": "League of Legends"
+       }
+      },
+      {
+       "name": {
+        "value": "Left 4 Dead 2"
+       }
+      },
+      {
+       "name": {
+        "value": "Limbus Company"
+       }
+      },
+      {
+       "name": {
+        "value": "Magic The Gathering Arena"
+       }
+      },
+      {
+       "name": {
+        "value": "Marvel Rivals"
+       }
+      },
+      {
+       "name": {
+        "value": "Minecraft"
+       }
+      },
+      {
+       "name": {
+        "value": "Mortal Kombat 1"
+       }
+      },
+      {
+       "name": {
+        "value": "My Time at Sandrock"
+       }
+      },
+      {
+       "name": {
+        "value": "NARAKA BLADEPOINT"
+       }
+      },
+      {
+       "name": {
+        "value": "No More Room in Hell 2"
+       }
+      },
+      {
+       "name": {
+        "value": "Once Human"
+       }
+      },
+      {
+       "name": {
+        "value": "ONE PIECE World Seeker"
+       }
+      },
+      {
+       "name": {
+        "value": "Ori And The Will Of The Wisps"
+       }
+      },
+      {
+       "name": {
+        "value": "Overwatch"
+       }
+      },
+      {
+       "name": {
+        "value": "Palworld"
+       }
+      },
+      {
+       "name": {
+        "value": "Path of Exile 2"
+       }
+      },
+      {
+       "name": {
+        "value": "PEAK"
+       }
+      },
+      {
+       "name": {
+        "value": "Phasmophobia Game Preview"
+       }
+      },
+      {
+       "name": {
+        "value": "Plants vs Zombies Garden Warfare"
+       }
+      },
+      {
+       "name": {
+        "value": "Plants vs. Zombies"
+       }
+      },
+      {
+       "name": {
+        "value": "PlateUp"
+       }
+      },
+      {
+       "name": {
+        "value": "Project Zomboid"
+       }
+      },
+      {
+       "name": {
+        "value": "PUBG BATTLEGROUNDS"
+       }
+      },
+      {
+       "name": {
+        "value": "R.E.P.O."
+       }
+      },
+      {
+       "name": {
+        "value": "Ready or Not"
+       }
+      },
+      {
+       "name": {
+        "value": "Red Dead 2"
+       }
+      },
+      {
+       "name": {
+        "value": "Red Dead Redemption 2"
+       }
+      },
+      {
+       "name": {
+        "value": "ROB RUN"
+       }
+      },
+      {
+       "name": {
+        "value": "Roblox"
+       }
+      },
+      {
+       "name": {
+        "value": "Rocket League"
+       }
+      },
+      {
+       "name": {
+        "value": "Rust"
+       }
+      },
+      {
+       "name": {
+        "value": "RV There Yet"
+       }
+      },
+      {
+       "name": {
+        "value": "Schedule I Game Preview"
+       }
+      },
+      {
+       "name": {
+        "value": "Sid Meier's Civilization VI"
+       }
+      },
+      {
+       "name": {
+        "value": "Slay the Spire 2"
+       }
+      },
+      {
+       "name": {
+        "value": "Stardew Valley"
+       }
+      },
+      {
+       "name": {
+        "value": "Team Fortress 2"
+       }
+      },
+      {
+       "name": {
+        "value": "Terraria"
+       }
+      },
+      {
+       "name": {
+        "value": "The Binding of Isaac Rebirth"
+       }
+      },
+      {
+       "name": {
+        "value": "The Outer Worlds Spacers Choice Edition W10"
+       }
+      },
+      {
+       "name": {
+        "value": "The Sims 4"
+       }
+      },
+      {
+       "name": {
+        "value": "The Witcher 3 Wild Hunt Remastered"
+       }
+      },
+      {
+       "name": {
+        "value": "Titanfall2"
+       }
+      },
+      {
+       "name": {
+        "value": "tModLoader"
+       }
+      },
+      {
+       "name": {
+        "value": "Tom Clancy's Rainbow Six Siege"
+       }
+      },
+      {
+       "name": {
+        "value": "VALORANT"
+       }
+      },
+      {
+       "name": {
+        "value": "VRChat"
+       }
+      },
+      {
+       "name": {
+        "value": "Wallpaper Engine"
+       }
+      },
+      {
+       "name": {
+        "value": "War Thunder"
+       }
+      },
+      {
+       "name": {
+        "value": "Warframe"
+       }
+      },
+      {
+       "name": {
+        "value": "Warhammer 40 000 Space Marine 2"
+       }
+      },
+      {
+       "name": {
+        "value": "Winds Of Arcana Ruination"
+       }
+      },
+      {
+       "name": {
+        "value": "Wuthering Waves"
+       }
+      },
+      {
+       "name": {
+        "value": "Zenless Zone Zero"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

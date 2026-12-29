@@ -58,6 +58,18 @@ interface própria, com capas, sons e suporte a controle.
 - Preferências antigas de skins removidas passam a usar a escolha aleatória.
 - A logo (com as capas passando por dentro) é a mesma em todas as skins.
 
+## Voz pela Alexa
+
+- Configurações > Tela e TV > **Voz pela Alexa** mostra um código de 6 números, que vale 10 minutos.
+  Diga "Alexa, abrir Noah Play" e depois "código" e os números. É só uma vez.
+- Depois: "Alexa, peça ao Noah Play para abrir o FC 26", ou "Alexa, abrir Noah Play" e o nome do jogo.
+- Um ajudante sem janela (`NoahPlay.exe --ouvir`) começa com o Windows e pergunta ao servidor a cada
+  3 segundos se há um pedido. Nada entra no PC pela internet. O PC precisa estar ligado e acordado.
+- Com o Fire TV preparado pelo F7, o pedido abre a transmissão na TV; sem ele, abre no PC.
+- Desligar na mesma opção tira o ajudante do Windows e apaga a ligação no servidor.
+- Skill em modo de teste, na conta de desenvolvedor da Amazon: frases em `ferramentas/alexa`
+  (`gerar_modelo.py`), servidor em `servidor/alexa` e `servidor/002_voz.sql`.
+
 ## Telas
 
 - **F7** prepara o PC para a TV, uma vez só: o Sunshine passa a ligar com o Windows e

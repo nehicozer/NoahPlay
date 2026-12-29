@@ -130,6 +130,7 @@ namespace NoahPlay
                     if (!shown) { shown = !opening(); return; }
                     t.Dispose();
                     proven = true;
+                    Voz.StartHelper();
                     try { using (var e = EventWaitHandle.OpenExisting(ReadyName)) e.Set(); }
                     catch (Exception ex) { Log.Error("avisar que a versao nova abriu", ex); }
                     ShowVersionInWindows();
@@ -485,6 +486,7 @@ namespace NoahPlay
                 Refuse(commit); // antes de voltar: nem uma queda no meio faz tentar de novo
                 Session.Mark();
                 Rollback();
+                Voz.StartHelper();
                 return false;
             }
         }
