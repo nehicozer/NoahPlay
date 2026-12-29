@@ -244,7 +244,7 @@ namespace NoahPlay
             if (f < 0f) f = 0f;
             if (f > 1f) f = 1f;
             // COLORREF = 0x00BBGGRR
-            return BlendStarChannel(bg.R, 214, f) | (BlendStarChannel(bg.G, 228, f) << 8) | (BlendStarChannel(bg.B, 255, f) << 16);
+            return BlendStarChannel(bg.R, Look.Dust.R, f) | (BlendStarChannel(bg.G, Look.Dust.G, f) << 8) | (BlendStarChannel(bg.B, Look.Dust.B, f) << 16);
         }
 
         static void FillGdiEllipse(IntPtr hdc, int left, int top, int right, int bottom, int colorRef)
@@ -316,7 +316,7 @@ namespace NoahPlay
                     Star s = stars[sceneStars[k]];
                     float a = s.A * (0.5f + 0.5f * (float)Math.Sin(time * s.Sp + s.Ph));
                     if (a <= 3f) continue;
-                    sb.Color = Color.FromArgb((int)a, 214, 228, 255);
+                    sb.Color = A(Look.Dust, (int)a);
                     float r = s.R * u;
                     g.FillEllipse(sb, s.X * w - r, s.Y * h - r, r * 2f, r * 2f);
                 }
