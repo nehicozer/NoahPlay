@@ -57,6 +57,7 @@ namespace NoahPlay
         System.Windows.Forms.Timer padTimer;
         Pad pad;
         bool padWasConnected = false;
+        int batteryShown = -1;
         bool sunshineOn = false;
         float scrollY = 0, scrollTarget = 0;
         float time = 0;
@@ -1395,7 +1396,13 @@ namespace NoahPlay
                 if (pad.Connected != padWasConnected)
                 {
                     padWasConnected = pad.Connected;
+                    Battery.Watch(padWasConnected);
                     if (padWasConnected) Toast("Controle conectado");
+                    Invalidate();
+                }
+                if (Battery.Percent != batteryShown)
+                {
+                    batteryShown = Battery.Percent;
                     Invalidate();
                 }
                 if (edges.Count > 0)

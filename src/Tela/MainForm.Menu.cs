@@ -705,7 +705,7 @@ namespace NoahPlay
             Rectangle wall = WallRect();
             var area = new Rectangle(wall.X, 0, wall.Width, (int)(124f * U));
             if (!area.IntersectsWith(clip)) return;
-            string key = area + "|" + DateTime.Now.ToString("ddHHmm") + "|" + config.Nick + "|" + config.Avatar + "|" + Accent1.ToArgb();
+            string key = area + "|" + DateTime.Now.ToString("ddHHmm") + "|" + config.Nick + "|" + config.Avatar + "|" + Accent1.ToArgb() + "|" + batteryShown;
             if (homeTop == null || key != homeTopKey)
             {
                 DisposeCanvas(ref homeTop);
@@ -716,6 +716,8 @@ namespace NoahPlay
                     HomeQuality(g);
                     float left = DrawClock(g, area.Width - 56f * U, 40f * U);
                     homePlateRect = DrawProfilePlate(g, left - 28f * U, 40f * U, true);
+                    if (pad.Connected && batteryShown >= 0)
+                        DrawBatteryChip(g, F("Segoe UI", 12.5f * U, FontStyle.Bold), homePlateRect.X - 28f * U, 56f * U, 30f * U);
                     homePlateRect.Offset(area.X, area.Y);
                 }
             }

@@ -377,7 +377,8 @@ namespace NoahPlay
                 Color dot = dm.Known ? (dm.IsSsd ? Accent1 : Warn) : Color.FromArgb(140, 152, 192);
                 HeaderChip(g, dm.ChipText(), dot, false, font, limit, y, upperY, h, ref right, ref left);
             }
-            HeaderChip(g, pad.Connected ? "Controle conectado" : "Controle: teclado", pad.Connected ? Good : Color.FromArgb(140, 152, 192), false, font, limit, y, upperY, h, ref right, ref left);
+            if (pad.Connected && batteryShown >= 0) BatteryHeaderChip(g, font, limit, y, upperY, h, ref right, ref left);
+            else HeaderChip(g, pad.Connected ? "Controle conectado" : "Controle: teclado", pad.Connected ? Good : Color.FromArgb(140, 152, 192), false, font, limit, y, upperY, h, ref right, ref left);
             HeaderChip(g, sunshineOn ? "Sunshine ligado" : "Sunshine desligado", sunshineOn ? Good : Warn, !sunshineOn, font, limit, y, upperY, h, ref right, ref left);
             if (scanning && viewGames.Count > 0)
             {
@@ -392,6 +393,47 @@ namespace NoahPlay
             float need = ChipWidth(g, text, font, true);
             if (right - need >= limit) right = DrawChip(g, text, dot, right, y, h, accent);
             else if (upperRight - need >= limit) upperRight = DrawChip(g, text, dot, upperRight, upperY, h, accent);
+        }
+
+        // ================= bateria do controle =================
+
+        const float BatteryIconW = 30f;
+
+        string BatteryText() { return "Controle " + batteryShown + "%"; }
+
+        float BatteryChipWidth(Graphics g, Font font)
+        {
+            return ChipWidth(g, BatteryText(), font, false) + (BatteryIconW + 8f) * U;
+        }
+
+        void BatteryHeaderChip(Graphics g, Font font, float limit, float y, float upperY, float h, ref float right, ref float upperRight)
+        {
+            float need = BatteryChipWidth(g, font);
+            if (right - need >= limit) right = DrawBatteryChip(g, font, right, y, h);
+            else if (upperRight - need >= limit) upperRight = DrawBatteryChip(g, font, upperRight, upperY, h);
+        }
+
+        // pilula com o desenho da pilha cheia na proporcao da carga e o numero ao lado
+        float DrawBatteryChip(Graphics g, Font font, float right, float y, float h)
+        {
+            float u = U, w = BatteryChipWidth(g, font);
+            bool low = batteryShown <= 20;
+            var r = new RectangleF(right - w, y, w, h);
+            using (var path = Round(r, h / 2f))
+            {
+                using (var fill = new SolidBrush(A(Look.PanelBottom, 185))) g.FillPath(fill, path);
+                using (var pen = new Pen(low ? A(Warn, 150) : Color.FromArgb(42, 255, 255, 255), Math.Max(1f, 1.1f * u))) g.DrawPath(pen, path);
+            }
+            var body = new RectangleF(r.X + 14f * u, y + h / 2f - 7f * u, (BatteryIconW - 3f) * u, 14f * u);
+            using (var path = Round(body, 3.5f * u))
+            using (var pen = new Pen(Color.FromArgb(215, 226, 234, 255), Math.Max(1f, 1.4f * u))) g.DrawPath(pen, path);
+            FillRound(g, new RectangleF(body.Right + 1f * u, y + h / 2f - 3f * u, 2.5f * u, 6f * u), 1f * u, Color.FromArgb(215, 226, 234, 255));
+            float room = body.Width - 5f * u;
+            FillRound(g, new RectangleF(body.X + 2.5f * u, body.Y + 2.5f * u, Math.Max(2f * u, room * batteryShown / 100f), body.Height - 5f * u), 1.5f * u, low ? Warn : Good);
+            float x = body.Right + 12f * u;
+            DrawText(g, BatteryText(), font, Color.FromArgb(224, 206, 216, 242),
+                new RectangleF(x, y, TextW(g, BatteryText(), font) + 4f * u, h), StringAlignment.Near, StringAlignment.Center, true);
+            return r.X - 9f * u;
         }
 
         int clockMinute = -1;
