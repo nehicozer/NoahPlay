@@ -335,6 +335,7 @@ namespace NoahPlay
             TryRun("Epic", delegate { ScanEpic(games); });
             TryRun("GOG", delegate { ScanGog(games); });
             TryRun("Xbox", delegate { ScanXbox(games); });
+            TryRun("Microsoft Store", delegate { ScanStorePackages(games); });
             TryRun("pastas soltas", delegate { ScanStandalone(games); });
             TryRun("atalhos do usuario", delegate { ScanCustom(games); });
             // remove ids repetidos

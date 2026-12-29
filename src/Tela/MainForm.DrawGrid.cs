@@ -360,6 +360,8 @@ namespace NoahPlay
             KeyHint[] hints;
             if (exitConfirm)
                 hints = new KeyHint[] { new KeyHint("A", "Enter", "Fechar"), new KeyHint("B", "Esc", "Cancelar") };
+            else if (ManualOpen)
+                hints = ManualHints();
             else if (showHelp)
                 hints = new KeyHint[] { new KeyHint("RB", "F9", "Dar sua opinião"), new KeyHint("LB", "F8", "Procurar atualização"), new KeyHint("B", "Esc", "Fechar ajuda") };
             else

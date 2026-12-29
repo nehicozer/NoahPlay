@@ -36,6 +36,7 @@ namespace NoahPlay
             if (guard) splashGuardUntil = DateTime.Now.AddMilliseconds(500);
             lastMouseMove = time;
             if (config.HomeMenu && launching == null) OpenHome();
+            if (!config.ManualSeen && launching == null) OpenManual(); // primeira abertura
             if (!Tv.OpenedFromTv && Tv.ShortcutIsOld()) { Toast("O atalho da TV ficou na pasta antiga do Noah. Aperte F7 uma vez para acertar."); toastUntil = time + 9f; }
             Invalidate();
         }

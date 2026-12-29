@@ -232,7 +232,7 @@ namespace NoahPlay
                 case Pad.Btn.Down: SelectItem(items[(at + 1) % items.Count], true); break;
                 case Pad.Btn.A: PressItem(); break;
                 case Pad.Btn.B: case Pad.Btn.Back: exitConfirm = true; Sfx("aviso"); break;
-                case Pad.Btn.Start: sunshineOn = DetectSunshine(); showHelp = true; Sfx("confirmar"); break;
+                case Pad.Btn.Start: sunshineOn = DetectSunshine(); manualPage = -1; showHelp = true; Sfx("confirmar"); break;
             }
         }
 
