@@ -1,11 +1,13 @@
 // ============================================================
 //  NOAH PLAY - aviso no Fire TV
 //  Ao abrir o Noah, a TV mostra um aviso: OK no controle remoto vai
-//  direto para o Moonlight.
+//  direto para o Moonlight. O Noah tambem fica na tela inicial da TV: abrir
+//  por la comeca a transmissao e acorda o PC suspenso, sem ninguem ir ate ele.
 //
 //  O PC fala com o aparelho pela Depuracao ADB, que a pessoa liga nas
-//  opcoes do desenvolvedor e autoriza uma vez na TV (F7). O aviso e um
-//  aplicativo minimo que o F7 instala (fonte em ferramentas/tv).
+//  opcoes do desenvolvedor e autoriza uma vez na TV (F7). Os dois
+//  aplicativos da TV (fonte em ferramentas/tv) vao dentro do Noah: o F7
+//  instala, e depois cada abertura do Noah troca os que estiverem velhos.
 // ============================================================
 using System;
 using System.Collections.Generic;
@@ -17,6 +19,7 @@ using System.Numerics;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 
 namespace NoahPlay
@@ -26,7 +29,9 @@ namespace NoahPlay
         public const int Ready = 0, NotFound = 1, Denied = 2, NoMoonlight = 3, Failed = 4;
 
         const int Port = 5555, ScanWaitMs = 1500;
-        const string Package = "com.noahplay.tv", RemoteApk = "/data/local/tmp/noah-tv.apk";
+        const int ApkVersion = 2; // o versionCode dos dois AndroidManifest.xml
+        const string Package = "com.noahplay.tv", PadPackage = "com.noahplay.tv.controle", RemoteApk = "/data/local/tmp/noah-tv.apk";
+        static readonly object sync = new object();
 
         static string AddressFile { get { return Path.Combine(Tv.Folder, "tv-endereco.txt"); } }
         static string KeyFile { get { return Path.Combine(Tv.Folder, "tv-chave.xml"); } }
@@ -34,7 +39,7 @@ namespace NoahPlay
         // ================= F7: ligar este PC a TV =================
 
         // asking = chamado quando a TV esta mostrando a pergunta de autorizacao
-        public static int Setup(Action asking)
+        public static int Setup(string pcId, string appId, bool padStart, Action asking)
         {
             bool denied = false, noMoonlight = false;
             foreach (string ip in Candidates())
@@ -45,7 +50,7 @@ namespace NoahPlay
                     {
                         if (tv == null) { denied = true; continue; }
                         if (tv.Shell("pm path com.limelight").IndexOf("package:", StringComparison.Ordinal) < 0) { noMoonlight = true; continue; }
-                        if (!Install(tv)) return Failed;
+                        if (!Prepare(tv, pcId, appId, padStart)) return Failed;
                         File.WriteAllText(AddressFile, ip);
                         return Ready;
                     }
@@ -55,46 +60,99 @@ namespace NoahPlay
             return noMoonlight ? NoMoonlight : denied ? Denied : NotFound;
         }
 
-        static bool Install(Adb tv)
+        // Deixa a TV em dia: aplicativos na versao certa e o endereco deste PC guardado neles.
+        // false = o aplicativo principal nao entrou; sem o do controle, o resto funciona.
+        static bool Prepare(Adb tv, string pcId, string appId, bool padStart)
+        {
+            if (!UpToDate(tv, Package) && !Install(tv, Package, "noah_tv.apk")) return false;
+            string saved = tv.Shell(SaveCommand(pcId, appId, tv.LocalAddress, Mac(tv.LocalAddress)));
+            if (saved.IndexOf("guardado", StringComparison.Ordinal) < 0) Log.WriteLine("[TV] o endereco do PC nao foi guardado: " + saved.Trim());
+
+            if (!padStart)
+            {
+                if (tv.Shell("pm path " + PadPackage).IndexOf("package:", StringComparison.Ordinal) >= 0) tv.Shell("pm uninstall " + PadPackage);
+                return true;
+            }
+            if (!UpToDate(tv, PadPackage) && !Install(tv, PadPackage, "noah_controle.apk")) return true;
+            // aparecer com a TV em outra tela, e saber se ja ha um jogo sendo transmitido
+            tv.Shell("appops set " + PadPackage + " SYSTEM_ALERT_WINDOW allow");
+            tv.Shell("appops set " + PadPackage + " GET_USAGE_STATS allow");
+            string ready = tv.Shell("am broadcast -f 32 -n " + PadPackage + "/.Acordar"); // 32: tambem se nunca foi aberto
+            if (ready.IndexOf("pronto", StringComparison.Ordinal) < 0) Log.WriteLine("[TV] abrir ao ligar o controle nao ficou pronto: " + ready.Trim());
+            return true;
+        }
+
+        static bool UpToDate(Adb tv, string package)
+        {
+            Match m = Regex.Match(tv.Shell("dumpsys package " + package + " | grep versionCode="), @"versionCode=(\d+)");
+            return m.Success && int.Parse(m.Groups[1].Value) >= ApkVersion;
+        }
+
+        internal static string SaveCommand(string pcId, string appId, string ip, string mac)
+        {
+            string command = "am broadcast -f 32 -n " + Package + "/.Guardar" + Target(pcId, appId) + " --es ip " + ip;
+            return mac == "" ? command : command + " --es mac " + mac;
+        }
+
+        // endereco fisico da placa que fala com a TV, para ela poder acordar o PC
+        static string Mac(string ip)
+        {
+            foreach (NetworkInterface nic in NetworkInterface.GetAllNetworkInterfaces())
+                foreach (UnicastIPAddressInformation a in nic.GetIPProperties().UnicastAddresses)
+                    if (a.Address.ToString() == ip)
+                    {
+                        byte[] b = nic.GetPhysicalAddress().GetAddressBytes();
+                        return b.Length == 6 ? BitConverter.ToString(b).Replace('-', ':') : "";
+                    }
+            return "";
+        }
+
+        static bool Install(Adb tv, string package, string resource)
         {
             byte[] apk;
-            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("noah_tv.apk"))
+            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource))
             using (var m = new MemoryStream()) { s.CopyTo(m); apk = m.ToArray(); }
             tv.Push(apk, RemoteApk);
             string result = tv.Shell("pm install -r " + RemoteApk);
-            if (result.IndexOf("Success", StringComparison.Ordinal) < 0)
+            if (result.IndexOf("INSTALL_FAILED_UPDATE_INCOMPATIBLE", StringComparison.Ordinal) >= 0)
             {
                 // assinado com outra chave: troca o antigo pelo novo
-                tv.Shell("pm uninstall " + Package);
+                tv.Shell("pm uninstall " + package);
                 result = tv.Shell("pm install -r " + RemoteApk);
             }
             tv.Shell("rm " + RemoteApk);
             bool ok = result.IndexOf("Success", StringComparison.Ordinal) >= 0;
-            if (!ok) Log.WriteLine("[TV] o aviso nao foi instalado: " + result.Trim());
+            if (!ok) Log.WriteLine("[TV] " + package + " nao foi instalado: " + result.Trim());
             return ok;
         }
 
         // ================= aviso ao abrir =================
 
         // So faz algo depois do F7, e nunca faz a TV perguntar nada.
-        public static void Notify(string pcId, string appId)
+        // show = false: so deixa a TV em dia (o Noah ja esta sendo visto nela, ou so mudou um ajuste).
+        public static void Notify(string pcId, string appId, bool padStart, bool show)
+        {
+            lock (sync) Reach(delegate(string ip, RSACryptoServiceProvider key) { return TryNotify(ip, key, pcId, appId, padStart, show); });
+        }
+
+        static void Reach(Func<string, RSACryptoServiceProvider, bool> visit)
         {
             if (!File.Exists(AddressFile)) return;
             RSACryptoServiceProvider key = LoadKey(false);
             if (key == null) return;
             string saved = File.ReadAllText(AddressFile).Trim();
-            if (TryNotify(saved, key, pcId, appId)) return;
+            if (visit(saved, key)) return;
             if (!SameNetwork(saved)) return; // fora de casa: nao sai procurando aparelhos na rede dos outros
             foreach (string ip in Scan()) // o roteador pode ter trocado o endereco
             {
-                if (ip == saved || !TryNotify(ip, key, pcId, appId)) continue;
+                if (ip == saved || !visit(ip, key)) continue;
                 File.WriteAllText(AddressFile, ip);
                 return;
             }
         }
 
         // true = achou a TV autorizada (mesmo que ela esteja dormindo)
-        static bool TryNotify(string ip, RSACryptoServiceProvider key, string pcId, string appId)
+        static bool TryNotify(string ip, RSACryptoServiceProvider key, string pcId, string appId, bool padStart, bool show)
         {
             if (!IsOpen(ip)) return false;
             try
@@ -102,6 +160,8 @@ namespace NoahPlay
                 using (Adb tv = Adb.Connect(ip, Port, key, null))
                 {
                     if (tv == null) return false;
+                    bool installed = Prepare(tv, pcId, appId, padStart);
+                    if (!show || !installed) return true;
                     string power = tv.Shell("dumpsys power | grep mWakefulness=");
                     if (power.IndexOf("Asleep", StringComparison.Ordinal) >= 0) return true; // nao liga a TV sozinho
                     string front = tv.Shell("dumpsys activity activities | grep ResumedActivity");
@@ -109,7 +169,6 @@ namespace NoahPlay
                     if (power.IndexOf("Dreaming", StringComparison.Ordinal) >= 0) tv.Shell("input keyevent 224"); // sai do protetor de tela
                     string command = OpenCommand(pcId, appId);
                     string result = tv.Shell(command);
-                    if (result.IndexOf("Error", StringComparison.Ordinal) >= 0 && Install(tv)) result = tv.Shell(command);
                     if (result.IndexOf("Error", StringComparison.Ordinal) >= 0) Log.WriteLine("[TV] o aviso nao abriu: " + result.Trim());
                     return true;
                 }
@@ -119,11 +178,14 @@ namespace NoahPlay
 
         internal static string OpenCommand(string pcId, string appId)
         {
-            string command = "am start -n " + Package + "/.Aviso";
+            return "am start -n " + Package + "/.Aviso" + Target(pcId, appId);
+        }
+
+        static string Target(string pcId, string appId)
+        {
             Guid pc; int app;
-            if (Guid.TryParseExact(pcId, "D", out pc) && int.TryParse(appId, out app))
-                command += " --es pc " + pcId + " --es jogo " + app; // o Moonlight diferencia maiusculas
-            return command;
+            if (!Guid.TryParseExact(pcId, "D", out pc) || !int.TryParse(appId, out app)) return "";
+            return " --es pc " + pcId + " --es jogo " + app; // o Moonlight diferencia maiusculas
         }
 
         // ================= achar a TV na rede =================
@@ -244,6 +306,9 @@ namespace NoahPlay
         }
 
         public void Dispose() { tcp.Close(); }
+
+        // endereco deste PC na rede da TV
+        public string LocalAddress { get { return ((IPEndPoint)tcp.Client.LocalEndPoint).Address.MapToIPv4().ToString(); } }
 
         // null = a TV nao autorizou este PC. Sem asking, a TV nunca mostra a pergunta.
         public static Adb Connect(string ip, int port, RSACryptoServiceProvider key, Action asking)

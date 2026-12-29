@@ -171,7 +171,7 @@ namespace NoahPlay
             Feedback.SendWaitingLater();
             // aberto de novo (atalho ou TV): mostra esta janela, sem passar por cima de um jogo aberto
             Tv.OnShowRequest(delegate { Ui(delegate { if (launching == null) RestoreMain(); }); });
-            Tv.OnAppOpened(sunshineOn, delegate(bool ok)
+            Tv.OnAppOpened(sunshineOn, config.TvPadStart, delegate(bool ok)
             {
                 Ui(delegate
                 {
@@ -201,7 +201,7 @@ namespace NoahPlay
                     if (result == Tv.Ok)
                     {
                         TvStep("Sunshine pronto. Procurando o Fire TV na rede...", 10f);
-                        fire = FireTv.Setup(delegate { TvStep("Olhe para a TV: marque \"Sempre permitir\" e aperte OK.", 60f); });
+                        fire = Tv.SetupFireTv(config.TvPadStart, delegate { TvStep("Olhe para a TV: marque \"Sempre permitir\" e aperte OK.", 60f); });
                     }
                 }
                 catch (Exception ex) { Log.Error("preparar a TV", ex); }
@@ -236,7 +236,7 @@ namespace NoahPlay
 
         static string FireTvText(int result)
         {
-            return result == FireTv.Ready ? "TV pronta! Ao abrir o Noah, o aviso aparece nela." :
+            return result == FireTv.Ready ? "TV pronta! Agora é só abrir o Noah Play na tela inicial dela." :
                 result == FireTv.Denied ? "Sunshine pronto. Faltou permitir este PC na TV: aperte F7 de novo." :
                 result == FireTv.NoMoonlight ? "Sunshine pronto. Falta instalar o Moonlight no Fire TV." :
                 result == FireTv.NotFound ? "Sunshine pronto. Para o aviso na TV, ligue a Depuração ADB no Fire TV e aperte F7." :
