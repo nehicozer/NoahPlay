@@ -86,6 +86,8 @@ namespace NoahPlay
 
         Screen PreferredScreen()
         {
+            Screen tv = Tv.OpenedFromTv ? TvScreen.Find() : null;
+            if (tv != null) return tv;
             try
             {
                 if (File.Exists(DisplayPreferencePath))
@@ -116,6 +118,8 @@ namespace NoahPlay
                     BeginInvoke((MethodInvoker)delegate
                     {
                         if (IsDisposed || !IsHandleCreated) return;
+                        TvScreenChanged();
+                        if (WindowState == FormWindowState.Minimized) return;
                         Rectangle bounds = Screen.FromHandle(Handle).Bounds;
                         if (Bounds != bounds) Bounds = bounds;
                         ClearBackdropCaches(); ClearFonts(); Invalidate();

@@ -170,7 +170,9 @@ namespace NoahPlay
             Sounds.Play("abertura");
             Feedback.SendWaitingLater();
             // aberto de novo (atalho ou TV): mostra esta janela, sem passar por cima de um jogo aberto
-            Tv.OnShowRequest(delegate { Ui(delegate { if (launching == null) { RestoreMain(); if (!splashActive) WarnTvImage(); } }); });
+            Tv.OnShowRequest(delegate { Ui(delegate { if (launching == null) { RestoreMain(); if (!splashActive) WarnTvImage(); } }); },
+                delegate { Ui(delegate { ShowOnTv(); if (launching == null && !splashActive) WarnTvImage(); }); });
+            UpdateTvScreen();
             Tv.OnAppOpened(sunshineOn, delegate(bool ok)
             {
                 Ui(delegate
@@ -258,7 +260,10 @@ namespace NoahPlay
         {
             base.OnDeactivate(e);
             ShowCursorNow();
-            Sounds.Front = false;
+            // na tela so da TV o Noah continua a vista enquanto a pessoa usa outro programa no monitor
+            bool stillSeen = tvScreen != null && launching == null;
+            Sounds.Front = stillSeen;
+            if (stillSeen) return;
             // o jogo assumiu a tela: o som do Noah some para nao tocar por cima dele
             if (launching != null && launchPresented) Sounds.FadeOut(200);
             // Alt+Tab ou tecla Windows: a pessoa quer outro programa, que ficaria escondido atras do Noah
@@ -340,7 +345,7 @@ namespace NoahPlay
             if (focus && !inGame) return true;
             // com jogo aberto, so com o foco e a vista; sem o foco, so por cima de tudo
             // (o Windows nem sempre da o foco a quem abre pela TV)
-            if (!focus && (inGame || !TopMost)) return false;
+            if (!focus && (inGame || (!TopMost && tvScreen == null))) return false;
             Rectangle b = Bounds;
             return IsOurWindow(WindowFromPoint(new POINT { X = b.X + b.Width / 2, Y = b.Y + b.Height / 2 }));
         }

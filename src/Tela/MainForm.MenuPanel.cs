@@ -181,6 +181,10 @@ namespace NoahPlay
                 }
                 list.Add(new Row { Label = "Jogar na TV", Value = sunshineOn ? "Sunshine ligado" : "Preparar", Help = "Prepara o Sunshine e o aviso no Fire TV. É só uma vez; o Windows vai pedir permissão.",
                     Press = delegate { Sfx("confirmar"); PrepareTv(); } });
+                list.Add(new Row { Label = "Jogo só na TV", On = delegate { return TvScreen.Enabled; }, Help = TvScreen.Installed
+                    ? "O jogo aparece só na TV e o monitor fica livre. Jogos com antitrapaça abrem no monitor."
+                    : "Precisa de uma tela virtual instalada no Windows (Virtual Display Driver).",
+                    Press = ToggleTvScreen });
             }
             return list;
         }

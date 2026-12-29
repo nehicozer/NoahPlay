@@ -30,7 +30,7 @@ namespace NoahPlay
     {
         public const int Ok = 0, NotInstalled = 2, Failed = 3, Cancelled = 4;
         const string AppName = "Noah Play";
-        const string OpenName = @"Local\NoahPlay.Aberto", ShowName = @"Local\NoahPlay.Mostrar";
+        const string OpenName = @"Local\NoahPlay.Aberto", ShowName = @"Local\NoahPlay.Mostrar", ShowTvName = @"Local\NoahPlay.MostrarNaTv";
 
         [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int processId);
 
@@ -45,7 +45,7 @@ namespace NoahPlay
         // ================= uma janela so =================
 
         static Mutex open;
-        static EventWaitHandle show;
+        static EventWaitHandle show, showTv;
 
         // Devolve false se o Noah ja esta aberto (e pede para ele vir para a frente).
         public static bool ClaimSingleInstance()
@@ -56,7 +56,7 @@ namespace NoahPlay
             if (created || Updater.Restarted) return true;
             open.Close();
             open = null;
-            ShowRunning();
+            ShowRunning(ShowName);
             return false;
         }
 
@@ -65,6 +65,7 @@ namespace NoahPlay
         public static void ReleaseInstance()
         {
             if (show != null) { show.Close(); show = null; }
+            if (showTv != null) { showTv.Close(); showTv = null; }
             if (open != null) { open.Close(); open = null; }
         }
 
@@ -74,23 +75,26 @@ namespace NoahPlay
             catch (WaitHandleCannotBeOpenedException) { return false; }
         }
 
-        static void ShowRunning()
+        static bool ShowRunning(string name)
         {
             try
             {
                 AllowSetForegroundWindow(-1);
-                using (var e = EventWaitHandle.OpenExisting(ShowName)) e.Set();
+                using (var e = EventWaitHandle.OpenExisting(name)) e.Set();
+                return true;
             }
-            catch { }
+            catch { return false; }
         }
 
-        // chamado pela janela principal: executa a acao quando outro Noah pedir para mostrar
-        public static void OnShowRequest(Action action)
+        // chamado pela janela principal: executa a acao quando outro Noah (ou a TV) pedir para mostrar
+        public static void OnShowRequest(Action action, Action fromTv)
         {
             try
             {
                 show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowName);
                 ThreadPool.RegisterWaitForSingleObject(show, delegate { action(); }, null, -1, false);
+                showTv = new EventWaitHandle(false, EventResetMode.AutoReset, ShowTvName);
+                ThreadPool.RegisterWaitForSingleObject(showTv, delegate { fromTv(); }, null, -1, false);
             }
             catch (Exception ex) { Log.Error("pedido de mostrar a janela", ex); }
         }
@@ -103,7 +107,8 @@ namespace NoahPlay
         {
             SaveAppId();
             TvImage.Save();
-            if (IsOpen()) ShowRunning();
+            TvScreen.WaitReady();
+            if (IsOpen()) { if (!ShowRunning(ShowTvName)) ShowRunning(ShowName); } // sem o segundo: Noah de antes desta versao
             else
             {
                 var psi = new ProcessStartInfo(Self, FromTvArg);
@@ -213,13 +218,49 @@ namespace NoahPlay
             try { Directory.CreateDirectory(Folder); SaveCover(); } catch (Exception ex) { Log.Error("capa da TV", ex); }
             try
             {
-                var psi = new ProcessStartInfo(Self, "--configurar-sunshine \"" + Self + "\" \"" + CoverFile + "\" " + WindowsIdentity.GetCurrent().User.Value);
+                int code = RunAsAdmin("--configurar-sunshine \"" + Self + "\" \"" + CoverFile + "\" " + WindowsIdentity.GetCurrent().User.Value);
+                if (code == Ok) SaveShortcut();
+                return code;
+            }
+            catch (Exception ex) { Log.Error("preparar a TV", ex); return Failed; }
+        }
+
+        // Liga ou desliga a tela so da TV (ver TvScreen.cs).
+        public static int PrepareScreen(bool on)
+        {
+            string service, root;
+            if (!FindSunshine(out service, out root)) return NotInstalled;
+            return RunAsAdmin("--configurar-tela " + (on ? "ligar" : "desligar"));
+        }
+
+        public static int ConfigureScreen(bool on)
+        {
+            string service, root;
+            if (!FindSunshine(out service, out root)) return NotInstalled;
+            try
+            {
+                int result = TvScreen.Configure(on, root, delegate
+                {
+                    Run("net.exe", "stop \"" + service + "\"");
+                    return Run("net.exe", "start \"" + service + "\"") == 0;
+                });
+                Log.WriteLine("[TV] tela so da TV: " + (on ? "ligar" : "desligar") + " = " + result);
+                return result;
+            }
+            catch (Exception ex) { Log.Error("configurar a tela da TV", ex); return Failed; }
+        }
+
+        // O Windows pede permissao. Devolve o codigo do Noah que rodou como administrador.
+        static int RunAsAdmin(string args)
+        {
+            try
+            {
+                var psi = new ProcessStartInfo(Self, args);
                 psi.Verb = "runas";
                 psi.UseShellExecute = true;
                 using (Process p = Process.Start(psi))
                 {
                     p.WaitForExit();
-                    if (p.ExitCode == Ok) SaveShortcut();
                     return p.ExitCode;
                 }
             }

@@ -55,6 +55,19 @@ namespace NoahPlay
             return "A TV está recebendo a imagem em " + w + " × " + h + ". Para textos nítidos, escolha 1080p nas configurações do Moonlight.";
         }
 
+        // Tamanho para a tela so da TV: o que o Moonlight pediu, entre os que a tela virtual oferece.
+        internal static string ScreenSize()
+        {
+            try
+            {
+                string size = File.Exists(FilePath) ? File.ReadAllText(FilePath).Trim() : "";
+                if (size.EndsWith(New, StringComparison.Ordinal)) size = size.Substring(0, size.Length - New.Length);
+                if (size == "2560x1440" || size == "3840x2160") return size;
+            }
+            catch (Exception ex) { Log.Error("tamanho da tela da TV", ex); }
+            return "1920x1080";
+        }
+
         static int Number(string name) { return Parse(Environment.GetEnvironmentVariable(name)); }
 
         static int Parse(string text)
