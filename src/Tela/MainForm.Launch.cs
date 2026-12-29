@@ -682,6 +682,7 @@ namespace NoahPlay
             {
                 DateTime gone = DateTime.MinValue;
                 DateTime monStart = DateTime.UtcNow;
+                int frameTries = 0;
                 while ((DateTime.UtcNow - monStart).TotalHours < 10)
                 {
                     if (session.Cancelled) return;
@@ -719,6 +720,7 @@ namespace NoahPlay
                                 Invalidate();
                             });
                         gone = DateTime.MinValue;
+                        try { FitGameWindow(g, session, ref frameTries); } catch { }
                         Thread.Sleep(1500);
                     }
                 }

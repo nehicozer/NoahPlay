@@ -656,6 +656,18 @@ namespace NoahPlay
             using (RegistryKey k = Registry.ClassesRoot.OpenSubKey(name + @"\shell\open\command")) return k != null;
         }
 
+        // Programas de loja instalados fora de "Arquivos de Programas" (ex.: F:\Launcher da Rockstar) nao sao jogos.
+        static readonly string[] StoreClients = {
+            "RockstarService.exe", "EpicGamesLauncher.exe", "Battle.net Launcher.exe", "GalaxyClient.exe", "steam.exe",
+            "UbisoftConnect.exe", "EADesktop.exe", "Origin.exe", "RiotClientServices.exe"
+        };
+
+        static bool IsStoreClientDir(string dir)
+        {
+            foreach (string exe in StoreClients) if (File.Exists(Path.Combine(dir, exe))) return true;
+            return false;
+        }
+
         static void ScanStandalone(List<Game> games)
         {
             var usedExe = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -704,9 +716,10 @@ namespace NoahPlay
                         bool inside = false;
                         foreach (var ud in usedDir) { if (nd.Equals(ud, StringComparison.OrdinalIgnoreCase) || nd.StartsWith(ud + "\\", StringComparison.OrdinalIgnoreCase)) { inside = true; break; } }
                         if (inside) continue;
+                        if (IsStoreClientDir(nd)) continue;
 
                         var fi = PickMainExe(gd, name, 4);
-                        if (fi == null) continue;
+                        if (fi == null || IsStoreClientDir(fi.DirectoryName)) continue;
                         if (usedExe.Contains(fi.FullName)) continue;
                         seenDirs.Add(nd);
 
