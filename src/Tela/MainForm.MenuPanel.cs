@@ -183,6 +183,8 @@ namespace NoahPlay
                     Press = delegate { Sfx("confirmar"); PrepareTv(); } });
                 list.Add(new Row { Label = "Abrir ao ligar o controle", Help = "Quando um controle liga no Fire TV, o Noah abre na TV. Dá para cancelar em 5 segundos.",
                     On = delegate { return config.TvPadStart; }, Press = delegate { config.TvPadStart = !config.TvPadStart; config.Save(); Tv.UpdateFireTv(config.TvPadStart); Sfx("confirmar"); } });
+                list.Add(new Row { Label = "Voz pela Alexa", Value = VoiceText(), Help = "Abre jogos por voz. Ligada, um ajudante pequeno do Noah começa junto com o Windows.",
+                    Press = delegate { Sfx("confirmar"); ToggleVoice(); } });
             }
             return list;
         }

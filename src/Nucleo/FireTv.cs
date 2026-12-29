@@ -176,6 +176,31 @@ namespace NoahPlay
             catch (Exception ex) { Log.Error("aviso na TV", ex); return false; }
         }
 
+        // Pedido por voz: abre na TV o mesmo que o icone "Noah Play" abre. false = nao ha TV pronta.
+        public static bool OpenNoah()
+        {
+            bool opened = false;
+            lock (sync) Reach(delegate(string ip, RSACryptoServiceProvider key)
+            {
+                if (!IsOpen(ip)) return false;
+                try
+                {
+                    using (Adb tv = Adb.Connect(ip, Port, key, null))
+                    {
+                        if (tv == null) return false;
+                        // ja transmitindo: o Noah aparece nela ao abrir no PC
+                        if (tv.Shell("dumpsys activity activities | grep ResumedActivity").IndexOf("com.limelight/.Game", StringComparison.Ordinal) >= 0) return true;
+                        string result = tv.Shell("am start -n " + Package + "/.Abrir");
+                        opened = result.IndexOf("Error", StringComparison.Ordinal) < 0;
+                        if (!opened) Log.WriteLine("[TV] o pedido de voz nao abriu a TV: " + result.Trim());
+                        return true;
+                    }
+                }
+                catch (Exception ex) { Log.Error("abrir a TV por voz", ex); return false; }
+            });
+            return opened;
+        }
+
         internal static string OpenCommand(string pcId, string appId)
         {
             return "am start -n " + Package + "/.Aviso" + Target(pcId, appId);

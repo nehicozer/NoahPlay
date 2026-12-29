@@ -170,7 +170,9 @@ namespace NoahPlay
             Sounds.Play("abertura");
             Feedback.SendWaitingLater();
             // aberto de novo (atalho ou TV): mostra esta janela, sem passar por cima de um jogo aberto
-            Tv.OnShowRequest(delegate { Ui(delegate { if (launching == null) RestoreMain(); }); });
+            Tv.OnShowRequest(delegate { Ui(delegate { if (launching == null) RestoreMain(); TakeVoice(); }); });
+            TakeVoice();
+            if (!Updater.Restarted) Voz.StartHelper(); // depois de atualizar, so quando a versao nova provar que abre
             Tv.OnAppOpened(sunshineOn, config.TvPadStart, delegate(bool ok)
             {
                 Ui(delegate
@@ -180,6 +182,62 @@ namespace NoahPlay
                     Invalidate();
                 });
             });
+        }
+
+        // Jogo pedido pela Alexa: abre quando a animacao de abertura terminar.
+        void TakeVoice()
+        {
+            string id = Voz.TakeRequest();
+            if (id == null) return;
+            var wait = new System.Windows.Forms.Timer();
+            wait.Interval = 200;
+            wait.Tick += delegate
+            {
+                if (splashActive || InSplashGuard() || updateRunning) return;
+                wait.Dispose();
+                if (launching != null)
+                {
+                    if (launching.Id == id && launchPresented) ReturnToCurrentGame();
+                    return; // outro jogo aberto: a Alexa ja avisou
+                }
+                Game g = allGames.Find(delegate(Game x) { return x.Id == id; });
+                if (g == null) { Toast("O jogo pedido pela Alexa não está mais na biblioteca."); Invalidate(); return; }
+                RestoreMain();
+                ForceForegroundWindow(Handle); // aberto por tras: sem isso o teclado e o controle ficam com outro programa
+                StartGame(g);
+            };
+            wait.Start();
+        }
+
+        string voiceCode = ""; // codigo para dizer a Alexa
+        bool voiceBusy;
+
+        // Configuracoes > Tela e TV: liga (mostra um codigo) ou desliga a voz
+        void ToggleVoice()
+        {
+            if (voiceBusy) return;
+            voiceBusy = true;
+            bool off = Voz.On && (Voz.Paired || voiceCode.Length > 0);
+            voiceCode = "";
+            Thread t = new Thread(delegate()
+            {
+                string code = "", say;
+                try
+                {
+                    if (off) { Voz.TurnOff(); say = "Voz da Alexa desligada."; }
+                    else { code = Voz.TurnOn(); say = "Diga: \"Alexa, abrir Noah Play\". Depois diga: código " + code.Substring(0, 3) + " " + code.Substring(3); }
+                }
+                catch (Exception ex) { Log.Error("voz da Alexa", ex); say = "Não consegui falar com o servidor. Veja a internet e tente de novo."; }
+                Ui(delegate { voiceBusy = false; voiceCode = code; Toast(say); toastUntil = time + (code.Length > 0 ? 25f : 5f); Invalidate(); });
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        string VoiceText()
+        {
+            return voiceBusy ? "Um momento..." : Voz.On && Voz.Paired ? "Ligada" : voiceCode.Length == 6 ? "Código " + voiceCode.Substring(0, 3) + " " + voiceCode.Substring(3) :
+                Voz.On ? "Pegar código" : "Desligada";
         }
 
         bool preparingTv;
@@ -1390,6 +1448,7 @@ namespace NoahPlay
             {
                 var edges = new List<Pad.Btn>(2);
                 pad.Poll(edges);
+                Voz.NowPlaying(launching);
                 int every = (WindowState == FormWindowState.Minimized && assist == null) ? PadSlow : PadFast;
                 if (padTimer.Interval != every) padTimer.Interval = every;
                 if (pad.Connected != padWasConnected)

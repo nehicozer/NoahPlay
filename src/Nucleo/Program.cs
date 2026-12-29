@@ -2,6 +2,7 @@
 // NOAH PLAY - ponto de entrada
 // Uso normal: NoahPlay.exe
 // Pela TV:    NoahPlay.exe --tv (chamado pelo Sunshine; ver Tv.cs)
+// Voz:        NoahPlay.exe --ouvir (ajudante da Alexa, sem janela; ver Voz.cs)
 // Diagnostico: NoahPlay.exe --scan relatorio.txt
 // ============================================================
 using System;
@@ -20,6 +21,9 @@ namespace NoahPlay
             int exitCode;
             if (Updater.HandleArgs(ref args, out exitCode)) return exitCode;
             MigrateProfile();
+            if (args != null && args.Length > 0 && args[0] == Voz.ListenArg) { Voz.Listen(); return 0; }
+            if (args != null && args.Length > 0 && args[0] == Voz.StopArg) { Voz.StopHelper(); return 0; }
+            if (args != null && args.Length > 0 && args[0] == Voz.RemoveArg) { Voz.RemoveHelper(); return 0; }
             if (args != null && args.Length > 0 && args[0] == "--tv") { Tv.RunFromTv(); return 0; }
             if (args != null && args.Length > 3 && args[0] == "--configurar-sunshine") return Tv.Configure(args[1], args[2], args[3]);
             if (args != null && args.Length > 0 && args[0] == "--scan")
