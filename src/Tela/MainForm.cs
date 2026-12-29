@@ -170,7 +170,7 @@ namespace NoahPlay
             Sounds.Play("abertura");
             Feedback.SendWaitingLater();
             // aberto de novo (atalho ou TV): mostra esta janela, sem passar por cima de um jogo aberto
-            Tv.OnShowRequest(delegate { Ui(delegate { if (launching == null) RestoreMain(); }); });
+            Tv.OnShowRequest(delegate { Ui(delegate { if (launching == null) { RestoreMain(); if (!splashActive) WarnTvImage(); } }); });
             Tv.OnAppOpened(sunshineOn, delegate(bool ok)
             {
                 Ui(delegate

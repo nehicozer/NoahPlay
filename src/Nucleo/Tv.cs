@@ -102,6 +102,7 @@ namespace NoahPlay
         public static void RunFromTv()
         {
             SaveAppId();
+            TvImage.Save();
             if (IsOpen()) ShowRunning();
             else
             {
