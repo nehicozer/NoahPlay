@@ -14,7 +14,7 @@ namespace NoahPlay
 {
     public static partial class Scanner
     {
-        static readonly Regex BadExe = new Regex(@"(?i)(unins|crash|report|handler|setup|install|redist|vcredist|dxsetup|dxwebsetup|dotnet|prereq|easyanti|eac_|_eac|battleye|beclient|cefsharp|cef|helper|node|update|overlay|touch|qtwebengine|vc_redist|cleanup|repair|diagnostic|dump|conhost|obs64|benchmark|trial|showcase|autorun|activation|telemetry|gamelaunchhelper|subprocess|websocket|patcher|bugreport|wakeup|watchdog|elevation|injector|speech|touchup|crashpad|wget|toolbox|updater|7z|winrar|ccleaner)");
+        static readonly Regex BadExe = new Regex(@"(?i)(unins|crash|report|handler|setup|install|redist|vcredist|dxsetup|dxwebsetup|dotnet|prereq|easyanti|eac_|_eac|battleye|beclient|cefsharp|cef|helper|node|update|overlay|touch|qtwebengine|vc_redist|cleanup|repair|diagnostic|dump|conhost|obs64|benchmark|trial|showcase|autorun|activation|telemetry|gamelaunchhelper|subprocess|websocket|patcher|bugreport|wakeup|watchdog|elevation|injector|speech|touchup|crashpad|wget|toolbox|versionservice|updater|7z|winrar|ccleaner)");
 
         static readonly HashSet<string> SkipDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
             "redist","_commonredist","redistributable","redistributables","installer","installers","__installer",
@@ -95,6 +95,8 @@ namespace NoahPlay
                     if (name.IndexOf("plus", StringComparison.Ordinal) >= 0) score -= 35.0;
                     if (name.IndexOf("launcher", StringComparison.Ordinal) >= 0) score -= 8.0;
                     if (name.StartsWith("start_")) score -= 10.0;
+                    // jogo em Unity: o exe e pequeno, mas tem a pasta <nome>_Data ao lado
+                    if (Directory.Exists(Path.Combine(f.DirectoryName, Path.GetFileNameWithoutExtension(f.Name) + "_Data"))) score += 30.0;
                     if (score > bestScore) { bestScore = score; best = f; }
                 }
                 return best;
