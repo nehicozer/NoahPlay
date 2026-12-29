@@ -18,10 +18,13 @@ namespace NoahPlay
         public string Watch = "";       // nomes de processo separados por ;
         public string Note = "", DriveLabel = "", Desc = "";
         public int LaunchMode = 0;      // 0 exe direto | 1 shell/url | 2 riot | 3 explorer shell:AppsFolder
+        // o exe existe, mas quem abre e a loja em que o jogo foi instalado (EA app, Ubisoft Connect)
+        public bool ByStore { get { return LaunchMode == 0 && !string.IsNullOrEmpty(Url); } }
         public int Tint = -1;           // matiz (0-359) para o cartao quando nao ha banner; -1 = automatico
 
         // runtime (nao vai para o cache)
         public Bitmap Icon, Banner, Logo;
+        public string ArtSource = "", ArtStamp = ""; // arquivo de onde a capa foi lida (tamanho e data)
         public bool Favorite;
         public int PlayCount;
         public long LastPlayed;
@@ -81,10 +84,47 @@ namespace NoahPlay
         public bool SkipLauncher = true;
         public bool SoundOn = true;
         public int SoundVolume = 70;
+        // Perfil do jogador e menu inicial: ficam so neste PC.
+        public string Nick = "";
+        public string Avatar = "";      // nome do arquivo em catalogo\perfil
+        public bool HomeMenu = true;    // abrir no menu inicial em vez de ir direto para a biblioteca
+        public bool TvPadStart = true;  // ligar um controle no Fire TV abre o Noah na TV
 
         public string ConfigPath { get { return Path.Combine(Dir, "config.json"); } }
         public string CachePath { get { return Path.Combine(Dir, "cache.json"); } }
         public string CustomDir { get { return Path.Combine(Dir, "Jogos"); } }
+
+        static readonly object FileSync = new object();
+
+        // Grava ao lado e troca de uma vez: se a luz cair no meio, o arquivo antigo continua inteiro.
+        // A versao anterior fica em .bak.
+        static void WriteSafe(string path, string text)
+        {
+            lock (FileSync)
+            {
+                string tmp = path + ".novo";
+                File.WriteAllText(tmp, text, Encoding.UTF8);
+                try
+                {
+                    if (File.Exists(path)) File.Replace(tmp, path, path + ".bak", true);
+                    else File.Move(tmp, path);
+                }
+                catch (IOException)
+                {
+                    // outro programa (ex.: antivirus) segurando o arquivo: grava do jeito simples
+                    File.WriteAllText(path, text, Encoding.UTF8);
+                    File.Delete(tmp);
+                }
+            }
+        }
+
+        // null = arquivo cortado ou estragado
+        static Dictionary<string, object> ReadSafe(string path)
+        {
+            if (!File.Exists(path)) return null;
+            string text = File.ReadAllText(path, Encoding.UTF8).Trim();
+            return text.StartsWith("{") && text.EndsWith("}") ? Json.Obj(text) : null;
+        }
 
         public static AppConfig Load()
         {
@@ -94,9 +134,14 @@ namespace NoahPlay
             c.Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NoahPlay");
             try
             {
-                if (File.Exists(c.ConfigPath))
+                if (File.Exists(c.ConfigPath) || File.Exists(c.ConfigPath + ".bak"))
                 {
-                    var d = Json.Obj(File.ReadAllText(c.ConfigPath, Encoding.UTF8));
+                    var d = ReadSafe(c.ConfigPath);
+                    if (d == null)
+                    {
+                        d = ReadSafe(c.ConfigPath + ".bak");
+                        Log.WriteLine("config.json estragado; " + (d != null ? "usando a copia anterior" : "comecando do zero"));
+                    }
                     if (d != null)
                     {
                         var favs = Json.GetList(d, "favorites");
@@ -111,6 +156,10 @@ namespace NoahPlay
                         if (d.TryGetValue("soundOn", out snd) && snd is bool) c.SoundOn = (bool)snd;
                         if (d.TryGetValue("soundVolume", out snd) && snd != null)
                         { try { c.SoundVolume = Math.Max(0, Math.Min(100, (int)Math.Round(Convert.ToDouble(snd, CultureInfo.InvariantCulture)))); } catch { } }
+                        c.Nick = Json.S(d, "nick", "");
+                        c.Avatar = Json.S(d, "avatar", "");
+                        if (d.TryGetValue("homeMenu", out snd) && snd is bool) c.HomeMenu = (bool)snd;
+                        if (d.TryGetValue("tvPadStart", out snd) && snd is bool) c.TvPadStart = (bool)snd;
                         object sl;
                         if (d.TryGetValue("skipLauncher", out sl) && sl != null)
                         {
@@ -168,6 +217,10 @@ namespace NoahPlay
                 root["skipLauncher"] = SkipLauncher;
                 root["soundOn"] = SoundOn;
                 root["soundVolume"] = SoundVolume;
+                root["nick"] = Nick ?? "";
+                root["avatar"] = Avatar ?? "";
+                root["homeMenu"] = HomeMenu;
+                root["tvPadStart"] = TvPadStart;
                 var times = new Dictionary<string, object>();
                 foreach (var kv in LaunchTimes)
                 {
@@ -182,7 +235,7 @@ namespace NoahPlay
                     times[kv.Key] = arr;
                 }
                 root["launchTimes"] = times;
-                File.WriteAllText(ConfigPath, Json.Stringify(root), Encoding.UTF8);
+                WriteSafe(ConfigPath, Json.Stringify(root));
             }
             catch (Exception ex) { Log.Error("salvar configuracao", ex); }
         }
@@ -196,7 +249,7 @@ namespace NoahPlay
                 foreach (var g in games) arr.Add(g.ToDict());
                 var root = new Dictionary<string, object>();
                 root["games"] = arr;
-                File.WriteAllText(CachePath, Json.Stringify(root), Encoding.UTF8);
+                WriteSafe(CachePath, Json.Stringify(root));
             }
             catch (Exception ex) { Log.Error("salvar cache de jogos", ex); }
         }

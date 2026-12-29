@@ -259,7 +259,20 @@ namespace NoahPlay
             return null;
         }
 
-        public static void LoadArt(Game g)
+        // tamanho e data do arquivo: diz se a imagem e a mesma ja carregada
+        static string FileStamp(string path)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(path)) return "";
+                var fi = new FileInfo(path);
+                return fi.Exists ? fi.Length + ":" + fi.LastWriteTimeUtc.Ticks : "";
+            }
+            catch { return ""; }
+        }
+
+        // old = o mesmo jogo ja aberto: a capa dele serve quando o arquivo nao mudou
+        public static void LoadArt(Game g, Game old = null)
         {
             try
             {
@@ -280,6 +293,10 @@ namespace NoahPlay
                 // A troca de caminho exige recarregar o bitmap correspondente.
                 if (!string.Equals(previousBanner, g.BannerPath, StringComparison.OrdinalIgnoreCase))
                     g.Banner = null;
+                string source = g.BannerPath, stamp = FileStamp(source);
+                bool reused = g.Banner == null && old != null && old.Banner != null && stamp.Length > 0 &&
+                    old.ArtSource == source && old.ArtStamp == stamp;
+                if (reused) { g.Banner = old.Banner; g.BannerPath = old.BannerPath; }
                 if (g.Banner == null && !string.IsNullOrEmpty(g.BannerPath) && File.Exists(g.BannerPath)) g.Banner = LoadScaled(g.BannerPath, 1280);
                 if (g.Logo == null && !string.IsNullOrEmpty(g.LogoPath) && File.Exists(g.LogoPath)) g.Logo = LoadScaled(g.LogoPath, 660);
                 if (g.Icon == null)
@@ -287,8 +304,10 @@ namespace NoahPlay
                     if (!string.IsNullOrEmpty(g.IconPng) && File.Exists(g.IconPng)) g.Icon = LoadBitmap(g.IconPng);
                     if (g.Icon == null && !string.IsNullOrEmpty(g.IconExe) && File.Exists(g.IconExe)) g.Icon = LoadExeIcon(g.IconExe, 256);
                 }
-                if (g.Banner != null) ArtGen.AdaptIfNeeded(g);
-                else ArtGen.EnsureFromIcon(g);
+                if (g.Banner == null) ArtGen.EnsureFromIcon(g);
+                else if (!reused) ArtGen.AdaptIfNeeded(g);
+                g.ArtSource = source;
+                g.ArtStamp = stamp;
             }
             catch { }
         }
@@ -306,9 +325,10 @@ namespace NoahPlay
         }
         // ---------------- varredura completa ----------------
 
-        public static List<Game> Scan()
+        public static List<Game> Scan(Action drivesReady = null)
         {
             ProbeDrives();
+            if (drivesReady != null) drivesReady();
             var games = new List<Game>();
             TryRun("Steam", delegate { ScanSteam(games); });
             TryRun("Riot", delegate { ScanRiot(games); });
@@ -431,7 +451,7 @@ namespace NoahPlay
                             string cs2 = Path.Combine(dir, @"game\bin\win64\cs2.exe");
                             if (File.Exists(cs2)) fi = new FileInfo(cs2);
                         }
-                        string watch = fi != null ? Path.GetFileNameWithoutExtension(fi.Name) : "";
+                        string watch = fi != null ? WatchNameFor(dir, fi.FullName) : "";
                         string lc = Path.Combine(steam, @"appcache\librarycache", appid.ToString());
                         string banner = SteamArt(lc, "library_header.jpg", "library_600x338.jpg", "header.jpg", "library_hero.jpg", "library_600x338.png", "library_600x900.jpg", "library_capsule.jpg", "library_hero_blur.jpg");
                         if (string.IsNullOrEmpty(banner)) banner = FindBannerArt(dir);

@@ -38,7 +38,27 @@ namespace NoahPlay
         }
 
         // cada cartao e desenhado uma vez; ao navegar, so e colado na posicao certa
-        class CardEntry { public Bitmap Bmp; public Image Banner, Icon; public bool Favorite; }
+        class CardEntry
+        {
+            public Bitmap Bmp;
+            Image banner, icon, logo;
+            bool favorite;
+            string title, badge, source;
+            int tint;
+
+            public CardEntry(Game g)
+            {
+                banner = g.Banner; icon = g.Icon; logo = g.Logo; favorite = g.Favorite;
+                title = g.Title; badge = g.Badge; source = g.Source; tint = g.Tint;
+            }
+
+            // o cartao guardado ainda e igual ao que seria desenhado agora?
+            public bool Matches(Game g)
+            {
+                return banner == g.Banner && icon == g.Icon && logo == g.Logo && favorite == g.Favorite &&
+                    title == g.Title && badge == g.Badge && source == g.Source && tint == g.Tint;
+            }
+        }
         readonly Dictionary<string, CardEntry> cardCache = new Dictionary<string, CardEntry>();
         readonly Dictionary<Image, Bitmap> coverCache = new Dictionary<Image, Bitmap>();
 
@@ -48,35 +68,85 @@ namespace NoahPlay
             cardCache.Clear();
             foreach (var b in coverCache.Values) b.Dispose();
             coverCache.Clear();
+            ClearRecentCache();
+            warmDone = "";
+        }
+
+        // biblioteca atualizada: guarda o que continua igual e solta o resto
+        void PruneCardCache(List<Game> list)
+        {
+            var byId = new Dictionary<string, Game>();
+            var banners = new HashSet<Image>();
+            foreach (Game g in list) { byId[g.Id] = g; if (g.Banner != null) banners.Add(g.Banner); }
+            foreach (string key in new List<string>(cardCache.Keys))
+            {
+                Game g;
+                CardEntry e = cardCache[key];
+                if (byId.TryGetValue(key.Substring(0, key.LastIndexOf('|')), out g) && e.Matches(g)) continue;
+                e.Bmp.Dispose();
+                cardCache.Remove(key);
+            }
+            foreach (Image img in new List<Image>(coverCache.Keys))
+            {
+                if (banners.Contains(img)) continue;
+                coverCache[img].Dispose();
+                coverCache.Remove(img);
+            }
+            ClearRecentCache();
+            warmDone = "";
+        }
+
+        int CardPad { get { return (int)Math.Ceiling(FocusRoom) + 2; } }
+
+        static string CardKey(Game game, int w, int h, bool focus)
+        {
+            return game.Id + "|" + w + "x" + h + (focus ? "f" : "");
         }
 
         void DrawCard(Graphics g, Game game, RectangleF r, bool focus)
         {
-            int pad = (int)Math.Ceiling(FocusRoom) + 2;
-            string key = game.Id + "|" + (int)r.Width + "x" + (int)r.Height + (focus ? "f" : "");
+            int pad = CardPad;
+            Blit(g, CardBitmap(game, (int)r.Width, (int)r.Height, focus), (int)Math.Round(r.X) - pad, (int)Math.Round(r.Y) - pad);
+        }
+
+        Bitmap CardBitmap(Game game, int w, int h, bool focus)
+        {
+            int pad = CardPad;
+            string key = CardKey(game, w, h, focus);
             CardEntry e;
             bool found = cardCache.TryGetValue(key, out e);
-            if (!found || e.Banner != game.Banner || e.Icon != game.Icon || e.Favorite != game.Favorite)
+            if (!found || !e.Matches(game))
             {
                 if (found) e.Bmp.Dispose();
                 else if (cardCache.Count > 600) ClearCardCache();
-                e = new CardEntry { Banner = game.Banner, Icon = game.Icon, Favorite = game.Favorite };
-                e.Bmp = new Bitmap((int)r.Width + pad * 2, (int)r.Height + pad * 2, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+                e = new CardEntry(game);
+                e.Bmp = new Bitmap(w + pad * 2, h + pad * 2, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
                 using (var cg = Graphics.FromImage(e.Bmp))
                 {
                     cg.SmoothingMode = SmoothingMode.AntiAlias;
                     cg.InterpolationMode = InterpolationMode.HighQualityBicubic;
                     cg.PixelOffsetMode = PixelOffsetMode.HighQuality;
                     cg.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
-                    DrawTile(cg, game, new RectangleF(pad, pad, (int)r.Width, (int)r.Height), focus);
+                    DrawTile(cg, game, new RectangleF(pad, pad, w, h), focus);
                 }
                 cardCache[key] = e;
             }
-            g.DrawImageUnscaled(e.Bmp, (int)Math.Round(r.X) - pad, (int)Math.Round(r.Y) - pad);
+            return e.Bmp;
         }
 
         // capa grande do painel: redimensionada uma unica vez
         void CachedCover(Graphics g, Image img, RectangleF dest)
+        {
+            Blit(g, CoverBitmap(img, dest), (int)dest.X, (int)dest.Y);
+        }
+
+        bool HasCover(Image img, RectangleF dest)
+        {
+            Bitmap b;
+            return coverCache.TryGetValue(img, out b) && b.Width == (int)Math.Ceiling(dest.Width) && b.Height == (int)Math.Ceiling(dest.Height);
+        }
+
+        Bitmap CoverBitmap(Image img, RectangleF dest)
         {
             int w = (int)Math.Ceiling(dest.Width), h = (int)Math.Ceiling(dest.Height);
             Bitmap b;
@@ -92,27 +162,22 @@ namespace NoahPlay
                 }
                 coverCache[img] = b;
             }
-            g.DrawImage(b, new Rectangle((int)dest.X, (int)dest.Y, w, h));
+            return b;
         }
 
         void DrawTile(Graphics g, Game game, RectangleF r, bool focus)
         {
             float u = U;
             Color sc = SourceColor(game.Source);
-            float rad = 16f * u;
             if (focus) r = RectangleF.Inflate(r, 3f*u, 3f*u);
 
             // brilho em volta do cartao selecionado
             if (focus)
             {
-                for (int k = 3; k >= 1; k--)
-                {
-                    float grow = 2.5f * u + k * 3.0f * u;
-                    FillRound(g, RectangleF.Inflate(r, grow, grow), rad + grow, A(sc, 17 - k * 4));
-                }
+                DrawSelectionGlow(g, r, u);
             }
 
-            using (var clip = Round(r, rad))
+            using (var clip = CardShape(r, u))
             {
                 GraphicsState st = g.Save();
                 g.SetClip(clip, CombineMode.Intersect);
@@ -205,14 +270,7 @@ namespace NoahPlay
             }
 
             // borda
-            DrawMirageFrame(g, r, u, focus);
-            using (var bp = Round(r, rad))
-            {
-                if (!focus)
-                {
-                    using (var pen = new Pen(Color.FromArgb(32, 255, 255, 255), Math.Max(1f, 1.1f * u))) g.DrawPath(pen, bp);
-                }
-            }
+            DrawCardEdge(g, r, u, focus);
         }
 
         void DrawEmptyGrid(Graphics g, LayoutInfo l)
@@ -299,35 +357,23 @@ namespace NoahPlay
         void DrawHints(Graphics g, LayoutInfo l)
         {
             float u = U;
-            string[][] items;
+            KeyHint[] hints;
             if (exitConfirm)
-                items = new string[][] { new string[] { "A / Enter", "Fechar" }, new string[] { "B / Esc", "Cancelar" } };
+                hints = new KeyHint[] { new KeyHint("A", "Enter", "Fechar"), new KeyHint("B", "Esc", "Cancelar") };
             else if (showHelp)
-                items = new string[][] { new string[] { "A / B / Esc", "Fechar ajuda" } };
-            else if (launching != null && launchPresented && launchReady && !closingGame)
-                items = new string[][] { new string[] { "A / Enter", "Voltar ao jogo" } };
-            else if (launching != null)
-                items = new string[][] { new string[] { "Aguarde", "abrindo o jogo..." } };
+                hints = new KeyHint[] { new KeyHint("RB", "F9", "Dar sua opinião"), new KeyHint("LB", "F8", "Procurar atualização"), new KeyHint("B", "Esc", "Fechar ajuda") };
             else
-                items = new string[][] {
-                    new string[] { "A / Enter", "Jogar" },
-                    new string[] { "X / F", "Favorito" },
-                    new string[] { "Y / R", "Atualizar" },
-                    new string[] { "LB / RB / Q E", "Categoria" },
-                    new string[] { "Start / H", "Ajuda e TV" },
-                    new string[] { "F3 / F4", "Skin / Tela" },
-                    new string[] { "B / Esc", "Sair" }
+                hints = new KeyHint[] {
+                    new KeyHint("A", "Enter", "Jogar"),
+                    new KeyHint("X", "F", "Favorito"),
+                    new KeyHint("Y", "R", "Atualizar"),
+                    new KeyHint("LB RB", "Q E", "Categoria"),
+                    new KeyHint("Start", "H", "Ajuda e TV"),
+                    new KeyHint(null, "F3 F4", "Skin / Tela"),
+                    new KeyHint(null, "F9", "Opinião"),
+                    new KeyHint("B", "Esc", "Menu")
                 };
 
-            var keyFont = F("Segoe UI", 11.5f * u, FontStyle.Bold);
-            var labFont = F("Segoe UI", 12.5f * u, FontStyle.Regular);
-            float gapItem = 22f * u, chipPad = 10f * u, chipGap = 7f * u;
-            float total = 0f;
-            for (int i = 0; i < items.Length; i++)
-            {
-                total += TextW(g, items[i][0], keyFont) + chipPad * 2f + chipGap + TextW(g, items[i][1], labFont);
-                if (i < items.Length - 1) total += gapItem;
-            }
             // linha fina acima
             float ly = l.Hints.Y - 3f * u;
             using (var line = new LinearGradientBrush(new RectangleF(l.Hints.X, ly, Math.Max(4f, l.Hints.Width), 2f * u), Color.FromArgb(0, 255, 255, 255), Color.FromArgb(34, 255, 255, 255), 0f))
@@ -339,23 +385,7 @@ namespace NoahPlay
                 g.FillRectangle(line, l.Hints.X, ly, l.Hints.Width, Math.Max(1f, 1.2f * u));
             }
 
-            float x = l.Hints.X + Math.Max(0f, (l.Hints.Width - total) / 2f);
-            float chipH = 27f * u;
-            float cy = l.Hints.Y + l.Hints.Height / 2f;
-            for (int i = 0; i < items.Length; i++)
-            {
-                string key = items[i][0], label = items[i][1];
-                float kw = TextW(g, key, keyFont) + chipPad * 2f;
-                var kr = new RectangleF(x, cy - chipH / 2f, kw, chipH);
-                bool hi = (i == 0);
-                FillRound(g, kr, 9f * u, hi ? A(Accent1, 34) : Color.FromArgb(18, 255, 255, 255));
-                StrokeRound(g, kr, 9f * u, hi ? A(Accent1, 120) : Color.FromArgb(56, 255, 255, 255), Math.Max(1f, 1.1f * u));
-                DrawText(g, key, keyFont, hi ? Color.FromArgb(235, 240, 255) : Color.FromArgb(236, 224, 232, 252), new RectangleF(kr.X + chipPad, kr.Y, kw - chipPad * 2f, chipH), StringAlignment.Center, StringAlignment.Center, true);
-                x += kw + chipGap;
-                float lw = TextW(g, label, labFont);
-                DrawText(g, label, labFont, TextSub, new RectangleF(x, cy - 14f * u, lw + 8f * u, 28f * u), StringAlignment.Near, StringAlignment.Center, true);
-                x += lw + gapItem;
-            }
+            DrawKeyHints(g, hints, l.Hints, u);
         }
     }
 }

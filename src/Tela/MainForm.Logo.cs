@@ -163,13 +163,13 @@ namespace NoahPlay
                             Bitmap thumb = LogoThumb(banners[index], tileW, tileH);
                             if (thumb == null) continue;
                             if (smooth) g.DrawImage(thumb, r.X + col * step + offset, y, tileW, tileH);
-                            else g.DrawImageUnscaled(thumb, r.X + (int)(col * step + offset), y);
+                            else Blit(g, thumb, r.X + (int)(col * step + offset), y);
                         }
                     }
                 }
                 g.Restore(state);
                 Bitmap frame = ScaledFrame(word, r.Width, r.Height);
-                if (frame != null) g.DrawImageUnscaled(frame, r.X, r.Y);
+                if (frame != null) Blit(g, frame, r.X, r.Y);
                 DrawNeon(g, holes, whole, Math.Max(0.9f, tileW * 0.045f));
             }
         }
@@ -179,7 +179,17 @@ namespace NoahPlay
         System.Windows.Forms.Timer logoTimer;
 
         // relogio proprio da logo: nao depende do ritmo de desenho da biblioteca
-        double LogoSeconds { get { return frameClock.Elapsed.TotalSeconds; } }
+        double LogoSeconds { get { return logoHeldAt >= 0 ? logoHeldAt : frameClock.Elapsed.TotalSeconds - logoSkipped; } }
+        double logoHeldAt = -1, logoSkipped;
+
+        // segura as capas da logo enquanto ela viaja da abertura para o menu, e solta de onde parou
+        void HoldLogo(bool hold)
+        {
+            if (hold == logoHeldAt >= 0) return;
+            if (hold) { logoHeldAt = LogoSeconds; return; }
+            logoSkipped = frameClock.Elapsed.TotalSeconds - logoHeldAt;
+            logoHeldAt = -1;
+        }
 
         // Neon discreto nas cores da skin: contorno fraco que respira + um brilho que atravessa a logo.
         void DrawNeon(Graphics g, GraphicsPath outline, RectangleF whole, float unit)
@@ -229,6 +239,7 @@ namespace NoahPlay
         void OnLogoTick(object sender, EventArgs e)
         {
             if (IsDisposed || !Visible || WindowState == System.Windows.Forms.FormWindowState.Minimized) return;
+            WarmCards();
             if (screenBuffered || fullCache == null || !HeaderLogoLive) return; // a tela inteira ja esta sendo animada
             if (!Focused && (!TopMost || launching != null)) return;
             // sem foco (ex.: TV ao lado) o relogio tambem precisa virar o minuto
@@ -253,8 +264,15 @@ namespace NoahPlay
         RectangleF HeaderLogoRect(LayoutInfo l)
         {
             float u = U;
-            float h = 104f * u, w = h * MarkW / MarkH;
-            return new RectangleF((W - w) / 2f, l.Header.Y, w, h); // mesma altura do bloco do relogio
+            float h = 136f * u, w = h * MarkW / MarkH;
+            var r = new RectangleF((W - w) / 2f, 12f * u, w, h); // do alto da tela ate a linha das abas
+            // muitas lojas instaladas: as abas chegam ao meio da tela e a logo fica acima delas
+            if (tabHits.Count > 0 && tabHits[tabHits.Count - 1].Rect.Right > r.X - 12f * u)
+            {
+                h = 104f * u; w = h * MarkW / MarkH;
+                r = new RectangleF((W - w) / 2f, l.Header.Y, w, h);
+            }
+            return r;
         }
 
         void DrawHeaderLogo(Graphics g, LayoutInfo l)
@@ -269,7 +287,7 @@ namespace NoahPlay
             get { return !splashActive && !showHelp && !exitConfirm; }
         }
 
-        Bitmap idleLogoBuffer;
+        Frame idleLogoBuffer;
 
         // quadro parado: recompoe so a area do simbolo, fora da tela, para nao piscar
         void PaintIdleLogo(Graphics g)
@@ -279,19 +297,19 @@ namespace NoahPlay
             Rectangle area = LogoArea();
             area.Intersect(new Rectangle(0, 0, fullCache.Width, fullCache.Height));
             if (area.Width <= 0 || area.Height <= 0) return;
-            if (idleLogoBuffer == null || idleLogoBuffer.Size != area.Size)
+            if (idleLogoBuffer == null || idleLogoBuffer.Width != area.Width || idleLogoBuffer.Height != area.Height)
             {
                 if (idleLogoBuffer != null) idleLogoBuffer.Dispose();
-                idleLogoBuffer = new Bitmap(area.Width, area.Height, PixelFormat.Format32bppPArgb);
+                idleLogoBuffer = new Frame(area.Width, area.Height);
             }
-            using (Graphics bg = Graphics.FromImage(idleLogoBuffer))
+            idleLogoBuffer.CopyFrom(fullCache, area, 0, 0);
+            using (Graphics bg = Graphics.FromImage(idleLogoBuffer.Bmp))
             {
-                bg.DrawImage(fullCache, new Rectangle(0, 0, area.Width, area.Height), area, GraphicsUnit.Pixel);
                 bg.TranslateTransform(-area.X, -area.Y);
                 bg.SmoothingMode = SmoothingMode.AntiAlias;
                 DrawHeaderLogo(bg, l);
             }
-            g.DrawImageUnscaled(idleLogoBuffer, area.X, area.Y);
+            idleLogoBuffer.Show(g, area.X, area.Y);
         }
 
         // simbolo pequeno (menu rapido durante o jogo)

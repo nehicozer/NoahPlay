@@ -10,9 +10,6 @@ namespace NoahPlay
 {
     public partial class MainForm
     {
-        static readonly Color CardTop = Color.FromArgb(255, 24, 34, 52);
-        static readonly Color CardBot = Color.FromArgb(255, 13, 20, 34);
-
         float DrawPill(Graphics g, string text, float x, float y, float h, Color color, bool tinted)
         {
             float u = U;
@@ -54,6 +51,7 @@ namespace NoahPlay
                 return "Steam · " + game.Exe;
             if (game.LaunchMode == 3) return "Xbox · " + game.Url;
             if (game.LaunchMode == 2) return "Riot Client · " + game.Exe;
+            if (game.ByStore) return LauncherOfFolder(game) + " · " + game.Exe;
             return game.Exe;
         }
 
@@ -77,7 +75,7 @@ namespace NoahPlay
             float u = U;
             var d = l.Detail;
             float rad = 24f * u;
-            using (var card = Round(d, rad))
+            using (var card = CardShape(d, u))
             {
                 using (var bg = new LinearGradientBrush(new RectangleF(d.X, d.Y - 2f, Math.Max(4f, d.Width), d.Height + 4f), CardTop, CardBot, 90f))
                     g.FillPath(bg, card);
@@ -99,8 +97,7 @@ namespace NoahPlay
                     DrawDetailContent(g, d, rad, card, game);
                 }
 
-                using (var pen = new Pen(Color.FromArgb(46, 255, 255, 255), Math.Max(1f, 1.2f * u))) g.DrawPath(pen, card);
-                DrawMirageFrame(g, d, u, true);
+                DrawCardEdge(g, d, u, false);
             }
         }
 
@@ -116,13 +113,20 @@ namespace NoahPlay
             return lines * 33f * u + dh + wh + 276f * u;
         }
 
+        // lugar da capa grande no painel
+        RectangleF DetailBannerRect(Graphics g, RectangleF d, Game game)
+        {
+            float cw = d.Width - 48f * U;
+            return new RectangleF(d.X, d.Y, d.Width, Math.Min(d.Width * CoverRatio, d.Height - DetailTextHeight(g, game, cw)));
+        }
+
         void DrawDetailContent(Graphics g, RectangleF d, float rad, GraphicsPath card, Game game)
         {
             float u = U;
             float pad = 24f * u;
             float cw = d.Width - pad * 2f;
-            float bannerH = Math.Min(d.Width * CoverRatio, d.Height - DetailTextHeight(g, game, cw));
-            var bannerRect = new RectangleF(d.X, d.Y, d.Width, bannerH);
+            RectangleF bannerRect = DetailBannerRect(g, d, game);
+            float bannerH = bannerRect.Height;
             Color seam = Mix(CardTop, CardBot, Clamp01(bannerH / d.Height));
             Color sc = SourceColor(game.Source);
 
@@ -229,20 +233,19 @@ namespace NoahPlay
             DrawText(g, stat, F("Segoe UI", 12.5f * u, FontStyle.Regular), TextSub, new RectangleF(x, y, cw, 22f * u), StringAlignment.Near, StringAlignment.Near, true);
 
             // ----- botao JOGAR (fixo na base) -----
-            float hintH = 18f * u;
-            float hintY = d.Bottom - pad - hintH + 3f * u;
+            float hintH = 30f * u;
+            float hintY = d.Bottom - pad - hintH + 9f * u;
             float bh = 58f * u;
             var btn = new RectangleF(x, hintY - 7f * u - bh, cw, bh);
             if (btn.Y > y + 26f * u)
             {
                 float pulse = 0.5f + 0.5f * (float)Math.Sin(time * 3.2f);
                 FillRound(g, RectangleF.Inflate(btn, 5f * u, 5f * u), 20f * u, A(Accent1, (int)(24 + 22 * pulse)));
-                using (var bp = Round(btn, 16f * u))
+                using (var bp = CardShape(btn, u))
                 using (var grad = new LinearGradientBrush(new RectangleF(btn.X - 2f, btn.Y, btn.Width + 4f, btn.Height), Accent1, Accent2, 0f))
                 {
                     g.FillPath(grad, bp);
                     using (var pen = new Pen(Color.FromArgb(90, 255, 255, 255), Math.Max(1f, 1.1f * u))) g.DrawPath(pen, bp);
-                    DrawMirageFrame(g, btn, u, true);
                 }
                 var bf = F("Segoe UI", 20f * u, FontStyle.Bold);
                 string label = "JOGAR";
@@ -253,8 +256,8 @@ namespace NoahPlay
                 var tri = new PointF[] { new PointF(x0, cy - 9.5f * u), new PointF(x0, cy + 9.5f * u), new PointF(x0 + triW, cy) };
                 using (var tb = new SolidBrush(Color.FromArgb(255, 12, 16, 44))) g.FillPolygon(tb, tri);
                 DrawText(g, label, bf, Color.FromArgb(255, 12, 16, 44), new RectangleF(x0 + triW + gapT, btn.Y, lw + 8f * u, btn.Height), StringAlignment.Near, StringAlignment.Center, true);
-                DrawText(g, "A ou Enter para abrir  ·  X ou F para favoritar", F("Segoe UI", 12f * u, FontStyle.Regular), TextMuted,
-                    new RectangleF(x, hintY, cw, hintH), StringAlignment.Center, StringAlignment.Center, true);
+                DrawKeyHints(g, new KeyHint[] { new KeyHint("A", "Enter", "Abrir"), new KeyHint("X", "F", "Favoritar") },
+                    new RectangleF(x, hintY, cw, hintH), u * 0.92f);
                 playButtonRect = btn;
             }
         }

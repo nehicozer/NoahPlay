@@ -11,9 +11,8 @@ namespace NoahPlay
 {
     public partial class MainForm
     {
-        float HelpSection(Graphics g, float x, float y, string title)
+        float HelpSection(Graphics g, float x, float y, string title, float u)
         {
-            float u = U;
             using (var b = new SolidBrush(Accent1)) g.FillRectangle(b, x, y + 2f * u, 4f * u, 15f * u);
             DrawText(g, title, F("Segoe UI", 12.5f * u, FontStyle.Bold), Color.FromArgb(235, 228, 246, 255),
                 new RectangleF(x + 12f * u, y, 400f * u, 20f * u), StringAlignment.Near, StringAlignment.Near, true);
@@ -22,10 +21,10 @@ namespace NoahPlay
 
         void DrawHelp(Graphics g)
         {
-            float u = U;
+            float u = Math.Min(U * 1.24f, Math.Min((W - 60f * U) / 1200f, (H - 150f * U) / 700f)); // grande o bastante para ler do sofa
             using (var dim = new SolidBrush(Color.FromArgb(172, 5, 6, 18))) g.FillRectangle(dim, 0, 0, W, H);
-            float pw = Math.Min(W - 70f * u, 1200f * u);
-            float ph = Math.Min(H - 70f * u, 700f * u);
+            float pw = 1200f * u;
+            float ph = 700f * u;
             var p = new RectangleF((W - pw) / 2f, (H - ph) / 2f, pw, ph);
             DrawPanelBox(g, p, 28f * u, Accent1);
 
@@ -62,10 +61,10 @@ namespace NoahPlay
             float footerY = p.Bottom - 36f * u;
 
             // ================= COLUNA ESQUERDA: CONTROLE E TECLADO =================
-            float y = HelpSection(g, c1, top, "CONTROLE E TECLADO");
+            float y = HelpSection(g, c1, top, "CONTROLE E TECLADO", u);
             string[][] rows = new string[][] {
                 new string[] { "A / Enter", "Abrir o jogo selecionado" },
-                new string[] { "B / Esc", "Voltar ou fechar o Noah Play" },
+                new string[] { "B / Esc", "Voltar para o menu inicial" },
                 new string[] { "X / F", "Marcar ou desmarcar favorito" },
                 new string[] { "Y / R", "Procurar jogos de novo (atualizar)" },
                 new string[] { "Setas / D-pad", "Andar pelos jogos" },
@@ -78,13 +77,14 @@ namespace NoahPlay
                 new string[] { "F4 / X na ajuda", "Escolher tela" },
                 new string[] { "F6", "Escolher capa local do jogo" },
                 new string[] { "F7", "Preparar o PC para jogar na TV" },
+                new string[] { "F9 / RB na ajuda", "Dar sua opinião sobre o Noah" },
                 new string[] { "J (na ajuda)", config.SkipLauncher ? "Clique em JOGAR no iniciador: ligado" : "Clique em JOGAR no iniciador: desligado" }
             };
             var keyFont = F("Segoe UI", 11.5f * u, FontStyle.Bold);
             var labFont = F("Segoe UI", 13f * u, FontStyle.Regular);
             float keyColW = 0f;
             foreach (var row in rows) keyColW = Math.Max(keyColW, TextW(g, row[0], keyFont) + 22f * u);
-            float rowH = 25f * u, rowStep = 28f * u;
+            float rowH = 24f * u, rowStep = 26f * u;
             foreach (var row in rows)
             {
                 var kr = new RectangleF(c1, y, keyColW, rowH);
@@ -104,7 +104,7 @@ namespace NoahPlay
             DrawWrapped(g, note2, noteFont, TextMuted, c1, y, colW);
 
             // ================= COLUNA DIREITA: TV PELO MOONLIGHT =================
-            float y2 = HelpSection(g, c2, top, "JOGAR NA TV COM MOONLIGHT");
+            float y2 = HelpSection(g, c2, top, "JOGAR NA TV COM MOONLIGHT", u);
 
             // status do Sunshine
             Color stCol = sunshineOn ? Good : Warn;
@@ -122,10 +122,10 @@ namespace NoahPlay
 
             // passos
             string[] steps = new string[] {
-                "Só na primeira vez: aperte F7 neste PC e escolha Sim.",
-                "Na TV, abra o Moonlight e escolha este PC.",
+                "Só na primeira vez: ligue a Depuração ADB no Fire TV, aperte F7 neste PC e escolha Sim.",
+                "Depois disso, abra o Noah Play na tela inicial do Fire TV, ou só ligue o controle nele.",
                 "Se o Moonlight pedir um PIN, digite o código que aparecer no Sunshine deste PC.",
-                "Escolha Noah Play. Pronto, é só jogar com o controle."
+                "Na primeira vez, escolha Noah Play no Moonlight. Daí em diante ele abre direto."
             };
             var stepFont = F("Segoe UI", 13f * u, FontStyle.Regular);
             var numFont = F("Segoe UI", 11f * u, FontStyle.Bold);
@@ -155,7 +155,7 @@ namespace NoahPlay
             // Riot Games
             if (y2 + 96f * u < footerY)
             {
-                y2 = HelpSection(g, c2, y2, "RIOT GAMES");
+                y2 = HelpSection(g, c2, y2, "RIOT GAMES", u);
                 bool riotOk = !string.IsNullOrEmpty(Scanner.RiotClientExe);
                 Color rCol = riotOk ? Good : Warn;
                 using (var b = new SolidBrush(rCol)) g.FillEllipse(b, c2, y2 + 6f * u, 9f * u, 9f * u);
@@ -172,10 +172,11 @@ namespace NoahPlay
             var footParts = new List<string>();
             footParts.Add(allGames.Count + (allGames.Count == 1 ? " jogo encontrado" : " jogos encontrados"));
             foreach (var dm in Scanner.DriveList) footParts.Add(dm.ChipText());
+            footParts.Add(Updater.VersionText + " (F8 / LB: procurar atualização)");
             footParts.Add("Configurações em %APPDATA%\\NoahPlay");
             string foot = string.Join("  ·  ", footParts.ToArray());
-            DrawText(g, foot, F("Segoe UI", 11.5f * u, FontStyle.Regular), TextMuted,
-                new RectangleF(p.X + pad, footerY, pw - pad * 2f, 22f * u), StringAlignment.Center, StringAlignment.Center, true);
+            DrawFooterText(g, foot, FooterFont(14.5f * u), FooterColor,
+                new RectangleF(p.X + pad, footerY, pw - pad * 2f, 24f * u), StringAlignment.Center);
         }
     }
 }

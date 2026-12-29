@@ -257,7 +257,7 @@ namespace NoahPlay
         // null = a Steam respondeu que nao tem; falha de internet sobe para tentar na proxima abertura
         static byte[] Get(string url)
         {
-            ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2
+            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
             var req = (HttpWebRequest)WebRequest.Create(url);
             req.Timeout = 8000;
             req.ReadWriteTimeout = 8000;

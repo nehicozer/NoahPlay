@@ -4,6 +4,7 @@
 //  Nunca registre senhas, dados do usuario.
 // ============================================================
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
@@ -14,6 +15,7 @@ namespace NoahPlay
         // limite do arquivo; ao passar disso, a metade mais antiga e descartada
         public const long MaxBytes = 256 * 1024;
         static readonly object Sync = new object();
+        static readonly Dictionary<string, DateTime> Recent = new Dictionary<string, DateTime>();
 
         public static string FilePath
         {
@@ -29,6 +31,15 @@ namespace NoahPlay
             if (ex == null) return;
             string msg = (ex.Message ?? "").Replace("\r", " ").Replace("\n", " ");
             if (msg.Length > 500) msg = msg.Substring(0, 500) + "...";
+            // sem internet, por exemplo, cada capa repetiria a mesma linha
+            string same = context + "|" + msg;
+            DateTime now = DateTime.UtcNow, last;
+            lock (Recent)
+            {
+                if (Recent.TryGetValue(same, out last) && (now - last).TotalMinutes < 10) return;
+                if (Recent.Count > 200) Recent.Clear();
+                Recent[same] = now;
+            }
             WriteLine("[" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "] " + context + ": " + ex.GetType().Name + ": " + msg);
         }
 
