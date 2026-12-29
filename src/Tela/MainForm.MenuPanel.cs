@@ -181,6 +181,8 @@ namespace NoahPlay
                 }
                 list.Add(new Row { Label = "Jogar na TV", Value = sunshineOn ? "Sunshine ligado" : "Preparar", Help = "Prepara o Sunshine e o aviso no Fire TV. É só uma vez; o Windows vai pedir permissão.",
                     Press = delegate { Sfx("confirmar"); PrepareTv(); } });
+                list.Add(new Row { Label = "Abrir ao ligar o controle", Help = "Quando um controle liga no Fire TV, o Noah abre na TV. Dá para cancelar em 5 segundos.",
+                    On = delegate { return config.TvPadStart; }, Press = delegate { config.TvPadStart = !config.TvPadStart; config.Save(); Tv.UpdateFireTv(config.TvPadStart); Sfx("confirmar"); } });
             }
             return list;
         }
