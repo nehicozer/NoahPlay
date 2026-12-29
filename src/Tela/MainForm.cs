@@ -858,8 +858,7 @@ namespace NoahPlay
             if (assist == null) return;
             var a = assist;
             assist = null;
-            a.Close();
-            a.Dispose();
+            a.FadeAndClose();
         }
 
         void RestoreMain()
@@ -952,7 +951,7 @@ namespace NoahPlay
             if (!sent)
             {
                 pendingGame = null; assistNote = "Não consegui fechar. Saia pelo menu do próprio jogo.";
-                if (assist != null) assist.Invalidate();
+                if (assist != null) assist.Wake();
                 return;
             }
             closeRequested = game;
