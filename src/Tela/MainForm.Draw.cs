@@ -365,7 +365,7 @@ namespace NoahPlay
 
             // linha 1: relogio em destaque
             float left = DrawClock(g, l.Header.Right, l.Header.Y) - 12f * u;
-            float limit = HeaderLogoRect(l).Right + 24f * u;
+            float limit = W / 2f + 63f * u; // livre para a logo do meio
 
             // linha 2: demais informacoes, todas do mesmo tamanho
             float h = 30f * u, y = l.Header.Bottom - h, upperY = l.Header.Y + (62f * u - h) / 2f;
