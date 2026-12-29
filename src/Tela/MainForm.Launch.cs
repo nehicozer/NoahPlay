@@ -625,7 +625,9 @@ namespace NoahPlay
                 bool nameCand = ContainsName(s.CompanionNames, name);
                 bool titleCand = false;
                 List<WinInfo> pw;
-                if (wins != null && wins.TryGetValue(pid, out pw))
+                // o launcher do proprio jogo costuma ter o mesmo titulo (ex.: metal_slug_launcher): nao e o jogo
+                bool ownLauncher = s.GameWatchNames.Length > 0 && InitiatorLooksLikeLauncher(name);
+                if (!ownLauncher && wins != null && wins.TryGetValue(pid, out pw))
                 {
                     foreach (WinInfo w in pw)
                         if (TitleMatches(g.Title, w.Title)) { titleCand = true; break; }
