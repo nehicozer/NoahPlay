@@ -29,7 +29,7 @@ namespace NoahPlay
         public const int Ready = 0, NotFound = 1, Denied = 2, NoMoonlight = 3, Failed = 4;
 
         const int Port = 5555, ScanWaitMs = 1500;
-        const int ApkVersion = 2; // o versionCode dos dois AndroidManifest.xml
+        const int ApkVersion = 3; // o versionCode dos dois AndroidManifest.xml
         const string Package = "com.noahplay.tv", PadPackage = "com.noahplay.tv.controle", RemoteApk = "/data/local/tmp/noah-tv.apk";
         static readonly object sync = new object();
 

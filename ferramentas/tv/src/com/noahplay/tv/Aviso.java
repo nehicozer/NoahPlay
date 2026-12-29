@@ -21,13 +21,24 @@ public class Aviso extends Cartao {
     @Override
     protected void onCreate(Bundle estado) {
         super.onCreate(estado);
-        escrever("Noah Play aberto no PC", "Aperte OK para jogar nesta TV.");
-        botao("Jogar na TV", new View.OnClickListener() {
-            @Override public void onClick(View v) { jogar(); }
-        });
-        botao("Agora não", new View.OnClickListener() {
+        montar();
+    }
+
+    // Com "titulo" e "texto", e so um recado do PC; sem eles, o convite para jogar.
+    private void montar() {
+        String recado = getIntent().getStringExtra("titulo"), detalhe = getIntent().getStringExtra("texto");
+        botoes.removeAllViews();
+        if (recado != null) escrever(recado, detalhe == null ? "" : detalhe);
+        else {
+            escrever("Noah Play aberto no PC", "Aperte OK para jogar nesta TV.");
+            botao("Jogar na TV", new View.OnClickListener() {
+                @Override public void onClick(View v) { jogar(); }
+            });
+        }
+        botao(recado != null ? "Fechar" : "Agora não", new View.OnClickListener() {
             @Override public void onClick(View v) { finish(); }
         });
+        relogio.removeCallbacks(fechar);
         relogio.postDelayed(fechar, FECHA_SOZINHO);
     }
 
@@ -35,8 +46,7 @@ public class Aviso extends Cartao {
     protected void onNewIntent(Intent novo) {
         super.onNewIntent(novo);
         setIntent(novo);
-        relogio.removeCallbacks(fechar);
-        relogio.postDelayed(fechar, FECHA_SOZINHO);
+        montar();
     }
 
     @Override

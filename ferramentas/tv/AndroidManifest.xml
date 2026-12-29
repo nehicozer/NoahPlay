@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Ao mudar qualquer coisa nesta pasta, aumente versionCode aqui e em controle/, e ApkVersion em FireTv.cs. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.noahplay.tv" android:versionCode="2" android:versionName="2.0">
+    package="com.noahplay.tv" android:versionCode="3" android:versionName="3.0">
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="23" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />

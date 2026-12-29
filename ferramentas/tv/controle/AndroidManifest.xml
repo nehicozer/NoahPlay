@@ -2,7 +2,7 @@
 <!-- Separado do Noah da TV de proposito: precisa da permissao de aparecer sobre outros aplicativos, que
      algumas versoes do Fire OS recusam. Se isso acontecer, o icone e o aviso continuam funcionando. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.noahplay.tv.controle" android:versionCode="2" android:versionName="2.0">
+    package="com.noahplay.tv.controle" android:versionCode="3" android:versionName="3.0">
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="23" />
     <uses-permission android:name="android.permission.BLUETOOTH" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
