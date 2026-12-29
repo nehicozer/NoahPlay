@@ -3,9 +3,10 @@
 //  F7 prepara tudo uma unica vez: Sunshine liga com o Windows e
 //  "Noah Play" aparece na lista do Moonlight.
 //
-//  O Sunshine chama sempre %APPDATA%\NoahPlay\NoahTV.exe, uma copia
-//  que o Noah renova a cada abertura e que sabe a pasta atual dele.
-//  Assim, trocar o Noah de pasta nao quebra o atalho da TV.
+//  O Sunshine chama o proprio NoahPlay.exe com --tv. Se o Noah mudar de
+//  pasta, ele percebe e pede um F7. Versoes antigas deixavam uma copia
+//  do programa (NoahTV.exe) em %APPDATA%; copia escondida de si mesmo e
+//  o que um virus faz, e o antivirus do Windows bloqueava. Nao recriar.
 // ============================================================
 using System;
 using System.Collections.Generic;
@@ -14,9 +15,12 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.Win32;
 
@@ -30,10 +34,12 @@ namespace NoahPlay
 
         [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int processId);
 
-        static string Folder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NoahPlay"); } }
-        static string Stub { get { return Path.Combine(Folder, "NoahTV.exe"); } }
-        static string Pointer { get { return Path.Combine(Folder, "pasta.txt"); } }
+        internal static string Folder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NoahPlay"); } }
+        static string OldCopy { get { return Path.Combine(Folder, "NoahTV.exe"); } }
+        static string OldPointer { get { return Path.Combine(Folder, "pasta.txt"); } }
+        static string ShortcutFile { get { return Path.Combine(Folder, "tv-atalho.txt"); } } // programa que o Sunshine chama
         static string CoverFile { get { return Path.Combine(Folder, "tv-capa.png"); } }
+        static string AppIdFile { get { return Path.Combine(Folder, "tv-jogo.txt"); } }
         static string Self { get { return Assembly.GetExecutingAssembly().Location; } }
 
         // ================= uma janela so =================
@@ -46,11 +52,20 @@ namespace NoahPlay
         {
             bool created;
             open = new Mutex(false, OpenName, out created);
-            if (created) return true;
+            // atualizacao: a versao anterior ainda esta aberta e fecha logo depois desta aparecer
+            if (created || Updater.Restarted) return true;
             open.Close();
             open = null;
             ShowRunning();
             return false;
+        }
+
+        // Fechando, ja com tudo salvo: quem abrir de novo neste instante abre um Noah novo,
+        // em vez de chamar a janela que esta sumindo.
+        public static void ReleaseInstance()
+        {
+            if (show != null) { show.Close(); show = null; }
+            if (open != null) { open.Close(); open = null; }
         }
 
         static bool IsOpen()
@@ -86,14 +101,12 @@ namespace NoahPlay
         // e isso que faz a transmissao encerrar junto.
         public static void RunFromTv()
         {
+            SaveAppId();
             if (IsOpen()) ShowRunning();
             else
             {
-                string target = "";
-                try { target = File.ReadAllText(Pointer, Encoding.UTF8).Trim(); } catch { }
-                if (!File.Exists(target)) return;
-                var psi = new ProcessStartInfo(target);
-                psi.WorkingDirectory = Path.GetDirectoryName(target);
+                var psi = new ProcessStartInfo(Self, FromTvArg);
+                psi.WorkingDirectory = Path.GetDirectoryName(Self);
                 psi.UseShellExecute = false;
                 Process.Start(psi);
                 for (int i = 0; i < 60 && !IsOpen(); i++) Thread.Sleep(500);
@@ -101,18 +114,105 @@ namespace NoahPlay
             while (IsOpen()) Thread.Sleep(500);
         }
 
-        // renova a copia usada pela TV e a pasta atual
-        public static void RefreshStub()
+        // O Sunshine diz o numero do Noah na lista do Moonlight. Com ele, o aviso da TV
+        // abre a transmissao direto; ate la, abre a tela inicial do Moonlight.
+        static void SaveAppId()
+        {
+            string id = Environment.GetEnvironmentVariable("SUNSHINE_APP_ID");
+            if (string.IsNullOrEmpty(id)) return;
+            try { File.WriteAllText(AppIdFile, id); } catch (Exception ex) { Log.Error("numero do Noah no Moonlight", ex); }
+        }
+
+        // ================= ao abrir o Noah =================
+
+        public const string FromTvArg = "--da-tv";
+        public static bool OpenedFromTv; // ja esta sendo visto na TV: sem aviso
+
+        // Em segundo plano, depois da janela aparecer: liga o Sunshine se estiver parado e avisa a TV.
+        // sunshineStarted recebe true se o Sunshine foi ligado e false se o Windows nao deixou.
+        public static void OnAppOpened(bool sunshineOn, bool padStart, Action<bool> sunshineStarted)
+        {
+            var t = new Thread(delegate()
+            {
+                try
+                {
+                    Thread.Sleep(1500); // a abertura do app vem primeiro
+                    if (!sunshineOn)
+                    {
+                        string service, root;
+                        if (!FindSunshine(out service, out root)) return;
+                        int code = Run("sc.exe", "start \"" + service + "\"");
+                        bool ok = code == 0 || code == 1056; // 1056: ja estava ligado
+                        sunshineStarted(ok);
+                        if (!ok) { Log.WriteLine("[TV] o Sunshine nao ligou: sc start = " + code); return; }
+                    }
+                    FireTv.Notify(PcId(), AppId(), padStart, !OpenedFromTv);
+                }
+                catch (Exception ex) { Log.Error("TV ao abrir", ex); }
+            });
+            t.IsBackground = true;
+            t.Priority = ThreadPriority.BelowNormal;
+            t.Start();
+        }
+
+        static string AppId() { return File.Exists(AppIdFile) ? File.ReadAllText(AppIdFile).Trim() : ""; }
+
+        // F7, depois do Sunshine pronto
+        public static int SetupFireTv(bool padStart, Action asking) { return FireTv.Setup(PcId(), AppId(), padStart, asking); }
+
+        // Mudou um ajuste da TV: leva para ela agora. Desligada, recebe na proxima vez que o Noah abrir.
+        public static void UpdateFireTv(bool padStart)
+        {
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try { FireTv.Notify(PcId(), AppId(), padStart, false); }
+                catch (Exception ex) { Log.Error("ajuste da TV", ex); }
+            });
+        }
+
+        // Identidade deste PC no Moonlight. Espera o Sunshine terminar de ligar.
+        static string PcId()
+        {
+            for (int i = 0; i < 20; i++)
+            {
+                try
+                {
+                    using (var web = new WebClient())
+                    {
+                        web.Proxy = null;
+                        Match m = Regex.Match(web.DownloadString("http://127.0.0.1:47989/serverinfo"), "<uniqueid>([^<]+)</uniqueid>");
+                        return m.Success ? m.Groups[1].Value : "";
+                    }
+                }
+                catch (WebException) { Thread.Sleep(1000); }
+            }
+            return "";
+        }
+
+        // A TV foi preparada, mas o atalho dela aponta para outra pasta ou para a copia antiga?
+        public static bool ShortcutIsOld()
         {
             try
             {
-                Directory.CreateDirectory(Folder);
-                File.WriteAllText(Pointer, Self, new UTF8Encoding(false));
-                var a = new FileInfo(Self);
-                var b = new FileInfo(Stub);
-                if (!b.Exists || a.Length != b.Length || a.LastWriteTimeUtc != b.LastWriteTimeUtc) File.Copy(Self, Stub, true);
+                if (File.Exists(ShortcutFile))
+                    return !string.Equals(File.ReadAllText(ShortcutFile, Encoding.UTF8).Trim(), Self, StringComparison.OrdinalIgnoreCase);
+                if (!File.Exists(CoverFile)) return false; // o F7 nunca foi usado
+                // atalho da versao antiga: enquanto o F7 nao for apertado, ele segue abrindo a pasta certa
+                File.WriteAllText(OldPointer, Self, new UTF8Encoding(false));
+                return true;
             }
-            catch (Exception ex) { Log.Error("copia para a TV", ex); } // em uso pela TV: renova na proxima abertura
+            catch (Exception ex) { Log.Error("atalho da TV", ex); return false; }
+        }
+
+        static void SaveShortcut()
+        {
+            try
+            {
+                File.WriteAllText(ShortcutFile, Self, new UTF8Encoding(false));
+                File.Delete(OldPointer);
+                File.Delete(OldCopy); // o Sunshine ja nao usa a copia
+            }
+            catch (Exception ex) { Log.Error("guardar o atalho da TV", ex); }
         }
 
         // ================= preparar o Sunshine =================
@@ -122,17 +222,16 @@ namespace NoahPlay
         {
             string service, root;
             if (!FindSunshine(out service, out root)) return NotInstalled;
-            RefreshStub();
-            if (!File.Exists(Stub)) return Failed;
-            try { SaveCover(); } catch (Exception ex) { Log.Error("capa da TV", ex); }
+            try { Directory.CreateDirectory(Folder); SaveCover(); } catch (Exception ex) { Log.Error("capa da TV", ex); }
             try
             {
-                var psi = new ProcessStartInfo(Self, "--configurar-sunshine \"" + Stub + "\" \"" + CoverFile + "\"");
+                var psi = new ProcessStartInfo(Self, "--configurar-sunshine \"" + Self + "\" \"" + CoverFile + "\" " + WindowsIdentity.GetCurrent().User.Value);
                 psi.Verb = "runas";
                 psi.UseShellExecute = true;
                 using (Process p = Process.Start(psi))
                 {
                     p.WaitForExit();
+                    if (p.ExitCode == Ok) SaveShortcut();
                     return p.ExitCode;
                 }
             }
@@ -145,7 +244,7 @@ namespace NoahPlay
         }
 
         // parte com permissao de administrador
-        public static int Configure(string stub, string cover)
+        public static int Configure(string program, string cover, string user)
         {
             string service, root;
             if (!FindSunshine(out service, out root)) return NotInstalled;
@@ -153,12 +252,13 @@ namespace NoahPlay
             {
                 string file = Path.Combine(root, "config", "apps.json");
                 string text = File.Exists(file) ? File.ReadAllText(file, Encoding.UTF8) : "";
-                string changed = AddApp(text, stub, cover);
+                string changed = AddApp(text, program, cover);
                 if (changed == null) { Log.WriteLine("[TV] apps.json ilegivel; nada foi alterado: " + file); return Failed; }
                 if (text.Length > 0 && !File.Exists(file + ".antes-do-noah")) File.Copy(file, file + ".antes-do-noah");
                 File.WriteAllText(file, changed, new UTF8Encoding(false));
 
                 Run("sc.exe", "config \"" + service + "\" start= auto");
+                AllowStart(service, user);
                 Run("net.exe", "stop \"" + service + "\"");
                 int started = Run("net.exe", "start \"" + service + "\"");
                 Log.WriteLine("[TV] Sunshine configurado em " + root + "; servico " + service + " iniciado=" + (started == 0));
@@ -167,20 +267,56 @@ namespace NoahPlay
             catch (Exception ex) { Log.Error("configurar o Sunshine", ex); return Failed; }
         }
 
+        // Deixa a pessoa ligar o Sunshine sem a pergunta do Windows. So ligar: parar e mudar seguem protegidos.
+        static void AllowStart(string service, string user)
+        {
+            string before;
+            if (Run("sc.exe", "sdshow \"" + service + "\"", out before) != 0) return;
+            string after = AddStartRight(before.Trim(), user);
+            if (after == null) { Log.WriteLine("[TV] permissao do servico em formato desconhecido; nada foi alterado"); return; }
+            if (after != before.Trim()) Run("sc.exe", "sdset \"" + service + "\" \"" + after + "\"");
+        }
+
+        // null = texto que nao deu para entender
+        internal static string AddStartRight(string sddl, string user)
+        {
+            if (!Regex.IsMatch(user, @"^S-1-[0-9-]+$")) return null;
+            Match m = Regex.Match(sddl, @"^(D:[A-Z]*(?:\([^()]*\))+)(S:.*)?$");
+            if (!m.Success) return null;
+            string right = "(A;;LCRP;;;" + user + ")"; // LC = ver o estado, RP = ligar
+            if (sddl.Contains(right)) return sddl;
+            return m.Groups[1].Value + right + m.Groups[2].Value;
+        }
+
         static int Run(string exe, string args)
         {
+            string output;
+            return Run(exe, args, out output);
+        }
+
+        static int Run(string exe, string args, out string output)
+        {
+            output = "";
             var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, exe), args);
             psi.UseShellExecute = false;
             psi.CreateNoWindow = true;
-            using (Process p = Process.Start(psi))
+            psi.RedirectStandardOutput = true;
+            var text = new StringBuilder();
+            using (Process p = new Process())
             {
+                p.StartInfo = psi;
+                p.OutputDataReceived += delegate(object s, DataReceivedEventArgs e) { if (e.Data != null) text.AppendLine(e.Data); };
+                p.Start();
+                p.BeginOutputReadLine();
                 if (!p.WaitForExit(40000)) return -1;
+                p.WaitForExit(); // termina de ler a saida
+                output = text.ToString();
                 return p.ExitCode;
             }
         }
 
         // Coloca o Noah no comeco da lista, sem mexer nos outros. null = arquivo que nao deu para ler.
-        internal static string AddApp(string text, string stub, string cover)
+        internal static string AddApp(string text, string program, string cover)
         {
             Dictionary<string, object> data;
             if (text.Trim().Length == 0)
@@ -211,8 +347,8 @@ namespace NoahPlay
             if (mine == null) mine = new Dictionary<string, object>();
             else apps.Remove(mine);
             mine["name"] = AppName;
-            mine["cmd"] = "\"" + stub + "\" --tv";
-            mine["working-dir"] = Path.GetDirectoryName(stub);
+            mine["cmd"] = "\"" + program + "\" --tv";
+            mine["working-dir"] = Path.GetDirectoryName(program);
             if (File.Exists(cover)) mine["image-path"] = cover;
             apps.Insert(0, mine);
             data["apps"] = apps;

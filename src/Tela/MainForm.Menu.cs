@@ -45,7 +45,7 @@ namespace NoahPlay
         AssistForm.Canvas[] wallColumns;
         bool[] wallReady;
         int wallRows, tilePitch, wallTileW, wallTileH, warmTick;
-        Bitmap homeBackFrom;
+        Frame homeBackFrom;
         string homeTopKey = "";
         class StageCard { public string Look; public AssistForm.Canvas Image; }
         readonly Dictionary<string, StageCard> stageCards = new Dictionary<string, StageCard>();
@@ -57,6 +57,7 @@ namespace NoahPlay
 
         void OpenHome()
         {
+            panelFromLibrary = false;
             homeFromSplash = splashFadeAt == time;
             splashFadeAt = -1f;
             homeActive = true;
@@ -113,7 +114,8 @@ namespace NoahPlay
         AssistForm.Canvas RenderLibrary()
         {
             var picture = new AssistForm.Canvas(Math.Max(1, ClientSize.Width), Math.Max(1, ClientSize.Height));
-            using (Graphics g = Graphics.FromImage(picture.Bmp)) PaintScene(g);
+            EnsureSceneCache();
+            using (Graphics g = Graphics.FromImage(picture.Bmp)) { Blit(g, fullCache.Bmp, 0, 0); PaintScene(g); }
             return picture;
         }
 
@@ -240,8 +242,8 @@ namespace NoahPlay
             homeInputAt = time;
             if (NickEditing) return NickKey(e);
             e.SuppressKeyPress = true;
-            if (e.KeyCode == Keys.F3) { OpenPanel(HomeView.Settings); SetTab(TabLook); }
-            else if (e.KeyCode == Keys.F4) { OpenPanel(HomeView.Settings); SetTab(TabScreen); }
+            if (e.KeyCode == Keys.F3) OpenSettings(TabLook);
+            else if (e.KeyCode == Keys.F4) OpenSettings(TabScreen);
             else if (e.KeyCode != Keys.F6) { e.SuppressKeyPress = false; return false; }
             return true;
         }
@@ -263,6 +265,7 @@ namespace NoahPlay
                 {
                     if (homeView != HomeView.Menu)
                     {
+                        panelFromLibrary = false;
                         // com o painel aberto, clicar em outro item fecha o painel e mostra o item
                         ClosePanel(true);
                         SelectItem(hit.Key, false);
@@ -308,10 +311,10 @@ namespace NoahPlay
             if (homeLeaveAt >= 0f && time - homeLeaveAt >= LeaveSeconds) { CloseHome(true); return; }
             EnsureHome();
             float step = 1f - (float)Math.Exp(-dt * 14f);
-            bool leaving = homeLeaveAt >= 0f, covered = showHelp || exitConfirm;
+            bool leaving = homeLeaveAt >= 0f, covered = showHelp || exitConfirm || UpdateOnScreen;
             bool moving = leaving || time - homeAt < EnterSeconds || time - stageAt < StageSeconds;
             if (homeFromSplash && time - homeAt >= GlideSeconds) EndGlide();
-            moving |= homeOther != null;
+            moving |= homeOther != null || updateRunning; // a barra da atualizacao anda o tempo todo
             if (homeOther != null && !leaving && time - otherAt >= LeaveSeconds) DisposeCanvas(ref homeOther);
 
             foreach (string item in HomeItems())
@@ -404,13 +407,13 @@ namespace NoahPlay
 
         void BuildHomeBack(int w, int h)
         {
-            if (bgCache == null || bgCache.Width != w || bgCache.Height != h) BuildBgCache(w, h);
+            EnsureBgCache(w, h);
             if (homeBack != null && (homeBack.Width != w || homeBack.Height != h)) DisposeHome();
             if (homeBack == null) homeBack = new AssistForm.Canvas(w, h);
             using (Graphics g = Graphics.FromImage(homeBack.Bmp))
             {
                 g.Clear(Color.FromArgb(10, 16, 29));
-                g.DrawImageUnscaled(bgCache, 0, 0);
+                Blit(g, bgCache.Bmp, 0, 0);
                 if (visitorUnder != null) g.DrawImageUnscaled(visitorUnder, visitorAt.X, visitorAt.Y);
             }
             homeBackFrom = bgCache;
@@ -614,6 +617,7 @@ namespace NoahPlay
                     DrawHints(g, GetLayout());
                 }
                 if (toastText.Length > 0) DrawToast(g, GetLayout());
+                DrawUpdate(g);
             }
             if (homeOther != null)
             {

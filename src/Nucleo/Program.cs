@@ -1,7 +1,7 @@
 // ============================================================
 // NOAH PLAY - ponto de entrada
 // Uso normal: NoahPlay.exe
-// Pela TV:    NoahTV.exe --tv (chamado pelo Sunshine; ver Tv.cs)
+// Pela TV:    NoahPlay.exe --tv (chamado pelo Sunshine; ver Tv.cs)
 // Diagnostico: NoahPlay.exe --scan relatorio.txt
 // ============================================================
 using System;
@@ -17,9 +17,11 @@ namespace NoahPlay
         [STAThread]
         static int Main(string[] args)
         {
+            int exitCode;
+            if (Updater.HandleArgs(ref args, out exitCode)) return exitCode;
             MigrateProfile();
             if (args != null && args.Length > 0 && args[0] == "--tv") { Tv.RunFromTv(); return 0; }
-            if (args != null && args.Length > 2 && args[0] == "--configurar-sunshine") return Tv.Configure(args[1], args[2]);
+            if (args != null && args.Length > 3 && args[0] == "--configurar-sunshine") return Tv.Configure(args[1], args[2], args[3]);
             if (args != null && args.Length > 0 && args[0] == "--scan")
             {
                 string outPath = args.Length > 1 ? args[1] : Path.Combine(Path.GetTempPath(), "noah-scan.txt");
@@ -32,15 +34,13 @@ namespace NoahPlay
             }
 
             if (!Tv.ClaimSingleInstance()) return 0; // ja esta aberto: so vem para a frente
-            Tv.RefreshStub();
+            Tv.OpenedFromTv = args != null && args.Length > 0 && args[0] == Tv.FromTvArg;
             try
             {
-                AppDomain.CurrentDomain.UnhandledException += delegate(object sender, UnhandledExceptionEventArgs ue)
-                {
-                    try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "noah-erro.txt"), DateTime.Now.ToString("s") + " " + ue.ExceptionObject + "\r\n"); } catch { }
-                };
+                Session.WatchErrors();
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
+                Session.Opened();
                 MainForm form = new MainForm();
                 // A barra de tarefas do Windows usa o Icon da janela principal.
                 // O executavel recebe noah.ico pelo parametro /win32icon em compilar.bat.
@@ -53,11 +53,15 @@ namespace NoahPlay
                 }
                 catch (Exception) { /* Mantem o icone padrao se nao houver recurso. */ }
                 form.ShowIcon = true;
+                Updater.ReportReady(form, delegate { return form.Opening; });
                 Application.Run(form);
+                Session.Closed("a janela terminou sem aviso");
             }
             catch (Exception ex)
             {
-                try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "noah-erro.txt"), ex.ToString()); } catch { }
+                Session.Because("erro ao abrir: " + ex);
+                Session.Closed("");
+                if (Updater.Restarted) return 1; // a versao anterior percebe e volta sozinha
                 MessageBox.Show("Ocorreu um erro ao abrir o Noah Play:\n\n" + ex.Message, "Noah Play", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             return 0;

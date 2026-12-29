@@ -163,6 +163,7 @@ namespace NoahPlay
                 {
                     string cur = g.BannerPath ?? "";
                     if (cur.Length == 0 || IsGenerated(cur) || !File.Exists(cur)) return;
+                    if (IsJpeg(cur)) return; // JPEG nao tem transparencia: nao ha borda para recortar
                     // analisa uma copia propria da capa, nunca o bitmap que a janela usa
                     Bitmap own = Scanner.LoadBitmap(cur);
                     if (own == null) return;
@@ -206,6 +207,16 @@ namespace NoahPlay
         }
 
         // ---------------- arquivos ----------------
+
+        static bool IsJpeg(string path)
+        {
+            try
+            {
+                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                    return fs.ReadByte() == 0xFF && fs.ReadByte() == 0xD8;
+            }
+            catch { return false; }
+        }
 
         static bool IsGenerated(string path)
         {

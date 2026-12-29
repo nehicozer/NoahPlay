@@ -51,8 +51,25 @@ namespace NoahPlay
             Invalidate();
         }
 
+        bool panelFromLibrary; // aberto por atalho na biblioteca: ao fechar, volta para ela
+
+        // F3 e F4: a mesma tela de configuracoes do menu, ja na aba certa e na opcao em uso
+        void OpenSettings(int tab)
+        {
+            showHelp = false;
+            bool library = !HomeOn;
+            if (library) BackToHome();
+            OpenPanel(HomeView.Settings);
+            SetTab(tab);
+            settingsRow = Math.Max(0, Rows().FindIndex(delegate(Row r) { return r.Chosen; }));
+            focusSnap = true;
+            panelFromLibrary = library;
+            Invalidate();
+        }
+
         void ClosePanel(bool sound)
         {
+            if (panelFromLibrary) { Sfx("voltar"); LeaveHome(); return; }
             draggingVolume = false;
             nickEdit = null;
             homeView = HomeView.Menu;
@@ -130,6 +147,8 @@ namespace NoahPlay
                     Press = delegate { Sfx("confirmar"); RefreshLibrary(); } });
                 list.Add(new Row { Label = "Controles e atalhos", Help = "Todos os botões do controle e as teclas do teclado.", Value = "Ver",
                     Press = delegate { Sfx("confirmar"); showHelp = true; } });
+                list.Add(new Row { Label = "Atualizar o Noah", Help = "O Noah já se atualiza sozinho ao abrir. Aqui você procura na hora. Seus favoritos e capas continuam.", Value = updateChecking ? "Procurando..." : Updater.VersionText,
+                    Press = delegate { Sfx("confirmar"); CheckUpdate(true); } });
             }
             else if (settingsTab == TabSound)
             {
@@ -160,8 +179,10 @@ namespace NoahPlay
                         Value = s.Bounds.Width + " × " + s.Bounds.Height, Help = screens.Length > 1 ? "Onde o Noah aparece. A escolha fica guardada." : "O Noah já está na única tela ligada a este PC.",
                         Press = delegate { MoveToScreen(s); } });
                 }
-                list.Add(new Row { Label = "Jogar na TV", Value = sunshineOn ? "Sunshine ligado" : "Preparar", Help = "Prepara este PC para o Moonlight da TV. É só uma vez; o Windows vai pedir permissão.",
+                list.Add(new Row { Label = "Jogar na TV", Value = sunshineOn ? "Sunshine ligado" : "Preparar", Help = "Prepara o Sunshine e o aviso no Fire TV. É só uma vez; o Windows vai pedir permissão.",
                     Press = delegate { Sfx("confirmar"); PrepareTv(); } });
+                list.Add(new Row { Label = "Abrir ao ligar o controle", Help = "Quando um controle liga no Fire TV, o Noah abre na TV. Dá para cancelar em 5 segundos.",
+                    On = delegate { return config.TvPadStart; }, Press = delegate { config.TvPadStart = !config.TvPadStart; config.Save(); Tv.UpdateFireTv(config.TvPadStart); Sfx("confirmar"); } });
             }
             return list;
         }

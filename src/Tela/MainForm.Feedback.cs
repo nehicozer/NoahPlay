@@ -30,7 +30,7 @@ namespace NoahPlay
 
         void OpenFeedback()
         {
-            if (feedback != null || launching != null || splashActive || assist != null || settingsDialog != null) return;
+            if (feedback != null || launching != null || splashActive || assist != null) return;
             showHelp = false;
             exitConfirm = false;
             Sfx("confirmar");
