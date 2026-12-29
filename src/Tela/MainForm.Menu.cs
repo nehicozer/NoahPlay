@@ -522,6 +522,13 @@ namespace NoahPlay
             return new RectangleF(100f * u, 62f * u, h * LogoW / LogoH, h);
         }
 
+        // linha da esquerda do menu: onde comeca o N da palavra NOAH (a imagem tem uma sobra ao lado)
+        float HomeLine()
+        {
+            RectangleF logo = HomeLogoRect();
+            return logo.X + logo.Width * 30f / 1908f;
+        }
+
         Rectangle HomeLogoArea() { return Rectangle.Round(RectangleF.Inflate(HomeLogoRect(), 16f * U, 16f * U)); }
 
         RectangleF SplashLogoRect()
@@ -634,7 +641,7 @@ namespace NoahPlay
 
         void DrawHomeItems(Graphics g, float gone)
         {
-            float u = U, left = 104f * u, y = 432f * u, width = W * WallStart - left - 20f * u;
+            float u = U, left = HomeLine(), y = 432f * u, width = W * WallStart - left - 20f * u;
             var items = HomeItems();
             // telas mais baixas que o normal: aperta as linhas para caber
             float room = H - 110f * u - y, squeeze = Math.Min(1f, room / (items.Count * 62f * u + 32f * u));
@@ -646,7 +653,7 @@ namespace NoahPlay
                 itemGlow.TryGetValue(items[i], out glow);
                 float enter = Ease((time - homeAt - 0.16f - i * 0.05f) / 0.4f), exit = Ease((gone - i * 0.04f) / 0.5f);
                 float seen = enter * (1f - exit) * quiet;
-                float high = (62f + 32f * glow) * u * squeeze, x = left + 22f * u * glow - 70f * u * (1f - enter) - 90f * u * exit;
+                float high = (62f + 32f * glow) * u * squeeze, x = left - 70f * u * (1f - enter) - 90f * u * exit;
                 itemHits.Add(new KeyValuePair<string, RectangleF>(items[i], new RectangleF(left - 40f * u, y, width + 40f * u, high)));
                 if (glow > 0.01f)
                 {
@@ -657,11 +664,13 @@ namespace NoahPlay
                 }
                 float size = (float)Math.Round((31f + 9f * glow) * u * squeeze * 2f) / 2f;
                 Color ink = Mix(Color.FromArgb(196, 206, 228), Color.White, glow);
-                DrawText(g, ItemTitle(items[i]), F("Segoe UI Semibold", size, FontStyle.Regular), A(ink, (int)(255 * seen)),
-                    new RectangleF(x, y - 7f * u * squeeze, width - 22f * u, 76f * u * squeeze), StringAlignment.Near, StringAlignment.Center, true);
+                // cada letra tem uma folga propria a esquerda: descontada, todas comecam na mesma linha
+                Font title = F("Segoe UI Semibold", size, FontStyle.Regular), hint = FooterFont(19f * u * squeeze);
+                DrawText(g, ItemTitle(items[i]), title, A(ink, (int)(255 * seen)),
+                    new RectangleF(x - InkLeft(ItemTitle(items[i]), title), y - 7f * u * squeeze, width - 22f * u, 76f * u * squeeze), StringAlignment.Near, StringAlignment.Center, true);
                 if (glow > 0.3f)
-                    DrawFooterText(g, ItemHint(items[i]), FooterFont(19f * u * squeeze), A(Mix(Accent1, Color.White, 0.55f), (int)(255 * seen * (glow - 0.3f) / 0.7f)),
-                        new RectangleF(x + 1f * u, y + 54f * u * squeeze, width - 24f * u, 28f * u * squeeze), StringAlignment.Near);
+                    DrawFooterText(g, ItemHint(items[i]), hint, A(Mix(Accent1, Color.White, 0.55f), (int)(255 * seen * (glow - 0.3f) / 0.7f)),
+                        new RectangleF(x - InkLeft(ItemHint(items[i]), hint), y + 54f * u * squeeze, width - 24f * u, 28f * u * squeeze), StringAlignment.Near);
                 if (items[i] == homeItem)
                 {
                     // marcador: desliza de um item para o outro
@@ -671,7 +680,7 @@ namespace NoahPlay
                     float half = 30f * u * squeeze;
                     using (var bar = new GraphicsPath())
                     {
-                        bar.AddLine(left - 14f * u, markerY - half, left - 14f * u, markerY + half);
+                        bar.AddLine(left - 24f * u, markerY - half, left - 24f * u, markerY + half);
                         if (seen > 0.05f && quiet > 0.9f && exit < 0.05f) PaintNeonTube(g, bar, RectangleF.Empty, 1.5f * u, Accent1);
                         else StrokeNeon(g, bar, A(Accent1, (int)(255 * seen)), 3f * u);
                     }
@@ -683,9 +692,9 @@ namespace NoahPlay
                 ? new KeyHint[] { new KeyHint("A", "Enter", "Escolher"), new KeyHint("B", "Esc", "Sair"), new KeyHint("Start", "H", "Ajuda") }
                 : PanelHints();
             float total = -HintGap * u;
-            foreach (KeyHint hint in hints) total += KeyHintWidth(g, hint, u) + HintGap * u;
-            float s = u * Math.Min(1f, (W * WallStart - left - 10f * u) / total), hx = left - 14f * u;
-            foreach (KeyHint hint in hints) hx = DrawKeyHint(g, hint, hx, H - 50f * u, s);
+            foreach (KeyHint h in hints) total += KeyHintWidth(g, h, u) + HintGap * u;
+            float s = u * Math.Min(1f, (W * WallStart - left - 10f * u) / total), hx = left;
+            foreach (KeyHint h in hints) hx = DrawKeyHint(g, h, hx, H - 50f * u, s);
         }
 
         // perfil e relogio, no alto a direita

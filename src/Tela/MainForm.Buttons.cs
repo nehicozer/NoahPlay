@@ -47,6 +47,39 @@ namespace NoahPlay
             g.TextRenderingHint = before;
         }
 
+        // ================= medidas do desenho das letras =================
+
+        static readonly Dictionary<string, RectangleF> inkBoxes = new Dictionary<string, RectangleF>();
+
+        // caixa do desenho de um texto, em partes do tamanho da fonte
+        static RectangleF InkBox(string text, Font font)
+        {
+            string key = font.Name + "|" + (int)font.Style + "|" + text;
+            RectangleF box;
+            if (inkBoxes.TryGetValue(key, out box)) return box;
+            using (var path = new GraphicsPath())
+            {
+                path.AddString(text, font.FontFamily, (int)font.Style, 200f, PointF.Empty, StringFormat.GenericTypographic);
+                RectangleF b = path.GetBounds();
+                box = new RectangleF(b.X / 200f, b.Y / 200f, b.Width / 200f, b.Height / 200f);
+            }
+            inkBoxes[key] = box;
+            return box;
+        }
+
+        // folga entre o ponto de escrita e o comeco da primeira letra
+        static float InkLeft(string text, Font font)
+        {
+            return text.Length == 0 ? 0f : InkBox(text.Substring(0, 1), font).X * font.Size;
+        }
+
+        // quanto descer o texto para o meio das maiusculas cair no meio da area
+        static float CapsShift(Font font)
+        {
+            RectangleF h = InkBox("H", font);
+            return font.GetHeight(96f) / 2f - (h.Y + h.Height / 2f) * font.Size;
+        }
+
         // ================= fileiras =================
 
         bool ShowsPad(KeyHint hint) { return hint.Pad != null && pad.Connected; }
@@ -72,7 +105,9 @@ namespace NoahPlay
             x += 4f * u;
             Font font = FooterFont(FooterSize * u);
             float lw = FooterTextW(g, hint.Label, font);
-            DrawFooterText(g, hint.Label, font, FooterColor, new RectangleF(x, cy - 15f * u, lw + 8f * u, 30f * u), StringAlignment.Near);
+            // na mesma altura da letra do botao, que fica no meio da tampa
+            float dy = CapsShift(font) - ButtonDepth * u / 2f;
+            DrawFooterText(g, hint.Label, font, FooterColor, new RectangleF(x, cy - 15f * u + dy, lw + 8f * u, 30f * u), StringAlignment.Near);
             return x + lw + HintGap * u;
         }
 

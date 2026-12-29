@@ -11,7 +11,7 @@ namespace NoahPlay
 {
     public partial class MainForm
     {
-        const float StreetLine = 0.947f; // onde comeca o chao (piso da vitrine)
+        const float StreetLine = 0.922f; // onde comeca o piso da vitrine: acima dos botoes do rodape, para nao riscar por tras deles
 
         // ================= Neon: duas fitas de luz, rosa e azul, no escuro =================
 
