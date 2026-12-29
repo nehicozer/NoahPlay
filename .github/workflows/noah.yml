@@ -1,0 +1,60 @@
+# Compila, monta o instalador e o pacote de atualizacao e testa os dois em um Windows de verdade.
+# Na main, publica o resultado em Releases: e de la que os Noahs instalados se atualizam.
+name: Noah Play
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: noah-${{ github.ref }}
+
+jobs:
+  montar:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    outputs:
+      versao: ${{ steps.montar.outputs.versao }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Montar
+        id: montar
+        shell: pwsh
+        run: ./ferramentas/instalador/montar.ps1 -Saida "$env:RUNNER_TEMP\noah"
+      - name: Testar instalação e atualização
+        shell: pwsh
+        run: ./ferramentas/instalador/testar.ps1 -Saida "$env:RUNNER_TEMP\noah"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: noah
+          path: |
+            ${{ runner.temp }}/noah/NoahPlay-Instalador.exe
+            ${{ runner.temp }}/noah/NoahPlay.zip
+          if-no-files-found: error
+
+  publicar:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: montar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: noah
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ needs.montar.outputs.versao }}
+        # --target precisa ser o commit: o Noah compara com o dele para saber se ha versao nova
+        run: >
+          gh release create "v$VERSAO" NoahPlay-Instalador.exe NoahPlay.zip
+          --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest
+          --title "Noah Play $VERSAO" --generate-notes

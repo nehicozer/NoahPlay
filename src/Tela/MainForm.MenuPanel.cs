@@ -147,7 +147,7 @@ namespace NoahPlay
                     Press = delegate { Sfx("confirmar"); RefreshLibrary(); } });
                 list.Add(new Row { Label = "Controles e atalhos", Help = "Todos os botões do controle e as teclas do teclado.", Value = "Ver",
                     Press = delegate { Sfx("confirmar"); showHelp = true; } });
-                list.Add(new Row { Label = "Atualizar o Noah", Help = "Procura uma versão nova e pergunta antes de trocar. Seus favoritos e capas continuam.", Value = updateChecking ? "Procurando..." : Updater.VersionText,
+                list.Add(new Row { Label = "Atualizar o Noah", Help = "O Noah já se atualiza sozinho ao abrir. Aqui você procura na hora. Seus favoritos e capas continuam.", Value = updateChecking ? "Procurando..." : Updater.VersionText,
                     Press = delegate { Sfx("confirmar"); CheckUpdate(true); } });
             }
             else if (settingsTab == TabSound)

@@ -1,11 +1,12 @@
 // ============================================================
 //  NOAH PLAY - atualizacao pelo proprio app
-//  A versao instalada e o commit gravado em versao.txt: o GitHub
-//  preenche esse arquivo sozinho no zip que ele entrega.
+//  A versao instalada e o commit gravado em versao.txt, preenchido
+//  quando o pacote e montado (.github/workflows/noah.yml).
 //
-//  Baixa o codigo da versao nova, compila com o mesmo compilar.bat,
-//  confere o programa e so entao troca os arquivos. Os antigos ficam
-//  em .atualizacao\antiga e voltam sozinhos se a nova nao abrir.
+//  Baixa o pacote pronto da ultima versao publicada no GitHub (Releases),
+//  confere o arquivo e o programa e so entao troca. O pacote conferido
+//  espera em .atualizacao\nova; os arquivos antigos ficam em
+//  .atualizacao\antiga e voltam sozinhos se a versao nova nao abrir.
 // ============================================================
 using System;
 using System.Collections.Generic;
@@ -14,23 +15,27 @@ using System.IO;
 using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace NoahPlay
 {
     public static class Updater
     {
         const string Api = "https://api.github.com/repos/nehicozer/noahplay/";
-        const string Zip = "https://codeload.github.com/nehicozer/noahplay/zip/";
+        const string PackageName = "NoahPlay.zip";
+        const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\NoahPlay_is1"; // criada pelo instalador
         const string ReadyName = @"Local\NoahPlay.Atualizado";
         const string RestartArg = "--atualizado", CheckArg = "--conferir-versao";
 
         public class Info
         {
             public string Commit = "";
+            public string Url = "", Sha256 = ""; // vazios quando o pacote ja esta baixado
             public bool Newer;       // false: esta copia tem mudancas que nao estao na versao oficial
             public List<string> News = new List<string>();
         }
@@ -41,6 +46,8 @@ namespace NoahPlay
         static string Root { get { return Path.GetDirectoryName(Exe); } }
         static string Work { get { return Path.Combine(Root, ".atualizacao"); } }
         static string Fresh { get { return Path.Combine(Work, "nova"); } }
+        static string ReadyFile { get { return Path.Combine(Fresh, "pronta.txt"); } }
+        static string RefusedFile { get { return Path.Combine(Work, "recusada.txt"); } }
         static string Backup { get { return Path.Combine(Work, "antiga"); } }
 
         // ================= versao instalada =================
@@ -61,8 +68,10 @@ namespace NoahPlay
         // "" quando o Noah nao veio do zip do GitHub (pasta de desenvolvimento)
         public static string Commit
         {
-            get { return Regex.IsMatch(Installed[0], "^[0-9a-f]{40}$") ? Installed[0] : ""; }
+            get { return IsCommit(Installed[0]) ? Installed[0] : ""; }
         }
+
+        static bool IsCommit(string s) { return Regex.IsMatch(s, "^[0-9a-f]{40}$"); }
 
         public static string VersionText
         {
@@ -121,9 +130,36 @@ namespace NoahPlay
                     proven = true;
                     try { using (var e = EventWaitHandle.OpenExisting(ReadyName)) e.Set(); }
                     catch (Exception ex) { Log.Error("avisar que a versao nova abriu", ex); }
+                    ShowVersionInWindows();
                 };
                 t.Start();
             };
+        }
+
+        // A lista de aplicativos do Windows mostra a versao que o instalador gravou; depois de atualizar, a certa.
+        static void ShowVersionInWindows()
+        {
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(UninstallKey, true))
+                {
+                    if (key == null) return; // nao foi instalado pelo instalador
+                    string where = key.GetValue("InstallLocation") as string ?? "";
+                    if (string.Equals(where.TrimEnd('\\'), Root, StringComparison.OrdinalIgnoreCase))
+                        key.SetValue("DisplayVersion", VersionNumber);
+                }
+            }
+            catch (Exception ex) { Log.Error("mostrar a versao no Windows", ex); }
+        }
+
+        // A mesma conta do instalador: ano.mes.dia.horaminuto do commit
+        static string VersionNumber
+        {
+            get
+            {
+                DateTimeOffset d;
+                return Installed.Length > 1 && DateTimeOffset.TryParse(Installed[1], out d) ? d.UtcDateTime.ToString("yyyy.M.d.Hmm") : "";
+            }
         }
 
         // ================= procurar =================
@@ -154,16 +190,36 @@ namespace NoahPlay
             }
         }
 
-        // null = ja esta na ultima versao. Erros de rede sobem para quem chamou.
+        // null = ja esta na ultima versao (ou ainda nao ha nenhuma publicada). Erros de rede sobem para quem chamou.
         public static Info Check()
         {
-            string latest = Text(Api + "commits/main", "application/vnd.github.sha").Trim();
-            if (!Regex.IsMatch(latest, "^[0-9a-f]{40}$")) throw new InvalidDataException("resposta inesperada do GitHub");
+            string answer;
+            try { answer = Text(Api + "releases/latest", "application/vnd.github+json"); }
+            catch (WebException ex)
+            {
+                var res = ex.Response as HttpWebResponse;
+                if (res == null || res.StatusCode != HttpStatusCode.NotFound) throw;
+                res.Close();
+                return null;
+            }
+            var release = Json.Obj(answer);
+            string latest = Json.S(release, "target_commitish", ""), url = "", digest = "";
+            var assets = Json.GetList(release, "assets");
+            if (assets != null)
+                foreach (object o in assets)
+                {
+                    var asset = o as Dictionary<string, object>;
+                    if (asset == null || Json.S(asset, "name", "") != PackageName) continue;
+                    url = Json.S(asset, "browser_download_url", "");
+                    digest = Json.S(asset, "digest", "");
+                }
+            if (!IsCommit(latest) || url.Length == 0 || !Regex.IsMatch(digest, "^sha256:[0-9a-f]{64}$"))
+                throw new InvalidDataException("resposta inesperada do GitHub");
             if (latest == Commit) return null;
             var d = Json.Obj(Text(Api + "compare/" + Commit + "..." + latest, "application/vnd.github+json"));
             string status = Json.S(d, "status", "");
             if (status == "behind" || status == "identical") return null; // a copia ja tem tudo da versao oficial
-            var info = new Info { Commit = latest, Newer = status == "ahead" };
+            var info = new Info { Commit = latest, Newer = status == "ahead", Url = url, Sha256 = digest.Substring(7) };
             var commits = Json.GetList(d, "commits");
             if (commits != null)
                 for (int i = commits.Count - 1; i >= 0; i--)
@@ -195,36 +251,86 @@ namespace NoahPlay
 
         // ================= instalar =================
 
-        // Deixa a versao nova no lugar da atual. Se algo falhar, a pasta fica como estava.
-        public static void Install(Info info, Action<string> step)
+        // Pacote ja baixado e conferido em outra abertura, esperando a vez. null = nenhum.
+        public static Info Waiting()
+        {
+            try
+            {
+                if (Commit.Length == 0 || !File.Exists(ReadyFile)) return null;
+                string commit = File.ReadAllText(ReadyFile).Trim();
+                if (!IsCommit(commit) || commit == Commit || Refused(commit)) return null;
+                return new Info { Commit = commit, Newer = true };
+            }
+            catch (Exception ex) { Log.Error("ler a atualizacao baixada", ex); return null; }
+        }
+
+        // Versao que ja falhou aqui: nao tenta de novo sozinho, so quando a pessoa pedir.
+        public static bool Refused(string commit)
+        {
+            try { return File.Exists(RefusedFile) && File.ReadAllText(RefusedFile).Trim() == commit; }
+            catch (IOException) { return false; }
+        }
+
+        public static void Refuse(string commit)
+        {
+            try { File.WriteAllText(RefusedFile, commit); }
+            catch (Exception ex) { Log.Error("anotar a versao que falhou", ex); }
+        }
+
+        // Baixa e confere a versao nova sem mexer na atual. Nao faz nada se ela ja estiver pronta.
+        public static void Prepare(Info info, Action<string> step)
         {
             if (Directory.Exists(Path.Combine(Root, ".git"))) throw new InvalidOperationException("pasta de desenvolvimento (.git)");
+            if (File.Exists(ReadyFile) && File.ReadAllText(ReadyFile).Trim() == info.Commit) return;
             Remove(Fresh);
             Directory.CreateDirectory(Fresh);
             File.SetAttributes(Work, File.GetAttributes(Work) | FileAttributes.Hidden);
             try
             {
-                string zip = Path.Combine(Fresh, "noah.zip");
-                Download(Zip + info.Commit, zip, step);
+                string zip = Path.Combine(Fresh, PackageName);
+                Download(info.Url, zip, step);
+                if (Hash(zip) != info.Sha256) throw new InvalidDataException("o pacote baixado nao confere com o publicado");
                 step("Preparando os arquivos...");
-                Extract(zip, Fresh);
+                string source = Path.Combine(Fresh, "pacote");
+                Extract(zip, source);
                 File.Delete(zip);
-                string[] dirs = Directory.GetDirectories(Fresh);
-                if (dirs.Length != 1) throw new InvalidDataException("zip em formato inesperado");
-                string source = dirs[0];
+                CheckProgram(source, info.Commit);
+                File.WriteAllText(ReadyFile, info.Commit); // por ultimo: so existe com o pacote inteiro
+            }
+            catch { Clean(); throw; }
+        }
 
-                step("Montando a versão nova...");
-                string exe = Path.Combine(source, "NoahPlay.exe");
-                string output;
-                int code = Run(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/d /c compilar.bat", source, 180000, out output);
-                if (code != 0 || !File.Exists(exe)) throw new InvalidOperationException("a versao nova nao compilou (" + code + "): " + output);
-                if (Run(exe, CheckArg + " " + info.Commit, source, 30000, out output) != 0)
-                    throw new InvalidOperationException("a versao nova nao passou na conferencia");
-
-                step("Trocando a versão...");
+        // Poe a versao preparada no lugar da atual. Se algo falhar, a pasta fica como estava.
+        public static void Install(Info info, Action<string> step)
+        {
+            Prepare(info, step);
+            step("Trocando a versão...");
+            try
+            {
+                string source = Path.Combine(Fresh, "pacote");
+                CheckProgram(source, info.Commit); // o pacote pode ter esperado dias: um antivirus pode ter mexido nele
                 Swap(source);
             }
-            finally { try { Remove(Fresh); } catch (Exception ex) { Log.Error("limpar a atualizacao", ex); } }
+            catch { Refuse(info.Commit); throw; }
+            finally { Clean(); }
+        }
+
+        static void CheckProgram(string source, string commit)
+        {
+            if (Run(Path.Combine(source, "NoahPlay.exe"), CheckArg + " " + commit, source, 30000) != 0)
+                throw new InvalidOperationException("a versao nova nao passou na conferencia");
+        }
+
+        static void Clean()
+        {
+            try { Remove(Fresh); } catch (Exception ex) { Log.Error("limpar a atualizacao", ex); }
+        }
+
+        static string Hash(string path)
+        {
+            using (var sha = SHA256.Create())
+            using (var f = File.OpenRead(path))
+                return BitConverter.ToString(sha.ComputeHash(f)).Replace("-", "").ToLowerInvariant();
         }
 
         static void Download(string url, string path, Action<string> step)
@@ -255,27 +361,16 @@ namespace NoahPlay
                 .Invoke(null, new object[] { zip, dir });
         }
 
-        static int Run(string exe, string args, string dir, int timeout, out string output)
+        static int Run(string exe, string args, string dir, int timeout)
         {
-            var text = new StringBuilder();
             var psi = new ProcessStartInfo(exe, args);
             psi.WorkingDirectory = dir;
             psi.UseShellExecute = false;
-            psi.CreateNoWindow = true;
-            psi.RedirectStandardInput = true;
-            psi.RedirectStandardOutput = true;
-            using (var p = new Process())
+            using (var p = Process.Start(psi))
             {
-                p.StartInfo = psi;
-                p.OutputDataReceived += delegate(object s, DataReceivedEventArgs e) { if (e.Data != null) lock (text) text.Append(e.Data).Append(" | "); };
-                p.Start();
-                p.StandardInput.Close(); // sem ninguem para apertar uma tecla no "pause" do .bat
-                p.BeginOutputReadLine();
-                bool ended = p.WaitForExit(timeout);
-                if (ended) p.WaitForExit(); // termina de ler a saida
-                else try { p.Kill(); } catch (InvalidOperationException) { }
-                lock (text) output = text.ToString();
-                return ended ? p.ExitCode : -1;
+                if (p.WaitForExit(timeout)) return p.ExitCode;
+                try { p.Kill(); } catch (InvalidOperationException) { }
+                return -1;
             }
         }
 

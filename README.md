@@ -5,9 +5,20 @@ interface própria, com capas, sons e suporte a controle.
 
 ## Como abrir
 
-- Abra `NoahPlay.exe` ou `Noah Play.bat`.
+- Instalado: pelo ícone **Noah Play** na Área de Trabalho ou no Menu Iniciar.
+- Pela pasta do código: `NoahPlay.exe` ou `Noah Play.bat`.
 - Para recompilar, use `compilar.bat`.
 - Mantenha a pasta `catalogo` junto do executável.
+
+## Instalar
+
+- `NoahPlay-Instalador.exe`, em [Releases](https://github.com/nehicozer/noahplay/releases/latest),
+  instala só para o seu usuário, sem pedir senha de administrador, em
+  `%LOCALAPPDATA%\Programs\Noah Play`.
+- Para remover: Configurações do Windows > Aplicativos > Noah Play. Perfil, favoritos e capas
+  ficam em `%APPDATA%\NoahPlay`, para o caso de instalar de novo.
+- Cada mudança que entra na `main` vira uma versão publicada: `.github/workflows/noah.yml`
+  compila, monta o instalador e o pacote, testa a instalação e a atualização e publica.
 
 ## Menu inicial
 
@@ -24,12 +35,14 @@ interface própria, com capas, sons e suporte a controle.
 
 ## Atualizar
 
-- Ao abrir, o Noah procura uma versão nova no GitHub e pergunta: **A** (ou Enter)
-  atualiza, **B** deixa para a próxima vez. **F8**, ou **LB** na ajuda, procura na hora.
-- Ele baixa o código, compila com o `compilar.bat`, confere e só então troca os arquivos.
+- Ao abrir, o Noah procura uma versão nova no GitHub, baixa por trás e se atualiza sozinho
+  quando ninguém está mexendo. Se um jogo abrir antes, troca na próxima abertura.
+- Sem internet, abre normalmente. **F8**, ou **LB** na ajuda, procura na hora e pergunta antes.
+- Ele baixa o pacote pronto, confere e só então troca os arquivos.
   Favoritos, capas e ajustes ficam em `%APPDATA%\NoahPlay` e não são tocados.
-- Se algo falhar ou a versão nova não abrir, a anterior volta sozinha.
-- Funciona na pasta baixada pelo GitHub (**Code > Download ZIP**). Em uma pasta com `.git`,
+- Se algo falhar ou a versão nova não abrir, a anterior volta sozinha, e aquela
+  versão não é tentada de novo sem você pedir.
+- Funciona instalado e na pasta baixada pelo GitHub (**Code > Download ZIP**). Em uma pasta com `.git`,
   a atualização fica desligada.
 
 ## Skins
@@ -140,6 +153,7 @@ instalar SDK, Visual Studio ou pacotes de terceiros.
 | `assets/` | Logo, ícone, manifesto e sons (embutidos no executável) |
 | `catalogo/` | Índice e capas dos jogos (`riot/` tem as capas da Riot) |
 | `servidor/` | Tabelas e permissões do servidor de feedback |
+| `ferramentas/instalador/` | Receita do instalador e teste de instalação e atualização |
 | `ferramentas/sons/` | Gerador dos sons (`gerar_sons.py --app` recria `assets/sons`) |
 | `ferramentas/tv/` | Fonte do aviso no Fire TV (`gerar_apk.sh` recria `assets/tv/noah-tv.apk`) |
 | `compilar.bat` | Script de compilação |
