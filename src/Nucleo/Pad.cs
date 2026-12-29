@@ -47,6 +47,7 @@ namespace NoahPlay
         bool pendingStart;
         uint slot = 0;
         DateTime nextScan, heldSince;
+        readonly DateTime[] emptyUntil = new DateTime[4];
         public bool Connected = false;
         public bool Available { get { return getState != null; } }
 
@@ -79,6 +80,11 @@ namespace NoahPlay
             prev = now;
         }
 
+        static bool InUse(ref XINPUT_STATE s)
+        {
+            return s.Gamepad.wButtons != 0 || Math.Abs((int)s.Gamepad.sThumbLX) > 13500 || Math.Abs((int)s.Gamepad.sThumbLY) > 13500;
+        }
+
         public void Poll(List<Btn> edges)
         {
             edges.Clear();
@@ -88,11 +94,27 @@ namespace NoahPlay
             try
             {
                 if (Connected) r = getState(slot, out st);
-                // procura nas 4 posicoes (o controle virtual da TV pode nao ser o primeiro)
-                if (r != 0 && DateTime.UtcNow >= nextScan)
+                // Procura nas 4 posicoes: outro controle, parado ou virtual, pode estar na frente.
+                // Vale o que a pessoa esta mexendo; o que ela solta so perde a vez quando outro e usado.
+                bool resting = r != 0 || !InUse(ref st);
+                // o mesmo controle pode aparecer em duas posicoes: a outra tem tempo de soltar tambem
+                if (!resting) nextScan = DateTime.UtcNow.AddMilliseconds(250);
+                else if (DateTime.UtcNow >= nextScan)
                 {
-                    for (uint i = 0; i < 4 && r != 0; i++) { r = getState(i, out st); if (r == 0) { slot = i; lastPacket = uint.MaxValue; } }
-                    if (r != 0) nextScan = DateTime.UtcNow.AddSeconds(1);
+                    nextScan = DateTime.UtcNow.AddMilliseconds(r != 0 ? 1000 : 250);
+                    for (uint i = 0; i < 4; i++)
+                    {
+                        // perguntar por uma posicao vazia e lento no Windows: com um controle ligado, so de vez em quando
+                        if (r == 0 && (i == slot || DateTime.UtcNow < emptyUntil[i])) continue;
+                        XINPUT_STATE other;
+                        if (getState(i, out other) != 0) { emptyUntil[i] = DateTime.UtcNow.AddSeconds(3); continue; }
+                        bool used = InUse(ref other);
+                        if (r == 0 && !used) continue;
+                        st = other; slot = i; r = 0;
+                        lastPacket = uint.MaxValue;
+                        prevButtons = 0; prevUp = prevDown = prevLeft = prevRight = false; pendingStart = false;
+                        if (used) break;
+                    }
                 }
             }
             catch { getState = null; Connected = false; return; }
