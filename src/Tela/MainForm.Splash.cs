@@ -35,6 +35,7 @@ namespace NoahPlay
             splashFadeAt = time;
             if (guard) splashGuardUntil = DateTime.Now.AddMilliseconds(500);
             lastMouseMove = time;
+            if (config.HomeMenu && launching == null) OpenHome();
             Invalidate();
         }
 

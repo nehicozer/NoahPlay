@@ -81,6 +81,10 @@ namespace NoahPlay
         public bool SkipLauncher = true;
         public bool SoundOn = true;
         public int SoundVolume = 70;
+        // Perfil do jogador e menu inicial: ficam so neste PC.
+        public string Nick = "";
+        public string Avatar = "";      // nome do arquivo em catalogo\perfil
+        public bool HomeMenu = true;    // abrir no menu inicial em vez de ir direto para a biblioteca
 
         public string ConfigPath { get { return Path.Combine(Dir, "config.json"); } }
         public string CachePath { get { return Path.Combine(Dir, "cache.json"); } }
@@ -111,6 +115,9 @@ namespace NoahPlay
                         if (d.TryGetValue("soundOn", out snd) && snd is bool) c.SoundOn = (bool)snd;
                         if (d.TryGetValue("soundVolume", out snd) && snd != null)
                         { try { c.SoundVolume = Math.Max(0, Math.Min(100, (int)Math.Round(Convert.ToDouble(snd, CultureInfo.InvariantCulture)))); } catch { } }
+                        c.Nick = Json.S(d, "nick", "");
+                        c.Avatar = Json.S(d, "avatar", "");
+                        if (d.TryGetValue("homeMenu", out snd) && snd is bool) c.HomeMenu = (bool)snd;
                         object sl;
                         if (d.TryGetValue("skipLauncher", out sl) && sl != null)
                         {
@@ -168,6 +175,9 @@ namespace NoahPlay
                 root["skipLauncher"] = SkipLauncher;
                 root["soundOn"] = SoundOn;
                 root["soundVolume"] = SoundVolume;
+                root["nick"] = Nick ?? "";
+                root["avatar"] = Avatar ?? "";
+                root["homeMenu"] = HomeMenu;
                 var times = new Dictionary<string, object>();
                 foreach (var kv in LaunchTimes)
                 {

@@ -19,6 +19,7 @@ namespace NoahPlay
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics target = e.Graphics;
+            if (HomeOnScreen) { PaintHome(target, e.ClipRectangle); return; }
             // so a logo pediu para ser redesenhada: nao mexe no resto da tela
             if (!screenBuffered && fullCache != null && HeaderLogoLive && LogoArea().Contains(e.ClipRectangle)) { PaintIdleLogo(target); return; }
             if (idleOnlyFrame && !screenBuffered) { PaintIdleStars(target); PaintIdleLogo(target); return; }

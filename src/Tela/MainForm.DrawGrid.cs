@@ -312,7 +312,7 @@ namespace NoahPlay
                     new KeyHint("LB RB", "Q E", "Categoria"),
                     new KeyHint("Start", "H", "Ajuda e TV"),
                     new KeyHint(null, "F3 F4", "Skin / Tela"),
-                    new KeyHint("B", "Esc", "Sair")
+                    new KeyHint("B", "Esc", "Menu")
                 };
 
             // linha fina acima

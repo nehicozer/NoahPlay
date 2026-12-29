@@ -9,6 +9,19 @@ interface própria, com capas, sons e suporte a controle.
 - Para recompilar, use `compilar.bat`.
 - Mantenha a pasta `catalogo` junto do executável.
 
+## Menu inicial
+
+- Aparece depois da abertura: Continuar (último jogo), Biblioteca, Perfil, Configurações,
+  Feedback e Sair. Funciona com controle, teclado e mouse.
+- Na biblioteca, B (ou Esc) volta para o menu.
+- Configurações reúne som, aparência, tela, TV e o iniciador dos jogos. Cada mudança vale
+  na hora. "Abrir no menu inicial" pode ser desligado para ir direto à biblioteca.
+- Perfil guarda a foto e o nick só neste PC (`%APPDATA%\NoahPlay\config.json`). O nick
+  também pode ser escrito com o controle.
+- As fotos do perfil são os arquivos `.jpg` ou `.png` da pasta `catalogo/perfil`. Para trocar
+  ou acrescentar, basta mudar os arquivos; a ordem é a do nome.
+- Depois de 30 segundos sem uso, as animações do menu param.
+
 ## Skins
 
 - **F3** abre a escolha de aparência.

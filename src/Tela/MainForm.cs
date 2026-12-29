@@ -207,6 +207,7 @@ namespace NoahPlay
         {
             base.OnResize(e);
             idleOnlyFrame = false;
+            DisposeHome();
             ClearBackdropCaches();
             ClearFonts();
             try { UpdateScrollTarget(GetLayout()); } catch { }
@@ -239,6 +240,7 @@ namespace NoahPlay
             config.LastSelected = Current != null ? Current.Id : "";
             config.Save();
             DisposePaintBuffer();
+            DisposeHome();
             ClearBackdropCaches();
             try { if (timer != null) timer.Stop(); if (padTimer != null) padTimer.Stop(); if (logoTimer != null) logoTimer.Stop(); } catch { }
             ShowCursorNow();
@@ -1009,6 +1011,7 @@ namespace NoahPlay
                 if (b == Pad.Btn.B || b == Pad.Btn.A || b == Pad.Btn.Start || b == Pad.Btn.Back) { showHelp = false; Sfx("voltar"); Invalidate(); }
                 return;
             }
+            if (HomeOn) { HomeButton(b); Invalidate(); return; }
             if (launching != null)
             {
                 if (b == Pad.Btn.B || b == Pad.Btn.Back) CancelLaunch();
@@ -1039,13 +1042,13 @@ namespace NoahPlay
                 case Pad.Btn.Left: MoveSelection(-1, 0, l); break;
                 case Pad.Btn.Right: MoveSelection(1, 0, l); break;
                 case Pad.Btn.A: StartGame(Current); break;
-                case Pad.Btn.B: exitConfirm = true; Sfx("aviso"); break;
+                case Pad.Btn.B: BackToHome(); break;
                 case Pad.Btn.X: ToggleFavorite(); break;
                 case Pad.Btn.Y: RefreshLibrary(); break;
                 case Pad.Btn.LB: CycleCategory(-1); break;
                 case Pad.Btn.RB: CycleCategory(1); break;
                 case Pad.Btn.Start: sunshineOn = DetectSunshine(); showHelp = true; Sfx("confirmar"); break;
-                case Pad.Btn.Back: exitConfirm = true; Sfx("aviso"); break;
+                case Pad.Btn.Back: BackToHome(); break;
             }
             Invalidate();
         }
@@ -1053,6 +1056,7 @@ namespace NoahPlay
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
+            if (HomeOn && !showHelp && !exitConfirm && !InSplashGuard() && HomeKey(e)) { e.Handled = true; e.SuppressKeyPress = !NickEditing; return; }
             if (e.KeyCode == Keys.F3 && launching == null)
             {
                 ChooseSkin();
@@ -1127,6 +1131,7 @@ namespace NoahPlay
             if (cursorHidden) ShowCursorNow();
             if (splashActive || InSplashGuard()) return;
             if (showHelp || exitConfirm || launching != null) return;
+            if (HomeOn) { HomeMouseMove(e.Location); return; }
             Game over = RecentAt(e.Location);
             if (over != null)
             {
@@ -1161,6 +1166,7 @@ namespace NoahPlay
                 return;
             }
             if (showHelp) { showHelp = false; Invalidate(); return; }
+            if (HomeOn) { HomeMouseDown(e); return; }
             if (launching != null)
             {
                 // jogo ja aberto: clicar em JOGAR de novo so avisa e volta para ele
@@ -1169,6 +1175,7 @@ namespace NoahPlay
                 return;
             }
             LayoutInfo l = GetLayout();
+            if (profilePlateRect.Contains(e.Location)) { OpenHome(); OpenPanel(HomeView.Profile); return; }
             if (playButtonRect.Contains(e.Location))
             {
                 if (e.Button == MouseButtons.Left) StartGame(Current);
@@ -1224,6 +1231,7 @@ namespace NoahPlay
             base.OnMouseWheel(e);
             if (splashActive || InSplashGuard()) return;
             if (showHelp || exitConfirm || launching != null) return;
+            if (HomeOn) { HomeWheel(e.Delta > 0 ? -1 : 1); return; }
             MoveSelection(0, e.Delta > 0 ? -1 : 1, GetLayout());
             Invalidate();
         }
@@ -1296,6 +1304,9 @@ namespace NoahPlay
             int want = (minimized || backgroundGame || (!Focused && !busy && !splashActive)) ? HiddenInterval : (busy ? ActiveInterval : (!Focused ? HiddenInterval : IdleInterval));
             if (timer.Interval != want) timer.Interval = want;
 
+            if (splashActive) WarmHome();
+            else if (launching != null && (homeActive || wallColumns != null)) CloseHome();
+            if (HomeOnScreen && !minimized) { TickHome(dt); return; }
             screenBuffered = splashActive || otherBusy;
             if (!minimized && !backgroundGame)
             {

@@ -179,7 +179,17 @@ namespace NoahPlay
         System.Windows.Forms.Timer logoTimer;
 
         // relogio proprio da logo: nao depende do ritmo de desenho da biblioteca
-        double LogoSeconds { get { return frameClock.Elapsed.TotalSeconds; } }
+        double LogoSeconds { get { return logoHeldAt >= 0 ? logoHeldAt : frameClock.Elapsed.TotalSeconds - logoSkipped; } }
+        double logoHeldAt = -1, logoSkipped;
+
+        // segura as capas da logo enquanto ela viaja da abertura para o menu, e solta de onde parou
+        void HoldLogo(bool hold)
+        {
+            if (hold == logoHeldAt >= 0) return;
+            if (hold) { logoHeldAt = LogoSeconds; return; }
+            logoSkipped = frameClock.Elapsed.TotalSeconds - logoHeldAt;
+            logoHeldAt = -1;
+        }
 
         // Neon discreto nas cores da skin: contorno fraco que respira + um brilho que atravessa a logo.
         void DrawNeon(Graphics g, GraphicsPath outline, RectangleF whole, float unit)

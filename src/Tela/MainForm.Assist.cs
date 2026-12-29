@@ -581,7 +581,8 @@ namespace NoahPlay
             }
 
             // imagem na memoria que o GDI+ desenha e o Windows mostra direto, com transparencia
-            sealed class Canvas : IDisposable
+            // (o menu inicial usa a mesma peca)
+            internal sealed class Canvas : IDisposable
             {
                 [StructLayout(LayoutKind.Sequential)]
                 struct Header
@@ -621,6 +622,29 @@ namespace NoahPlay
                 {
                     BitBlt(Dc, 0, 0, Width, Height, other.Dc, 0, 0, 0x00CC0020 /* SRCCOPY */);
                     GdiFlush(); // o GDI+ vai desenhar na mesma memoria em seguida
+                }
+
+                [DllImport("gdi32.dll")] static extern bool GdiAlphaBlend(IntPtr dst, int x, int y, int w, int h, IntPtr src, int sx, int sy, int sw, int sh, int blend);
+
+                // cola um pedaco de outra imagem, so dentro de clip; opaque = copia direta, sem misturar
+                public void Put(Canvas src, Rectangle from, int x, int y, float alpha, Rectangle clip, bool opaque)
+                {
+                    from.Intersect(new Rectangle(0, 0, src.Width, src.Height));
+                    var to = new Rectangle(x, y, from.Width, from.Height);
+                    var seen = Rectangle.Intersect(Rectangle.Intersect(to, clip), new Rectangle(0, 0, Width, Height));
+                    int a = (int)Math.Round(255f * Clamp01(alpha));
+                    if (seen.Width <= 0 || seen.Height <= 0 || a == 0) return;
+                    int sx = from.X + seen.X - x, sy = from.Y + seen.Y - y;
+                    if (opaque && a == 255) BitBlt(Dc, seen.X, seen.Y, seen.Width, seen.Height, src.Dc, sx, sy, 0x00CC0020);
+                    else GdiAlphaBlend(Dc, seen.X, seen.Y, seen.Width, seen.Height, src.Dc, sx, sy, seen.Width, seen.Height, (a << 16) | (opaque ? 0 : 0x01000000));
+                    GdiFlush();
+                }
+
+                public void ShowOn(Graphics target, Rectangle part)
+                {
+                    IntPtr dst = target.GetHdc();
+                    try { BitBlt(dst, part.X, part.Y, part.Width, part.Height, Dc, part.X, part.Y, 0x00CC0020); }
+                    finally { target.ReleaseHdc(dst); }
                 }
 
                 public void Dispose()

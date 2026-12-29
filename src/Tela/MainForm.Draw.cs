@@ -368,6 +368,8 @@ namespace NoahPlay
             // para o cache (fica por baixo do escurecido); fora disso e animado por cima.
             if (showHelp || exitConfirm) DrawHeaderLogo(g, l);
 
+            DrawProfilePlate(g, l.Header.X, l.Header.Y, false);
+
             // linha 1: relogio em destaque
             float left = DrawClock(g, l.Header.Right, l.Header.Y) - 12f * u;
             float limit = HeaderLogoRect(l).Right + 24f * u;

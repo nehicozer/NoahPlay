@@ -65,7 +65,7 @@ namespace NoahPlay
             float y = HelpSection(g, c1, top, "CONTROLE E TECLADO");
             string[][] rows = new string[][] {
                 new string[] { "A / Enter", "Abrir o jogo selecionado" },
-                new string[] { "B / Esc", "Voltar ou fechar o Noah Play" },
+                new string[] { "B / Esc", "Voltar para o menu inicial" },
                 new string[] { "X / F", "Marcar ou desmarcar favorito" },
                 new string[] { "Y / R", "Procurar jogos de novo (atualizar)" },
                 new string[] { "Setas / D-pad", "Andar pelos jogos" },
