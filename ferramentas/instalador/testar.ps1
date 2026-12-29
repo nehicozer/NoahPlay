@@ -47,7 +47,7 @@ function Versao($commit, $dia, $destino, $defeito) {
         $u = "$f\src\Tela\MainForm.Update.cs"; $t = [IO.File]::ReadAllText($u)
         [IO.File]::WriteAllText($u, $t.Replace('if (!UpdateOnScreen) return;', 'throw new Exception("defeito de teste");'))
     }
-    cmd /d /c "cd /d `"$f`" && compilar.bat < nul" | Out-Null
+    cmd /d /c "cd /d `"$f`" && .\compilar.bat < nul" | Out-Null
     if ($LASTEXITCODE) { throw "nao compilou: $dia" }
     Copy-Item "$f\NoahPlay.exe" $destino -Force
 }

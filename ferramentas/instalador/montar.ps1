@@ -14,7 +14,7 @@ $linhas = Get-Content "$fonte\versao.txt"
 # a mesma conta de VersionNumber, em Updater.cs
 $versao = [DateTimeOffset]::Parse($linhas[1], [cultureinfo]::InvariantCulture).UtcDateTime.ToString('yyyy.M.d.Hmm', [cultureinfo]::InvariantCulture)
 
-cmd /d /c "cd /d `"$fonte`" && compilar.bat < nul"
+cmd /d /c "cd /d `"$fonte`" && .\compilar.bat < nul"
 if ($LASTEXITCODE -or -not (Test-Path "$fonte\NoahPlay.exe")) { throw 'o Noah nao compilou' }
 Copy-Item "$fonte\NoahPlay.exe" $programa
 Copy-Item "$fonte\catalogo" $programa -Recurse
@@ -22,7 +22,7 @@ Compress-Archive "$programa\*" "$Saida\NoahPlay.zip"
 
 # Inno Setup em versao fixa e conferida
 $inno = "$Saida\inno"
-Invoke-WebRequest 'https://api.nuget.org/v3-flatcontainer/tools.innosetup/6.7.3/tools.innosetup.6.7.3.nupkg' -OutFile "$Saida\inno.zip"
+Invoke-WebRequest -UseBasicParsing 'https://api.nuget.org/v3-flatcontainer/tools.innosetup/6.7.3/tools.innosetup.6.7.3.nupkg' -OutFile "$Saida\inno.zip"
 if ((Get-FileHash "$Saida\inno.zip" -Algorithm SHA256).Hash -ne 'F780898E402FF80612CC8D9FCB8C6E02932BD1CB4C900FFDAA31F9341CFB49F4') { throw 'o Inno Setup baixado nao confere' }
 Expand-Archive "$Saida\inno.zip" $inno
 & "$inno\tools\ISCC.exe" /Q "/DVersao=$versao" "/DOrigem=$programa" "/DSaida=$Saida" "$PSScriptRoot\noah.iss"
