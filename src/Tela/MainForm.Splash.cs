@@ -71,20 +71,25 @@ namespace NoahPlay
             float cx = W / 2f, cy = H / 2f;
             // logo oficial completa, o maior que couber acima do texto de carregamento
             float logoH = Math.Min(H * 0.72f, W * 0.90f * LogoH / LogoW);
-            float logoTop = Math.Max(12f * k, cy - logoH / 2f - 40f * k);
+            float logoTop = Math.Max(12f * k, cy - logoH / 2f - 58f * k);
             DrawNoahLogo(g, cx, logoTop, logoH);
             string status = SplashStatusText();
-            bool busy = scanning || artLoading;
             Font sf = FooterFont(Math.Max(10f, 18f * k));
             float sw = FooterTextW(g, status, sf);
-            float dot = Math.Max(3f, 4f * k), gap = 12f * k;
-            float x = cx - (sw + 2f * dot + gap) / 2f;
-            float sy = Math.Min(H - 40f * k, logoTop + logoH + 30f * k);
-            float pulse = 0.65f + 0.35f * (float)Math.Sin(time * 5.5f);
-            using (SolidBrush brush = new SolidBrush(A(Accent1, busy ? (int)(165 + 90f * pulse) : 230)))
-                g.FillEllipse(brush, x, sy + 9f * k - dot, dot * 2f, dot * 2f);
-            DrawFooterText(g, status, sf, FooterColor,
-                new RectangleF(x + dot * 2f + gap, sy - 6f * k, sw + 12f * k, 30f * k), StringAlignment.Near);
+            StepLoader(splashArt, SplashProgress(), SplashStops);
+            float barW = Math.Min(W * 0.6f, 620f * k), barH = (loaderModel == LoaderSteps ? 84f : 40f) * k;
+            float sy = Math.Min(H - barH - 58f * k, logoTop + logoH + 14f * k);
+            if (loaderModel == LoaderCover)
+            {
+                // sem capa para mostrar aqui: o contorno se fecha em volta do texto
+                var pill = new RectangleF(cx - sw / 2f - 38f * k, H - 104f * k, sw + 76f * k, 60f * k);
+                FillRound(g, pill, 30f * k, Color.FromArgb(150, 6, 11, 22));
+                DrawRing(g, pill, 29.9f * k, k * 0.72f);
+                DrawFooterText(g, status, sf, FooterColor, pill, StringAlignment.Center);
+                return;
+            }
+            DrawLoader(g, new RectangleF(cx - barW / 2f, sy, barW, barH), SplashStops, SplashStepNames, k);
+            DrawFooterText(g, status, sf, FooterColor, new RectangleF(cx - W * 0.42f, sy + barH + 8f * k, W * 0.84f, 30f * k), StringAlignment.Center);
         }
 
         void DrawSplashFade(Graphics g)

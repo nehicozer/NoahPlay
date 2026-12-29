@@ -13,7 +13,7 @@ if not exist "%CSC%" (
   /resource:assets\noah_mark.png,noah_mark.png /resource:assets\noah_word.png,noah_word.png ^
   /resource:assets\sons\mover_1.wav,som_mover_1.wav /resource:assets\sons\mover_2.wav,som_mover_2.wav /resource:assets\sons\rapido.wav,som_rapido.wav ^
   /resource:assets\sons\categoria.wav,som_categoria.wav /resource:assets\sons\abertura.wav,som_abertura.wav /resource:assets\sons\abrir.wav,som_abrir.wav ^
-  src\Tela\MainForm.Assist.cs src\Tela\MainForm.Buttons.cs ^
+  src\Tela\MainForm.Assist.cs src\Tela\MainForm.Buttons.cs src\Tela\MainForm.Loaders.cs ^
   /resource:assets\sons\fechar.wav,som_fechar.wav /resource:assets\sons\confirmar.wav,som_confirmar.wav /resource:assets\sons\voltar.wav,som_voltar.wav ^
   /resource:assets\sons\favoritar.wav,som_favoritar.wav /resource:assets\sons\aviso.wav,som_aviso.wav /resource:assets\sons\erro.wav,som_erro.wav ^
   src\Nucleo\Program.cs src\Nucleo\Log.cs src\Nucleo\Json.cs src\Nucleo\Game.cs src\Nucleo\Pad.cs src\Nucleo\Sounds.cs src\Nucleo\Tv.cs ^

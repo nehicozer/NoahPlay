@@ -51,6 +51,7 @@ namespace NoahPlay
             if (HeaderLogoLive) DrawHeaderLogo(g, l);
             DrawToast(g, l);
             if (launching != null && (!launchPresented || closingGame)) DrawLaunchOverlay(g);
+            else loaderFor = null;
             DrawSplashFade(g);
         }
         void DrawPanelBox(Graphics g, RectangleF p, float rad, Color glowColor)

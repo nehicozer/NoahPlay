@@ -16,13 +16,24 @@ namespace NoahPlay
             using (SolidBrush dim = new SolidBrush(Color.FromArgb(235, 4, 10, 22)))
                 g.FillRectangle(dim, 0, 0, W, H);
 
+            float progress = closingGame ? 0.46f : LaunchProgress();
+            StepLoader(gm, progress, LaunchStops);
+
             // Logo oficial na parte superior, inclusive em telas menores.
-            float logoH = Math.Min(H * 0.49f, W * 0.70f * LogoH / LogoW);
+            bool cover = loaderModel == LoaderCover;
+            float logoH = Math.Min(H * (cover ? 0.20f : 0.49f), W * 0.70f * LogoH / LogoW);
             float logoTop = Math.Max(10f * k, H * 0.035f);
             DrawNoahLogo(g, cx, logoTop, logoH);
 
             // Nome e informacoes abaixo da logo, nunca por cima dela.
             float titleTop = Math.Max(logoTop + logoH + 34f * k, H * 0.57f);
+            if (cover)
+            {
+                // a capa do jogo ocupa o centro e o contorno dela e o carregamento
+                float ch = Math.Min(H * 0.41f, W * 0.8f * 9f / 16f), top = logoTop + logoH + 38f * k;
+                DrawCover(g, gm.Banner, new RectangleF(cx - ch * 8f / 9f, top, ch * 16f / 9f, ch), k);
+                titleTop = top + ch + 58f * k;
+            }
             float titleH = Math.Max(32f * k, H * 0.06f);
             string title = string.IsNullOrEmpty(gm.Title) ? "JOGO" : gm.Title.ToUpperInvariant();
             float titleSize = Math.Max(12f, 38f * k);
@@ -47,22 +58,19 @@ namespace NoahPlay
                 StringAlignment.Center, StringAlignment.Center, true);
 
             // Progresso ancorado na base da tela, com distancia do bloco de titulo.
-            float progress = closingGame ? 0.46f : LaunchProgress();
-            float barW = Math.Min(W * 0.56f, 480f * k);
-            float barH = Math.Max(4f, 7f * k);
-            float barY = Math.Max(subTop + 56f * k, H - 104f * k);
-            barY = Math.Min(barY, H - 60f * k);
+            float barW = Math.Min(W * 0.72f, 860f * k);
+            float barH = (loaderModel == LoaderSteps ? 84f : loaderModel == LoaderBlocks ? 44f : 24f) * k;
+            float barY = Math.Max(subTop + 46f * k, H - (loaderModel == LoaderSteps ? 176f : loaderModel == LoaderBlocks ? 142f : 126f) * k);
             RectangleF bar = new RectangleF(cx - barW / 2f, barY, barW, barH);
-            FillRound(g, bar, barH / 2f, Color.FromArgb(55, 255, 255, 255));
-            if (progress > 0f)
-                FillRound(g, new RectangleF(bar.X, bar.Y, Math.Max(barH, barW * Clamp01(progress)), barH), barH / 2f, Accent1);
+            if (cover) bar = new RectangleF(bar.X, H - 104f * k, barW, 0f);
+            else DrawLoader(g, bar, LaunchStops, LaunchStepNames, k);
             DrawFooterText(g, LaunchStatusText(), FooterFont(Math.Max(10f, 16f * k)),
-                FooterColor, new RectangleF(cx - W * 0.42f, bar.Bottom + 8f * k, W * 0.84f, 26f * k), StringAlignment.Center);
+                FooterColor, new RectangleF(cx - W * 0.42f, bar.Bottom + 10f * k, W * 0.84f, 26f * k), StringAlignment.Center);
             if (!launchPresented && !closingGame)
                 DrawKeyHints(g, (handoffWaiting || (DateTime.UtcNow - launchStartedUtc).TotalSeconds >= 20)
                     ? new KeyHint[] { new KeyHint("A", "Enter", "Ir ao jogo"), new KeyHint("B", "Esc", "Cancelar") }
                     : new KeyHint[] { new KeyHint("B", "Esc", "Cancelar abertura") },
-                    new RectangleF(cx - W * 0.42f, Math.Min(H - 38f * k, bar.Bottom + 42f * k), W * 0.84f, 32f * k), k);
+                    new RectangleF(cx - W * 0.42f, Math.Min(H - 38f * k, bar.Bottom + 46f * k), W * 0.84f, 32f * k), k);
         }
     }
 }
