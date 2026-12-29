@@ -19,8 +19,8 @@ namespace NoahPlay
     {
         // Endereco e chave publica do Supabase. Esta chave pode ficar no codigo: ela so permite
         // enviar feedback, nunca ler. A chave secreta (sb_secret / service_role) jamais entra aqui.
-        const string Server = "";
-        const string PublicKey = "";
+        const string Server = "https://garlvwwrwldncczipamu.supabase.co";
+        const string PublicKey = "sb_publishable_GtsHgQhFt2pQHVB1Kz9P7Q_KR8HPQ0X";
 
         public const int MaxText = 1000;
         const int MaxWaiting = 50, Timeout = 8000;
