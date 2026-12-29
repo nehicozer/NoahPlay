@@ -14,7 +14,7 @@ namespace NoahPlay
 {
     public partial class MainForm
     {
-        enum Scene { Aurora, Silk, Ocean, Neon, Mirage, Showcase }
+        enum Scene { Aurora, Silk, Ocean, Neon, Desert, Showcase }
 
         class Skin
         {
@@ -39,9 +39,10 @@ namespace NoahPlay
             new Skin { Key = "neon", Name = "Noah Neon", Scene = Scene.Neon, Radius = 18f,
                 Primary = Color.FromArgb(255, 84, 190), Secondary = Color.FromArgb(58, 214, 255),
                 PanelTop = Color.FromArgb(31, 19, 60), PanelBottom = Color.FromArgb(11, 8, 28), Dust = Color.FromArgb(226, 206, 255) },
-            new Skin { Key = "mirage", Name = "Assassin's Creed Mirage", Scene = Scene.Mirage, Radius = 14f,
-                Primary = Color.FromArgb(240, 204, 134), Secondary = Color.FromArgb(196, 146, 82),
-                PanelTop = Color.FromArgb(24, 37, 56), PanelBottom = Color.FromArgb(10, 16, 28), Dust = Color.FromArgb(255, 226, 170) },
+            // a chave continua "mirage": quem ja usava esta skin segue com ela
+            new Skin { Key = "mirage", Name = "Noah Deserto", Scene = Scene.Desert, Radius = 22f,
+                Primary = Color.FromArgb(244, 212, 168), Secondary = Color.FromArgb(218, 166, 122),
+                PanelTop = Color.FromArgb(50, 36, 31), PanelBottom = Color.FromArgb(23, 15, 17), Dust = Color.FromArgb(255, 236, 212) },
             new Skin { Key = "vitrine", Name = "Noah Vitrine", Scene = Scene.Showcase, Radius = 18f,
                 Primary = Color.FromArgb(246, 248, 252), Secondary = Color.FromArgb(190, 202, 220),
                 PanelTop = Color.FromArgb(34, 36, 42), PanelBottom = Color.FromArgb(14, 15, 19), Dust = Color.FromArgb(255, 255, 255) }
@@ -59,13 +60,7 @@ namespace NoahPlay
         static GraphicsPath CardShape(RectangleF r, float u, float inset)
         {
             r.Inflate(-inset, -inset);
-            if (Look.Scene != Scene.Mirage) return Round(r, Math.Max(1f, Look.Radius * u - inset));
-            float c = Look.Radius * u; // cantos cortados, como uma placa de metal
-            var p = new GraphicsPath();
-            p.AddPolygon(new PointF[] {
-                new PointF(r.Left + c, r.Top), new PointF(r.Right - c, r.Top), new PointF(r.Right, r.Top + c), new PointF(r.Right, r.Bottom - c),
-                new PointF(r.Right - c, r.Bottom), new PointF(r.Left + c, r.Bottom), new PointF(r.Left, r.Bottom - c), new PointF(r.Left, r.Top + c) });
-            return p;
+            return Round(r, Math.Max(1f, Look.Radius * u - inset));
         }
 
         // luz em volta do que esta selecionado, desenhada antes do cartao
@@ -121,21 +116,6 @@ namespace NoahPlay
                     using (var pen = new Pen(metal, 3.4f * u)) { pen.LineJoin = LineJoin.Round; g.DrawPath(pen, p); }
                 }
             }
-            if (Look.Scene == Scene.Mirage) DrawGoldInlay(g, r, u);
-        }
-
-        // Mirage: segundo fio dourado e losangos no meio dos lados
-        static void DrawGoldInlay(Graphics g, RectangleF r, float u)
-        {
-            using (var p = CardShape(r, u, 6.5f * u))
-            using (var pen = new Pen(A(Look.Primary, 120), Math.Max(1f, 1f * u))) g.DrawPath(pen, p);
-            float cx = r.X + r.Width / 2f, d = 6.5f * u;
-            foreach (float cy in new float[] { r.Top + 1.4f * u, r.Bottom - 1.4f * u })
-            {
-                var gem = new PointF[] { new PointF(cx - d * 1.7f, cy), new PointF(cx, cy - d), new PointF(cx + d * 1.7f, cy), new PointF(cx, cy + d) };
-                using (var b = new SolidBrush(Color.FromArgb(18, 24, 36))) g.FillPolygon(b, gem);
-                using (var pen = new Pen(Mix(Look.Primary, Color.White, 0.25f), Math.Max(1f, 1.6f * u))) g.DrawPolygon(pen, gem);
-            }
         }
 
         // ================= cenario do fundo =================
@@ -153,7 +133,7 @@ namespace NoahPlay
                 case Scene.Silk: shade = SilkShade; break;
                 case Scene.Ocean: shade = OceanShade; break;
                 case Scene.Neon: shade = RibbonShade; break;
-                case Scene.Mirage: shade = MirageShade; break;
+                case Scene.Desert: shade = DuneShade; dense = 540f; break;
                 default: shade = ShowcaseShade(); dense = 135f; break;
             }
             FillShade(bmp, shade, Math.Max(1, (int)Math.Round(h / dense)));
@@ -162,28 +142,26 @@ namespace NoahPlay
                 case Scene.Aurora: DrawNorth(g, w, h); break;
                 case Scene.Ocean: DrawSeabed(g, w, h); break;
                 case Scene.Neon: DrawRibbons(g, w, h); break;
-                case Scene.Mirage: DrawBaghdad(g, w, h); break;
                 case Scene.Showcase: DrawShowroom(g, w, h); break;
             }
             DrawVisitor(g, bmp, h);
         }
 
-        // Arraia e aguia ficam no canto de cima, onde o menu inicial tem a logo grande. O pedaco do
-        // fundo sem elas e guardado, para o menu nao mostrar so as pontas das asas atras da logo.
+        // A arraia fica no canto de cima, onde o menu inicial tem a logo grande. O pedaco do
+        // fundo sem ela e guardado, para o menu nao mostrar so as pontas das asas atras da logo.
         Bitmap visitorUnder;
         Point visitorAt;
 
         void DrawVisitor(Graphics g, Bitmap bmp, float h)
         {
             if (visitorUnder != null) { visitorUnder.Dispose(); visitorUnder = null; }
-            if (Look.Scene != Scene.Ocean && Look.Scene != Scene.Mirage) return;
+            if (Look.Scene != Scene.Ocean) return;
             float u = h / 1080f;
             Rectangle area = Rectangle.Intersect(new Rectangle(0, 0, bmp.Width, bmp.Height), new Rectangle((int)(60f * u), 0, (int)(440f * u), (int)(240f * u)));
             if (area.Width < 1 || area.Height < 1) return;
             visitorAt = area.Location;
             visitorUnder = bmp.Clone(area, PixelFormat.Format32bppPArgb);
-            if (Look.Scene == Scene.Ocean) Manta(g, 300f * u, 66f * u, 92f * u, -9f, Color.FromArgb(4, 44, 74));
-            else Eagle(g, 250f * u, 68f * u, 118f * u, -13f, Color.FromArgb(5, 11, 22));
+            Manta(g, 300f * u, 66f * u, 92f * u, -9f, Color.FromArgb(4, 44, 74));
         }
 
         // Calcula poucos pontos e liga um ao outro. O granulado de 1 nivel evita as faixas que a

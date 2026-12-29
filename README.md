@@ -39,7 +39,7 @@ interface própria, com capas, sons e suporte a controle.
 - Noah Rosa: seda com ouro rosé.
 - Noah Oceano: fundo do mar, com luz do sol, arraia, peixes, algas e corais.
 - Noah Neon: duas fitas de luz, rosa e azul, no escuro.
-- Assassin's Creed Mirage: Bagdá ao anoitecer, com lanternas, cúpulas e minaretes.
+- Noah Deserto: dunas de areia clara no fim da tarde.
 - Noah Vitrine: a sala é iluminada pelas cores do jogo selecionado.
 - A opção aleatória sorteia uma dessas seis a cada abertura.
 - Preferências antigas de skins removidas passam a usar a escolha aleatória.
