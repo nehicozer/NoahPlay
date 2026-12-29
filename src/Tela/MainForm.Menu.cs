@@ -308,10 +308,10 @@ namespace NoahPlay
             if (homeLeaveAt >= 0f && time - homeLeaveAt >= LeaveSeconds) { CloseHome(true); return; }
             EnsureHome();
             float step = 1f - (float)Math.Exp(-dt * 14f);
-            bool leaving = homeLeaveAt >= 0f, covered = showHelp || exitConfirm;
+            bool leaving = homeLeaveAt >= 0f, covered = showHelp || exitConfirm || UpdateOnScreen;
             bool moving = leaving || time - homeAt < EnterSeconds || time - stageAt < StageSeconds;
             if (homeFromSplash && time - homeAt >= GlideSeconds) EndGlide();
-            moving |= homeOther != null;
+            moving |= homeOther != null || updateRunning; // a barra da atualizacao anda o tempo todo
             if (homeOther != null && !leaving && time - otherAt >= LeaveSeconds) DisposeCanvas(ref homeOther);
 
             foreach (string item in HomeItems())
@@ -607,6 +607,7 @@ namespace NoahPlay
                     DrawHints(g, GetLayout());
                 }
                 if (toastText.Length > 0) DrawToast(g, GetLayout());
+                DrawUpdate(g);
             }
             if (homeOther != null)
             {

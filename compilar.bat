@@ -12,6 +12,7 @@ if not exist "%CSC%" (
   /reference:System.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Management.dll /reference:System.Core.dll /reference:System.Numerics.dll ^
   /resource:assets\noah_mark.png,noah_mark.png /resource:assets\noah_word.png,noah_word.png ^
   /resource:assets\sons\mover_1.wav,som_mover_1.wav /resource:assets\sons\mover_2.wav,som_mover_2.wav /resource:assets\sons\rapido.wav,som_rapido.wav ^
+  /resource:versao.txt,versao.txt src\Nucleo\Updater.cs src\Tela\MainForm.Update.cs ^
   /resource:assets\sons\categoria.wav,som_categoria.wav /resource:assets\sons\abertura.wav,som_abertura.wav /resource:assets\sons\abrir.wav,som_abrir.wav ^
   src\Tela\MainForm.Assist.cs src\Tela\MainForm.Buttons.cs src\Tela\MainForm.Loaders.cs ^
   /resource:assets\sons\fechar.wav,som_fechar.wav /resource:assets\sons\confirmar.wav,som_confirmar.wav /resource:assets\sons\voltar.wav,som_voltar.wav ^

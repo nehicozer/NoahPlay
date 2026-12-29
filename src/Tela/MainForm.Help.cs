@@ -173,6 +173,7 @@ namespace NoahPlay
             var footParts = new List<string>();
             footParts.Add(allGames.Count + (allGames.Count == 1 ? " jogo encontrado" : " jogos encontrados"));
             foreach (var dm in Scanner.DriveList) footParts.Add(dm.ChipText());
+            footParts.Add(Updater.VersionText + " (F8 / LB: procurar atualização)");
             footParts.Add("Configurações em %APPDATA%\\NoahPlay");
             string foot = string.Join("  ·  ", footParts.ToArray());
             DrawFooterText(g, foot, FooterFont(14.5f * u), FooterColor,

@@ -50,7 +50,8 @@ namespace NoahPlay
         {
             bool created;
             open = new Mutex(false, OpenName, out created);
-            if (created) return true;
+            // atualizacao: a versao anterior ainda esta aberta e fecha logo depois desta aparecer
+            if (created || Updater.Restarted) return true;
             open.Close();
             open = null;
             ShowRunning();

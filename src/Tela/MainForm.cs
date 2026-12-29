@@ -164,6 +164,7 @@ namespace NoahPlay
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            StartUpdateCheck();
             appStart = DateTime.Now;
             Bounds = Screen.FromControl(this).Bounds;
             WindowState = FormWindowState.Maximized;
@@ -1038,6 +1039,7 @@ namespace NoahPlay
                 assist.Navigate(b);
                 return;
             }
+            if (UpdateButton(b)) return;
             if (b == Pad.Btn.Assistant) { OpenAssistant(); return; }
             // minimizado = o controle pertence ao jogo
             if (WindowState == FormWindowState.Minimized) return;
@@ -1102,6 +1104,7 @@ namespace NoahPlay
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
+            if (UpdateKey(e.KeyCode)) { e.Handled = true; e.SuppressKeyPress = true; return; }
             if (HomeOn && !showHelp && !exitConfirm && !InSplashGuard() && HomeKey(e)) { e.Handled = true; e.SuppressKeyPress = !NickEditing; return; }
             if (e.KeyCode == Keys.F3 && launching == null)
             {
@@ -1181,7 +1184,7 @@ namespace NoahPlay
             lastMouseMove = time;
             if (cursorHidden) ShowCursorNow();
             if (splashActive || InSplashGuard()) return;
-            if (showHelp || exitConfirm || launching != null) return;
+            if (showHelp || exitConfirm || UpdateOnScreen || launching != null) return;
             if (HomeOn) { HomeMouseMove(e.Location); return; }
             Game over = RecentAt(e.Location);
             if (over != null)
@@ -1208,6 +1211,7 @@ namespace NoahPlay
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
+            if (UpdateClick(e.Location)) return;
             if (splashActive) { SkipSplash(); return; }
             if (InSplashGuard()) return;
             if (exitConfirm)
@@ -1281,7 +1285,7 @@ namespace NoahPlay
         {
             base.OnMouseWheel(e);
             if (splashActive || InSplashGuard()) return;
-            if (showHelp || exitConfirm || launching != null) return;
+            if (showHelp || exitConfirm || UpdateOnScreen || launching != null) return;
             if (HomeOn) { HomeWheel(e.Delta > 0 ? -1 : 1); return; }
             MoveSelection(0, e.Delta > 0 ? -1 : 1, GetLayout());
             Invalidate();
@@ -1347,7 +1351,7 @@ namespace NoahPlay
             }
 
             bool minimized = WindowState == FormWindowState.Minimized || !Visible;
-            bool fading = splashFadeAt >= 0f && time - splashFadeAt < SplashFadeSeconds;
+            bool fading = splashFadeAt >= 0f && time - splashFadeAt < SplashFadeSeconds || UpdateOnScreen;
             bool toastOn = toastText.Length > 0 && time < toastUntil + 0.1f;
             bool backgroundGame = launchPresented && launching != null && !closingGame && !Focused;
             bool otherBusy = splashActive || (launching != null && !backgroundGame) || Math.Abs(scrollTarget - scrollY) > 0.4f || fading || toastOn || StepShowcase(dt, minimized || backgroundGame);

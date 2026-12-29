@@ -130,6 +130,8 @@ namespace NoahPlay
                     Press = delegate { Sfx("confirmar"); RefreshLibrary(); } });
                 list.Add(new Row { Label = "Controles e atalhos", Help = "Todos os botões do controle e as teclas do teclado.", Value = "Ver",
                     Press = delegate { Sfx("confirmar"); showHelp = true; } });
+                list.Add(new Row { Label = "Atualizar o Noah", Help = "Procura uma versão nova e pergunta antes de trocar. Seus favoritos e capas continuam.", Value = updateChecking ? "Procurando..." : Updater.VersionText,
+                    Press = delegate { Sfx("confirmar"); CheckUpdate(true); } });
             }
             else if (settingsTab == TabSound)
             {
@@ -160,7 +162,7 @@ namespace NoahPlay
                         Value = s.Bounds.Width + " × " + s.Bounds.Height, Help = screens.Length > 1 ? "Onde o Noah aparece. A escolha fica guardada." : "O Noah já está na única tela ligada a este PC.",
                         Press = delegate { MoveToScreen(s); } });
                 }
-                list.Add(new Row { Label = "Jogar na TV", Value = sunshineOn ? "Sunshine ligado" : "Preparar", Help = "Prepara este PC para o Moonlight da TV. É só uma vez; o Windows vai pedir permissão.",
+                list.Add(new Row { Label = "Jogar na TV", Value = sunshineOn ? "Sunshine ligado" : "Preparar", Help = "Prepara o Sunshine e o aviso no Fire TV. É só uma vez; o Windows vai pedir permissão.",
                     Press = delegate { Sfx("confirmar"); PrepareTv(); } });
             }
             return list;

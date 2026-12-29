@@ -17,6 +17,8 @@ namespace NoahPlay
         [STAThread]
         static int Main(string[] args)
         {
+            int exitCode;
+            if (Updater.HandleArgs(ref args, out exitCode)) return exitCode;
             MigrateProfile();
             if (args != null && args.Length > 0 && args[0] == "--tv") { Tv.RunFromTv(); return 0; }
             if (args != null && args.Length > 3 && args[0] == "--configurar-sunshine") return Tv.Configure(args[1], args[2], args[3]);
@@ -54,11 +56,13 @@ namespace NoahPlay
                 }
                 catch (Exception) { /* Mantem o icone padrao se nao houver recurso. */ }
                 form.ShowIcon = true;
+                Updater.ReportReady(form);
                 Application.Run(form);
             }
             catch (Exception ex)
             {
                 try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "noah-erro.txt"), ex.ToString()); } catch { }
+                if (Updater.Restarted) return 1; // a versao anterior percebe e volta sozinha
                 MessageBox.Show("Ocorreu um erro ao abrir o Noah Play:\n\n" + ex.Message, "Noah Play", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             return 0;
