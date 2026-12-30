@@ -85,16 +85,18 @@ namespace NoahPlay
             return bmp;
         }
 
+        void ClearLogoThumbs()
+        {
+            foreach (Bitmap old in logoThumbs.Values) if (old != null) old.Dispose();
+            logoThumbs.Clear();
+        }
+
         Bitmap LogoThumb(Bitmap banner, int w, int h)
         {
             var key = Tuple.Create(banner, w);
             Bitmap thumb;
             if (logoThumbs.TryGetValue(key, out thumb)) return thumb;
-            if (logoThumbs.Count > 900)
-            {
-                foreach (Bitmap old in logoThumbs.Values) if (old != null) old.Dispose();
-                logoThumbs.Clear();
-            }
+            if (logoThumbs.Count > 900) ClearLogoThumbs();
             try
             {
                 thumb = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
@@ -240,6 +242,8 @@ namespace NoahPlay
         {
             if (IsDisposed || !Visible || WindowState == System.Windows.Forms.FormWindowState.Minimized) return;
             WarmCards();
+            int every = trimmed ? HiddenInterval : frameClock.Elapsed.TotalMilliseconds - lastInputMs > LogoRestAfterMs ? LogoRestInterval : LogoInterval;
+            if (logoTimer.Interval != every) logoTimer.Interval = every;
             if (screenBuffered || fullCache == null || !HeaderLogoLive) return; // a tela inteira ja esta sendo animada
             if (!Focused && (!TopMost || launching != null)) return;
             // sem foco (ex.: TV ao lado) o relogio tambem precisa virar o minuto

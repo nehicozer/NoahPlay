@@ -21,8 +21,42 @@ namespace NoahPlay
         const int IdleInterval = 100;    // parado: estrelas e relogio a 10 quadros por segundo
         const int PadFast = 15;          // leitura do controle na biblioteca
         const int PadSlow = 50;          // leitura do controle com um jogo aberto
+        const int LogoRestInterval = 66;     // logo depois de um tempo sem mexer: metade dos quadros
+        const double LogoRestAfterMs = 20000;
         string chromeKey = "";
         const int HiddenInterval = 250;  // minimizado / sem foco: quase nao acorda
+
+        // ---------------- memoria de volta para o jogo ----------------
+        // Com um jogo na frente (ou o Noah minimizado / atras de outro programa), tudo que e
+        // so desenho pronto pode ser solto: e refeito sozinho quando o Noah volta.
+        const double TrimAfterGameMs = 8000;    // deixa a passagem para o jogo terminar
+        const double TrimAfterAwayMs = 60000;
+        double awaySinceMs = -1;
+        bool trimmed;
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool SetProcessWorkingSetSize(IntPtr process, IntPtr min, IntPtr max);
+
+        void TrimWhenAway(bool backgroundGame, double nowMs)
+        {
+            bool away = assist == null && feedback == null && !splashActive && !Focused &&
+                (backgroundGame || WindowState == FormWindowState.Minimized || (!TopMost && launching == null && !HomeOnScreen));
+            if (!away) { awaySinceMs = -1; trimmed = false; return; }
+            if (awaySinceMs < 0) awaySinceMs = nowMs;
+            if (trimmed || nowMs - awaySinceMs < (backgroundGame ? TrimAfterGameMs : TrimAfterAwayMs)) return;
+            trimmed = true;
+            try
+            {
+                ClearBackdropCaches();
+                ClearLogoThumbs();
+                if (idleLogoBuffer != null) { idleLogoBuffer.Dispose(); idleLogoBuffer = null; }
+                DisposePaintBuffer();
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                SetProcessWorkingSetSize(GetCurrentProcess(), (IntPtr)(-1), (IntPtr)(-1));
+            }
+            catch (Exception ex) { Log.Error("soltar memoria", ex); }
+        }
 
         Frame sceneCache;       // camada da biblioteca com fundo transparente
         Frame fullCache;        // cena completa opaca (fundo + biblioteca, sem estrelas)

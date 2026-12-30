@@ -167,6 +167,7 @@ namespace NoahPlay
             base.OnShown(e);
             StartUpdateCheck();
             appStart = DateTime.Now;
+            lastInputMs = frameClock.Elapsed.TotalMilliseconds;
             Bounds = Screen.FromControl(this).Bounds;
             WindowState = FormWindowState.Maximized;
             Activate();
@@ -1271,6 +1272,7 @@ namespace NoahPlay
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
+            lastInputMs = frameClock.Elapsed.TotalMilliseconds;
             if (RealKey(e.KeyCode)) UsedKeyboard(true);
             if (UpdateKey(e.KeyCode)) { e.Handled = true; e.SuppressKeyPress = true; return; }
             if (splashActive) { SkipSplash(); e.Handled = true; e.SuppressKeyPress = true; return; }
@@ -1381,6 +1383,7 @@ namespace NoahPlay
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
+            lastInputMs = frameClock.Elapsed.TotalMilliseconds;
             if (UpdateClick(e.Location)) return;
             if (splashActive) { SkipSplash(); return; }
             if (InSplashGuard()) return;
@@ -1472,7 +1475,8 @@ namespace NoahPlay
             {
                 var edges = new List<Pad.Btn>(2);
                 pad.Poll(edges);
-                int every = (WindowState == FormWindowState.Minimized && assist == null) ? PadSlow : PadFast;
+                // com um jogo na frente o Noah so precisa ouvir o Start + Y: le o controle mais devagar
+                int every = ((WindowState == FormWindowState.Minimized || awaySinceMs >= 0) && assist == null) ? PadSlow : PadFast;
                 if (padTimer.Interval != every) padTimer.Interval = every;
                 if (pad.Connected != padWasConnected)
                 {
@@ -1545,6 +1549,7 @@ namespace NoahPlay
             int want = (minimized || backgroundGame || (!Focused && !busy && !splashActive)) ? HiddenInterval : (busy ? ActiveInterval : (!Focused ? HiddenInterval : IdleInterval));
             if (timer.Interval != want) timer.Interval = want;
 
+            TrimWhenAway(backgroundGame, nowMs);
             if (splashActive) WarmHome();
             else if (launching != null && (homeActive || wallColumns != null)) CloseHome();
             if (HomeOnScreen && !minimized) { TickHome(dt); return; }
