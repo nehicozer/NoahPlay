@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows.Forms;
 
 namespace NoahPlay
 {
@@ -232,6 +233,8 @@ namespace NoahPlay
             if (!s.Launcher.Present || !IsWindow(h) || IsHungAppWindow(h)) return false;
             s.Launcher.OnScreen = true;
             LeaveTop();
+            Screen tv = tvScreen;
+            if (tv != null && !KeepsOwnWindow(g)) MoveToTv(h, tv); // quem esta na TV precisa ver o que ele pede
             bool ok = ForceForegroundWindow(h);
             if (s.Diag != null) s.Diag.LogLine("launcher na frente: confirmado=" + ok);
             Invalidate();
