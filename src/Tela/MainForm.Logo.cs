@@ -242,7 +242,7 @@ namespace NoahPlay
         {
             if (IsDisposed || !Visible || WindowState == System.Windows.Forms.FormWindowState.Minimized) return;
             WarmCards();
-            int every = trimmed ? HiddenInterval : frameClock.Elapsed.TotalMilliseconds - lastInputMs > LogoRestAfterMs ? LogoRestInterval : LogoInterval;
+            int every = trimmed ? HiddenInterval : WeakPc || frameClock.Elapsed.TotalMilliseconds - lastInputMs > LogoRestAfterMs ? LogoRestInterval : LogoInterval;
             if (logoTimer.Interval != every) logoTimer.Interval = every;
             if (screenBuffered || fullCache == null || !HeaderLogoLive) return; // a tela inteira ja esta sendo animada
             if (!Focused && (!TopMost || launching != null)) return;

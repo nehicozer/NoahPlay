@@ -13,8 +13,10 @@ namespace NoahPlay
     {
         const double WarmQuietMs = 250;             // espera depois do ultimo comando
         const double WarmSliceMs = 6;               // tempo por vez, para nao travar a animacao
-        // memoria usada para adiantar: menos em um PC com pouca memoria (8 GB ou menos)
-        static readonly long WarmBudget = (LowMemoryPc() ? 64L : 160L) * 1024 * 1024;
+        // PC mais fraco (8 GB de memoria ou menos, ou 4 nucleos ou menos): o Noah guarda menos
+        // desenho pronto, anima com menos quadros e descansa antes
+        static readonly bool WeakPc = LowMemoryPc() || Environment.ProcessorCount <= 4;
+        static readonly long WarmBudget = (WeakPc ? 64L : 160L) * 1024 * 1024;
 
         [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool GetPhysicallyInstalledSystemMemory(out long kilobytes);
 
