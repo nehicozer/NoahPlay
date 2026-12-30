@@ -22,7 +22,7 @@ namespace NoahPlay
         {
             var list = new List<Game>();
             if (l.Recent.Height <= 0f) return list;
-            foreach (Game g in allGames) if (g.LastPlayed > 0) list.Add(g);
+            foreach (Game g in allGames) if (ShowsAsRecent(g)) list.Add(g);
             list.Sort(delegate(Game a, Game b)
             {
                 int c = b.LastPlayed.CompareTo(a.LastPlayed);
@@ -41,7 +41,7 @@ namespace NoahPlay
         // Reserva a faixa no topo e deixa a grade com fileiras inteiras, terminando junto com o painel.
         void PlaceRecent(LayoutInfo l)
         {
-            if (!allGames.Exists(delegate(Game g) { return g.LastPlayed > 0; })) return;
+            if (!allGames.Exists(ShowsAsRecent)) return;
             float u = U, step = l.TileH + l.GapY, total = l.Grid.Height;
             int rows = (int)Math.Floor((total - 126f * u + l.GapY) / step);
             if (rows < 1) return; // tela baixa demais: fica so a grade

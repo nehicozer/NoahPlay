@@ -495,13 +495,8 @@ namespace NoahPlay
 
         int CategoryCount(string cat)
         {
-            if (cat == "Todos") return allGames.Count;
             int n = 0;
-            foreach (var g in allGames)
-            {
-                if (cat == "Favoritos") { if (g.Favorite) n++; }
-                else if (g.Source == cat) n++;
-            }
+            foreach (var g in allGames) if (InCategory(g, cat)) n++;
             return n;
         }
 
@@ -511,11 +506,16 @@ namespace NoahPlay
             float u = U;
             float x = l.Tabs.X, y = l.Tabs.Y + 4f * u, h = 36f * u;
             var font = F("Segoe UI", 13.5f * u, FontStyle.Bold);
+            // com muitas lojas as abas encolhem, para nenhuma ficar de fora
+            float total = -9f * u;
+            foreach (string c in categories) total += TextW(g, c + "  " + CategoryCount(c), font) + 39f * u;
+            float fit = 1f;
+            if (total > l.Tabs.Width) { fit = Math.Max(0.7f, l.Tabs.Width / total); font = F("Segoe UI", 13.5f * u * fit, FontStyle.Bold); }
             foreach (string c in categories)
             {
                 string full = c + "  " + CategoryCount(c);
                 float tw = TextW(g, full, font);
-                float w = tw + 30f * u;
+                float w = tw + 30f * u * fit;
                 if (x + w > l.Tabs.Right + 2f * u) break;
                 var r = new RectangleF(x, y, w, h);
                 bool active = c == category;
@@ -534,7 +534,7 @@ namespace NoahPlay
                 Color tc = active ? Color.FromArgb(255, 10, 14, 40) : Color.FromArgb(226, 198, 208, 238);
                 DrawText(g, full, font, tc, new RectangleF(r.X, r.Y, r.Width, r.Height), StringAlignment.Center, StringAlignment.Center, true);
                 tabHits.Add(new Hit { Rect = r, Category = c });
-                x += w + 9f * u;
+                x += w + 9f * u * fit;
             }
         }
     }

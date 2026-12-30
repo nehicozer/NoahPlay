@@ -67,6 +67,7 @@ namespace NoahPlay
                 new string[] { "A / Enter", "Abrir o jogo selecionado" },
                 new string[] { "B / Esc", "Voltar para o menu inicial" },
                 new string[] { "X / F", "Marcar ou desmarcar favorito" },
+                new string[] { "Select / T", "Passar o jogo para mouse e teclado, ou de volta" },
                 new string[] { "Y / R", "Procurar jogos de novo (atualizar)" },
                 new string[] { "Setas / D-pad", "Andar pelos jogos" },
                 new string[] { "LB / RB / Q E", "Trocar de categoria" },
@@ -163,7 +164,7 @@ namespace NoahPlay
                 DrawText(g, riotOk ? "Riot Client encontrado neste PC." : "Riot Client não encontrado neste PC.", F("Segoe UI", 13.5f * u, FontStyle.Bold), Mix(rCol, Color.White, 0.35f),
                     new RectangleF(c2 + 16f * u, y2, colW - 16f * u, 22f * u), StringAlignment.Near, StringAlignment.Center, true);
                 y2 += 25f * u;
-                string riotTxt = "League of Legends, Teamfight Tactics, VALORANT e Legends of Runeterra aparecem na aba Riot e abrem pelo Riot Client já instalado.";
+                string riotTxt = "League of Legends, Teamfight Tactics, VALORANT e Legends of Runeterra aparecem no Noah e abrem pelo Riot Client já instalado.";
                 DrawWrapped(g, riotTxt, noteFont, TextSub, c2, y2, colW);
             }
 
