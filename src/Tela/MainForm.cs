@@ -274,6 +274,7 @@ namespace NoahPlay
         protected override void OnActivated(EventArgs e)
         {
             base.OnActivated(e);
+            if (tvScreen != null) { List<IntPtr> off = new List<IntPtr>(offTaskbar); off.Remove(Handle); SyncTaskbar(off); }
             Sounds.Front = true;
             if (gaveWay && launching == null && !preparingTv && !updateRunning) TopMost = true;
             gaveWay = false;
@@ -291,6 +292,7 @@ namespace NoahPlay
         {
             base.OnFormClosing(e);
             if (e.Cancel) return; // atualizacao no meio: a tela continua viva ate terminar
+            RestoreTaskbar();
             Session.Closed(CloseRequest(e.CloseReason));
             config.LastCategory = category;
             config.LastSelected = Current != null ? Current.Id : "";

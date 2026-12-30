@@ -723,7 +723,7 @@ namespace NoahPlay
                                 Invalidate();
                             });
                         gone = DateTime.MinValue;
-                        try { KeepGameOnTv(g, session); FitGameWindow(g, session, ref frameTries); } catch { }
+                        try { KeepGameOnTv(g, session); HideGameFromTaskbar(g, session); FitGameWindow(g, session, ref frameTries); } catch { }
                         Thread.Sleep(1500);
                     }
                 }
@@ -1343,6 +1343,7 @@ namespace NoahPlay
             if (IsDisposed) return;
             Log.WriteLine("[Launch] jogo encerrado/nao encontrado; voltando a biblioteca: " + (launching != null ? launching.Title : "?"));
             launching = null;
+            SyncTaskbar(new List<IntPtr>());
             launchReady = false;
             handoffWaiting = false;
             closingGame = false;

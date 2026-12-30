@@ -2,6 +2,7 @@
 //  NOAH PLAY - Noah e jogos na tela so da TV (ver TvScreen.cs)
 // ============================================================
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -16,10 +17,86 @@ namespace NoahPlay
         // Tela da TV em que o Noah esta, ou null. Lido tambem pela thread que acompanha o jogo.
         volatile Screen tvScreen;
 
+        // ================= barra de tarefas do monitor =================
+        // Com o jogo na TV, um clique no icone dele ou no do Noah levaria o mouse e o teclado para la.
+        // O icone sai da barra; para fechar um jogo travado fica o do Noah perto do relogio.
+
+        [ComImport, Guid("56FDF342-FD6D-11d0-958A-006097C9A090"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface ITaskbarList
+        {
+            void HrInit();
+            void AddTab(IntPtr hwnd);
+            void DeleteTab(IntPtr hwnd);
+            void ActivateTab(IntPtr hwnd);
+            void SetActiveAlt(IntPtr hwnd);
+        }
+
+        [ComImport, Guid("56FDF344-FD6D-11d0-958A-006097C9A090")] class TaskbarListCom { }
+
+        ITaskbarList taskbar;
+        readonly HashSet<IntPtr> offTaskbar = new HashSet<IntPtr>();
+        NotifyIcon tvTray;
+
+        // Chamado enquanto o jogo roda. Nao usa a interface.
+        void HideGameFromTaskbar(Game g, LaunchSession s)
+        {
+            Screen tv = tvScreen;
+            var onTv = new List<IntPtr>();
+            if (tv != null)
+                foreach (WinInfo w in TopLevelWindows())
+                    if (w.Visible && IsSessionGameAlive(g, s, w.Pid) && Screen.FromHandle(w.Hwnd).DeviceName == tv.DeviceName)
+                        onTv.Add(w.Hwnd);
+            Ui(delegate { if (launchSession == s && launching == g) SyncTaskbar(onTv); });
+        }
+
+        // Deixa fora da barra o Noah (se esta na TV) e as janelas de jogo dadas; devolve as outras.
+        // Repetido a cada volta, porque o Windows recoloca o botao quando a janela e ativada.
+        void SyncTaskbar(List<IntPtr> games)
+        {
+            var want = new List<IntPtr>(games);
+            if (tvScreen != null) want.Add(Handle);
+            if (want.Count == 0 && offTaskbar.Count == 0) return;
+            try
+            {
+                if (taskbar == null) { taskbar = (ITaskbarList)new TaskbarListCom(); taskbar.HrInit(); }
+                foreach (IntPtr h in offTaskbar) if (!want.Contains(h)) taskbar.AddTab(h);
+                offTaskbar.Clear();
+                foreach (IntPtr h in want) { taskbar.DeleteTab(h); offTaskbar.Add(h); }
+            }
+            catch (Exception ex) { Log.Error("barra de tarefas", ex); }
+            ShowTvTray(games.Count > 0);
+        }
+
+        void ShowTvTray(bool show)
+        {
+            if (!show) { if (tvTray != null) tvTray.Visible = false; return; }
+            if (tvTray == null)
+            {
+                var menu = new ContextMenuStrip();
+                menu.Items.Add("Fechar o jogo que est\u00e1 na TV", null, delegate
+                {
+                    if (launching == null) return;
+                    closeRequested = launching; // encerra o processo, sem pedir ao jogo
+                    ChooseOtherGame();
+                });
+                tvTray = new NotifyIcon { Icon = Icon ?? SystemIcons.Application, Text = "Noah Play: jogo na TV", ContextMenuStrip = menu };
+            }
+            tvTray.Visible = true;
+        }
+
+        // Ao fechar o Noah: nada fica escondido.
+        void RestoreTaskbar()
+        {
+            tvScreen = null;
+            SyncTaskbar(new List<IntPtr>());
+            if (tvTray != null) { tvTray.Dispose(); tvTray = null; }
+        }
+
         void UpdateTvScreen()
         {
             Screen tv = TvScreen.Find();
             tvScreen = tv != null && tv.DeviceName == Screen.FromControl(this).DeviceName ? tv : null;
+            if (launching == null) SyncTaskbar(new List<IntPtr>()); // com jogo aberto, quem cuida e o acompanhamento
         }
 
         // A TV pediu o Noah: leva a janela para a tela dela, se houver.
