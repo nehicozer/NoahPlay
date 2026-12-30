@@ -80,7 +80,9 @@ namespace NoahPlay
                     if (MessageBox.Show("Fechar " + g.Title + " agora?\nO que n\u00e3o foi salvo no jogo se perde.", "Noah Play",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2, MessageBoxOptions.DefaultDesktopOnly) != DialogResult.Yes) return;
                     if (launching != g) return;
-                    closeRequested = launching; // encerra o processo, sem pedir ao jogo
+                    closeRequested = launching; // encerra o processo, sem pedir ao jogo (a pessoa ja confirmou)
+                    closeRequestedAt = DateTime.UtcNow;
+                    pendingGame = null;
                     ChooseOtherGame();
                 });
                 tvTray = new NotifyIcon { Icon = Icon ?? SystemIcons.Application, Text = "Noah Play: jogo na TV", ContextMenuStrip = menu };

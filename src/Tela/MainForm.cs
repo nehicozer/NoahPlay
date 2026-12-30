@@ -912,6 +912,9 @@ namespace NoahPlay
 
         AssistForm assist;
         Game closeRequested;
+        DateTime closeRequestedAt;
+        // forcar so vale logo depois do pedido: horas depois, um X volta a apenas pedir
+        bool CanForce(Game g) { return g != null && closeRequested == g && (DateTime.UtcNow - closeRequestedAt).TotalMinutes < 2; }
         bool chooseOther = false;
         IntPtr gameWindow = IntPtr.Zero;
         string assistNote = "";
@@ -993,7 +996,7 @@ namespace NoahPlay
         {
             if (assist != null) { ReturnToCurrentGame(); return; }
             RememberGameWindow();
-            assistNote = closeRequested != null && closeRequested == launching
+            assistNote = CanForce(launching)
                 ? "O jogo ainda não fechou. X de novo força o fechamento (perde o que não salvou)." : "";
             showHelp = false;
             exitConfirm = false;
@@ -1080,7 +1083,7 @@ namespace NoahPlay
                 return;
             }
             var windows = GameWindows();
-            bool force = closeRequested == game;
+            bool force = pendingGame == null && CanForce(game); // trocar de jogo (A) nunca forca
             bool sent = false;
             foreach (IntPtr h in windows)
             {
@@ -1105,6 +1108,7 @@ namespace NoahPlay
                 return;
             }
             closeRequested = game;
+            closeRequestedAt = DateTime.UtcNow;
             chooseOther = true;
             Log.WriteLine("[Fechar] " + (force ? "forcando: " : "pedindo ao jogo para fechar: ") + game.Title);
             CloseAssist();
