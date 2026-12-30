@@ -156,6 +156,7 @@ namespace NoahPlay
                 foreach (var g in cached) ApplyConfigToGame(g);
                 RebuildCategories(string.IsNullOrEmpty(config.LastSelected) ? null : config.LastSelected);
                 PreloadArt(cached);
+                CheckControllerSupport(cached);
             }
             RefreshLibrary();
         }
@@ -559,6 +560,7 @@ namespace NoahPlay
             sceneArtEpoch++;
             RebuildCategories(keepId);
             Invalidate();
+            CheckControllerSupport(list);
         }
 
         static int SourceRank(string s)
@@ -578,12 +580,16 @@ namespace NoahPlay
         void RebuildCategories(string preferredId)
         {
             var srcSet = new HashSet<string>();
-            foreach (var g in allGames) srcSet.Add(g.Source);
+            bool mouse = false;
+            foreach (var g in allGames)
+                if (IsMouseOnly(g)) mouse = true;
+                else srcSet.Add(g.Source);
             categories.Clear();
             categories.Add("Todos");
             categories.Add("Favoritos");
             string[] order = { "Steam", "Riot", "Xbox", "Epic", "GOG", "Ubisoft", "PC" };
             foreach (var s in order) if (srcSet.Contains(s)) categories.Add(s);
+            if (mouse) categories.Add(MouseTab);
             if (!categories.Contains(category)) category = "Todos";
             RebuildView(preferredId);
         }
@@ -606,8 +612,7 @@ namespace NoahPlay
             viewGames.Clear();
             foreach (var g in allGames)
             {
-                if (category == "Favoritos") { if (g.Favorite) viewGames.Add(g); }
-                else if (category == "Todos" || g.Source == category) viewGames.Add(g);
+                if (InCategory(g, category)) viewGames.Add(g);
             }
             SortView();
             selected = 0;
@@ -1186,7 +1191,7 @@ namespace NoahPlay
                 case Pad.Btn.LB: CycleCategory(-1); break;
                 case Pad.Btn.RB: CycleCategory(1); break;
                 case Pad.Btn.Start: sunshineOn = DetectSunshine(); manualPage = -1; showHelp = true; Sfx("confirmar"); break;
-                case Pad.Btn.Back: BackToHome(); break;
+                case Pad.Btn.Back: ToggleMouseOnly(); break;
             }
             Invalidate();
         }
@@ -1248,6 +1253,7 @@ namespace NoahPlay
                 case Keys.Escape: b = Pad.Btn.B; break;
                 case Keys.Back: b = Pad.Btn.Back; break;
                 case Keys.F: b = Pad.Btn.X; break;
+                case Keys.T: b = Pad.Btn.Back; break;
                 case Keys.R: b = Pad.Btn.Y; break;
                 case Keys.Q: case Keys.PageUp: b = Pad.Btn.LB; break;
                 case Keys.E: case Keys.PageDown: b = Pad.Btn.RB; break;

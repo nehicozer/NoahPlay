@@ -90,6 +90,9 @@ namespace NoahPlay
         public bool HomeMenu = true;    // abrir no menu inicial em vez de ir direto para a biblioteca
         public bool TvPadStart = true;  // ligar um controle no Fire TV abre o Noah na TV
         public bool ManualSeen;         // o manual da primeira abertura ja foi fechado
+        // Jogos so de mouse e teclado: a escolha feita a mao manda; o resto e o que a loja respondeu.
+        public Dictionary<string, bool> MouseChoice = new Dictionary<string, bool>();
+        public Dictionary<string, bool> MouseStore = new Dictionary<string, bool>();
 
         public string ConfigPath { get { return Path.Combine(Dir, "config.json"); } }
         public string CachePath { get { return Path.Combine(Dir, "cache.json"); } }
@@ -153,6 +156,8 @@ namespace NoahPlay
                         if (last != null) foreach (var kv in last) { try { c.LastPlayed[kv.Key] = (long)Math.Round(Convert.ToDouble(kv.Value, CultureInfo.InvariantCulture)); } catch { } }
                         c.LastSelected = Json.S(d, "lastSelected", "");
                         c.LastCategory = Json.S(d, "lastCategory", "Todos");
+                        LoadFlags(d, "mouseChoice", c.MouseChoice);
+                        LoadFlags(d, "mouseStore", c.MouseStore);
                         object snd;
                         if (d.TryGetValue("soundOn", out snd) && snd is bool) c.SoundOn = (bool)snd;
                         if (d.TryGetValue("soundVolume", out snd) && snd != null)
@@ -199,6 +204,19 @@ namespace NoahPlay
             return c;
         }
 
+        static void LoadFlags(Dictionary<string, object> d, string name, Dictionary<string, bool> into)
+        {
+            var flags = Json.GetDict(d, name);
+            if (flags != null) foreach (var kv in flags) if (kv.Value is bool) into[kv.Key] = (bool)kv.Value;
+        }
+
+        static Dictionary<string, object> SaveFlags(Dictionary<string, bool> flags)
+        {
+            var d = new Dictionary<string, object>();
+            foreach (var kv in flags) d[kv.Key] = kv.Value;
+            return d;
+        }
+
         public void Save()
         {
             try
@@ -224,6 +242,8 @@ namespace NoahPlay
                 root["homeMenu"] = HomeMenu;
                 root["tvPadStart"] = TvPadStart;
                 root["manualSeen"] = ManualSeen;
+                root["mouseChoice"] = SaveFlags(MouseChoice);
+                root["mouseStore"] = SaveFlags(MouseStore);
                 var times = new Dictionary<string, object>();
                 foreach (var kv in LaunchTimes)
                 {

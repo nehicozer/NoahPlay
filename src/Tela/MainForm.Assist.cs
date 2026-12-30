@@ -56,8 +56,9 @@ namespace NoahPlay
                 owner = main;
                 games = main.allGames.FindAll(delegate(Game g)
                 {
-                    return main.launching == null ||
-                        (g != main.launching && g.Id != main.launching.Id);
+                    // a barra e usada com o controle: jogo de mouse e teclado fica de fora
+                    return !main.IsMouseOnly(g) && (main.launching == null ||
+                        (g != main.launching && g.Id != main.launching.Id));
                 });
                 emphasis = new float[games.Count];
                 if (games.Count > 0) emphasis[0] = 1f;
