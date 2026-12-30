@@ -131,6 +131,7 @@ namespace NoahPlay
             if (tvTray == null)
             {
                 var menu = new ContextMenuStrip();
+                menu.Items.Add("Trazer para o monitor", null, delegate { BringBackFromTv(); });
                 menu.Items.Add("Fechar o jogo que est\u00e1 na TV", null, delegate
                 {
                     Game g = launching;
@@ -144,8 +145,22 @@ namespace NoahPlay
                     ChooseOtherGame();
                 });
                 tvTray = new NotifyIcon { Icon = Icon ?? SystemIcons.Application, Text = "Noah Play: jogo na TV", ContextMenuStrip = menu };
+                tvTray.DoubleClick += delegate { BringBackFromTv(); };
             }
             tvTray.Visible = true;
+        }
+
+        // TV desligada com a transmissao ainda aberta: a tela virtual continua e as janelas ficam nela.
+        volatile bool broughtBack;
+
+        void BringBackFromTv()
+        {
+            broughtBack = true; // ate a tela da TV mudar ou a TV pedir o Noah
+            foreach (IntPtr h in new List<IntPtr>(offTaskbar)) MoveToTv(h, Screen.PrimaryScreen);
+            RestoreGameAudio();
+            UpdateTvScreen();
+            SyncTaskbar(new List<IntPtr>());
+            Log.WriteLine("[TV] janelas trazidas para o monitor");
         }
 
         // Ao fechar o Noah: nada fica escondido.
@@ -159,7 +174,7 @@ namespace NoahPlay
         void UpdateTvScreen()
         {
             Screen tv = TvScreen.Find();
-            tvScreen = tv != null && tv.DeviceName == Screen.FromControl(this).DeviceName ? tv : null;
+            tvScreen = !broughtBack && tv != null && tv.DeviceName == Screen.FromControl(this).DeviceName ? tv : null;
             if (tvScreen == null) tvAudioKnown = false; // a configuracao do Sunshine pode mudar entre transmissoes
             if (TvScreen.Enabled) AppAudio.Route(System.Diagnostics.Process.GetCurrentProcess().Id, TvAudio(), tvScreen != null);
             if (launching == null) SyncTaskbar(new List<IntPtr>()); // com jogo aberto, quem cuida e o acompanhamento
@@ -168,6 +183,7 @@ namespace NoahPlay
         // A TV pediu o Noah: leva a janela para a tela dela, se houver.
         void ShowOnTv()
         {
+            broughtBack = false;
             Screen tv = TvScreen.Find();
             if (tv != null && tv.DeviceName != Screen.FromControl(this).DeviceName)
             {
@@ -188,6 +204,7 @@ namespace NoahPlay
         void TvScreenChanged()
         {
             bool was = tvScreen != null;
+            broughtBack = false;
             UpdateTvScreen();
             if (!was || tvScreen != null) return;
             Log.WriteLine("[TV] a tela da TV desligou");
