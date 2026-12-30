@@ -396,6 +396,13 @@ namespace NoahPlay
             return Json.Stringify(data);
         }
 
+        // saida de som que o Sunshine manda para a TV, ou null (ver AppAudio)
+        public static string StreamAudioDevice()
+        {
+            string service, root;
+            return FindSunshine(out service, out root) ? AppAudio.StreamDevice(root) : null;
+        }
+
         // acha o servico pelo programa que ele executa (o nome muda entre versoes)
         static bool FindSunshine(out string service, out string root)
         {

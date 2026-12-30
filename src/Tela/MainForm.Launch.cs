@@ -723,7 +723,7 @@ namespace NoahPlay
                                 Invalidate();
                             });
                         gone = DateTime.MinValue;
-                        try { KeepGameOnTv(g, session); HideGameFromTaskbar(g, session); FitGameWindow(g, session, ref frameTries); } catch { }
+                        try { KeepGameOnTv(g, session); RouteGameAudio(g, session); HideGameFromTaskbar(g, session); FitGameWindow(g, session, ref frameTries); } catch { }
                         Thread.Sleep(1500);
                     }
                 }
@@ -960,7 +960,7 @@ namespace NoahPlay
                     lock (session) stage = session.Stage;
                     if (stage >= 3) Ui(delegate { TryHandoff(session, g); });
                     // jogo so na TV: leva a janela assim que ela aparece, para nao cobrir o monitor enquanto carrega
-                    if (stage >= 2) try { KeepGameOnTv(g, session); } catch { }
+                    if (stage >= 2) try { KeepGameOnTv(g, session); RouteGameAudio(g, session); } catch { }
                     Thread.Sleep(180);
                 }
                 if (session.Cancelled) return;

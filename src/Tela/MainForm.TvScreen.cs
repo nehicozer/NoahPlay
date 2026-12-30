@@ -17,6 +17,28 @@ namespace NoahPlay
         // Tela da TV em que o Noah esta, ou null. Lido tambem pela thread que acompanha o jogo.
         volatile Screen tvScreen;
 
+        // ================= som =================
+
+        string tvAudio;          // saida que vai para a TV (null: o Sunshine pega o padrao do Windows)
+        bool tvAudioKnown;
+
+        string TvAudio()
+        {
+            if (!tvAudioKnown) { tvAudio = Tv.StreamAudioDevice(); tvAudioKnown = true; }
+            return tvAudio;
+        }
+
+        // Jogo na TV toca na saida da TV; no monitor (ou sem transmissao), no padrao do PC.
+        // Chamado enquanto o jogo abre e roda. Nao usa a interface.
+        void RouteGameAudio(Game g, LaunchSession s)
+        {
+            int[] pids = s.GamePids ?? new int[0];
+            if (pids.Length == 0 || TvAudio() == null) return;
+            if (s.StaysOnMonitor == null) s.StaysOnMonitor = StaysOnMonitor(g);
+            bool toTv = tvScreen != null && s.StaysOnMonitor == false;
+            foreach (int pid in pids) if (IsSessionGameAlive(g, s, pid)) AppAudio.Route(pid, TvAudio(), toTv);
+        }
+
         // ================= barra de tarefas do monitor =================
         // Com o jogo na TV, um clique no icone dele ou no do Noah levaria o mouse e o teclado para la.
         // O icone sai da barra; para fechar um jogo travado fica o do Noah perto do relogio.
@@ -128,6 +150,8 @@ namespace NoahPlay
         {
             Screen tv = TvScreen.Find();
             tvScreen = tv != null && tv.DeviceName == Screen.FromControl(this).DeviceName ? tv : null;
+            if (tvScreen == null) tvAudioKnown = false; // a configuracao do Sunshine pode mudar entre transmissoes
+            if (TvScreen.Enabled) AppAudio.Route(System.Diagnostics.Process.GetCurrentProcess().Id, TvAudio(), tvScreen != null);
             if (launching == null) SyncTaskbar(new List<IntPtr>()); // com jogo aberto, quem cuida e o acompanhamento
         }
 
