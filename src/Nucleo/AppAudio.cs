@@ -5,6 +5,7 @@
 //  volume faz. A interface do Windows nao e documentada: a ordem dela vem do EarTrumpet (MIT).
 // ============================================================
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -29,6 +30,11 @@ namespace NoahPlay
         static SetFn set;
         static GetFn get;
         static bool failed;
+
+        // O Windows recusa a troca ate o programa abrir o som, e sempre em programas sem som
+        // (ex.: PlayRDR2.exe): depois de 30 recusas tenta so a cada 5 s, e registra uma vez.
+        static readonly Dictionary<int, int> refused = new Dictionary<int, int>();
+        static readonly Dictionary<int, int> lastTry = new Dictionary<int, int>();
 
         static bool Ready()
         {
@@ -72,6 +78,9 @@ namespace NoahPlay
             {
                 bool there = string.Equals(Get((uint)pid), device, StringComparison.OrdinalIgnoreCase);
                 if (there == toTv) return;
+                int times;
+                refused.TryGetValue(pid, out times);
+                if (toTv && times >= 30 && unchecked(Environment.TickCount - lastTry[pid]) < 5000) return;
                 IntPtr h = IntPtr.Zero;
                 if (toTv)
                 {
@@ -81,7 +90,11 @@ namespace NoahPlay
                 int hr = set(factory, (uint)pid, 0, 0, h);
                 int hr2 = set(factory, (uint)pid, 0, 1, h);
                 if (h != IntPtr.Zero) WindowsDeleteString(h);
-                Log.WriteLine("[TV] som do processo " + pid + (toTv ? " para a saida da TV" : " de volta ao padrao") + ": " + hr + "/" + hr2);
+                bool ok = hr == 0 && hr2 == 0;
+                if (ok || times == 0)
+                    Log.WriteLine("[TV] som do processo " + pid + (toTv ? " para a saida da TV" : " de volta ao padrao") + ": " + hr + "/" + hr2);
+                if (ok) refused.Remove(pid);
+                else { refused[pid] = times + 1; lastTry[pid] = Environment.TickCount; }
             }
             catch (Exception ex) { Log.Error("som da TV", ex); }
         }
