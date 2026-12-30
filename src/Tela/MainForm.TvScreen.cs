@@ -35,8 +35,18 @@ namespace NoahPlay
             int[] pids = s.GamePids ?? new int[0];
             if (pids.Length == 0 || TvAudio() == null) return;
             if (s.StaysOnMonitor == null) s.StaysOnMonitor = StaysOnMonitor(g);
-            bool toTv = tvScreen != null && s.StaysOnMonitor == false;
+            // pediu para fechar: volta ao padrao antes, porque depois de fechado nao ha como
+            bool closing = closeRequested == g && (DateTime.UtcNow - closeRequestedAt).TotalSeconds < 20;
+            bool toTv = tvScreen != null && s.StaysOnMonitor == false && !closing;
             foreach (int pid in pids) if (IsSessionGameAlive(g, s, pid)) AppAudio.Route(pid, TvAudio(), toTv);
+        }
+
+        // Antes de fechar o jogo ou o Noah: o Windows guarda a saida, e fora da TV ele ficaria mudo.
+        void RestoreGameAudio()
+        {
+            LaunchSession s = launchSession;
+            if (s == null || launching == null || TvAudio() == null) return;
+            foreach (int pid in (s.GamePids ?? new int[0])) if (IsSessionGameAlive(launching, s, pid)) AppAudio.Route(pid, TvAudio(), false);
         }
 
         // ================= barra de tarefas do monitor =================

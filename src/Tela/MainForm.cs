@@ -292,6 +292,7 @@ namespace NoahPlay
         {
             base.OnFormClosing(e);
             if (e.Cancel) return; // atualizacao no meio: a tela continua viva ate terminar
+            RestoreGameAudio();
             RestoreTaskbar();
             Session.Closed(CloseRequest(e.CloseReason));
             config.LastCategory = category;
@@ -1112,6 +1113,7 @@ namespace NoahPlay
             chooseOther = true;
             Log.WriteLine("[Fechar] " + (force ? "forcando: " : "pedindo ao jogo para fechar: ") + game.Title);
             CloseAssist();
+            RestoreGameAudio();
             if (force)
             {
                 closingGame = true;
