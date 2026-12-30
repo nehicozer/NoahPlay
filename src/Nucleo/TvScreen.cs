@@ -67,7 +67,7 @@ namespace NoahPlay
         const string BackupSuffix = ".antes-da-tela";
 
         // o que muda no sunshine.conf; output_name entra junto, com o numero da tela
-        static readonly string[] Keys = { "output_name", "dd_configuration_option", "dd_resolution_option", "dd_manual_resolution", "dd_refresh_rate_option", "dd_manual_refresh_rate" };
+        static readonly string[] Keys = { "output_name", "dd_configuration_option", "dd_resolution_option", "dd_manual_resolution", "dd_refresh_rate_option", "dd_manual_refresh_rate", "audio_sink", "external_audio" };
 
         static string OnFile { get { return Path.Combine(Tv.Folder, "tela-da-tv.txt"); } }
 
@@ -122,6 +122,26 @@ namespace NoahPlay
             Log.WriteLine("[TV] a tela da TV nao ligou; o Noah abre no monitor");
         }
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsExW(string device, IntPtr mode, IntPtr window, int flags, IntPtr param);
+
+        // Recem-instalada, a tela virtual entra na area de trabalho. Desliga: tamanho zero no DEVMODE.
+        public static void Detach()
+        {
+            string name = Device(true);
+            if (name == null) return;
+            IntPtr mode = Marshal.AllocHGlobal(220); // DEVMODEW
+            try
+            {
+                for (int i = 0; i < 220; i += 4) Marshal.WriteInt32(mode, i, 0);
+                Marshal.WriteInt16(mode, 68, 220);                          // dmSize
+                Marshal.WriteInt32(mode, 72, 0x20 | 0x80000 | 0x100000);    // posicao, largura, altura
+                int first = ChangeDisplaySettingsExW(name, mode, IntPtr.Zero, 0x10000001 /* guardar, aplicar depois */, IntPtr.Zero);
+                int apply = ChangeDisplaySettingsExW(null, IntPtr.Zero, IntPtr.Zero, 0, IntPtr.Zero);
+                Log.WriteLine("[TV] desligar a tela virtual: " + first + "/" + apply);
+            }
+            finally { Marshal.FreeHGlobal(mode); }
+        }
+
         // ================= sunshine.conf (com permissao de administrador) =================
 
         public const int NoScreen = 5;
@@ -150,6 +170,16 @@ namespace NoahPlay
                 values["dd_manual_resolution"] = "1920x1080";
                 values["dd_refresh_rate_option"] = "manual";
                 values["dd_manual_refresh_rate"] = "60";
+                // som separado: a TV recebe so o jogo. O que a pessoa ja tinha escolhido continua.
+                Dictionary<string, string> current = GetValues(text);
+                foreach (string key in new string[] { "audio_sink", "external_audio" })
+                    if (current.ContainsKey(key)) values[key] = current[key];
+                if (!values.ContainsKey("audio_sink"))
+                {
+                    // o Sunshine instala esta saida quando ha Steam no PC; sem ela o som fica como antes
+                    string speakers = AppAudio.FindDevice("Steam Streaming Speakers");
+                    if (speakers != null) { values["audio_sink"] = speakers; values["external_audio"] = "enabled"; }
+                }
                 File.WriteAllText(file, SetValues(text, values), new UTF8Encoding(false));
             }
             else

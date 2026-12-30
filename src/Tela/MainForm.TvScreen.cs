@@ -275,7 +275,7 @@ namespace NoahPlay
             if (preparingTv) return;
             bool on = !TvScreen.Enabled;
             if (on && !Licenca.Plus) { OfferPlus("Jogo só na TV"); return; }
-            if (on && !TvScreen.Installed) { Sfx("aviso"); Toast("Falta instalar a tela virtual (Virtual Display Driver) neste PC."); toastUntil = time + 8f; return; }
+            if (on && !TvScreen.Installed) { PrepareTv(); return; } // o assistente instala o que falta
             if (tvScreen != null || Sounds.StreamingToTv()) { Sfx("aviso"); Toast("Encerre a transmissão na TV antes de mudar isso."); toastUntil = time + 8f; return; }
             Sfx("confirmar");
             preparingTv = true;

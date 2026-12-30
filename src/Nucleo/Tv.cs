@@ -40,7 +40,7 @@ namespace NoahPlay
         static string ShortcutFile { get { return Path.Combine(Folder, "tv-atalho.txt"); } } // programa que o Sunshine chama
         static string CoverFile { get { return Path.Combine(Folder, "tv-capa.png"); } }
         static string AppIdFile { get { return Path.Combine(Folder, "tv-jogo.txt"); } }
-        static string Self { get { return Assembly.GetExecutingAssembly().Location; } }
+        internal static string Self { get { return Assembly.GetExecutingAssembly().Location; } }
 
         // ================= uma janela so =================
 
@@ -237,6 +237,19 @@ namespace NoahPlay
             catch (Exception ex) { Log.Error("preparar a TV", ex); return Failed; }
         }
 
+        // Assistente: instala o que faltar, configura e liga a tela so da TV (ver TvSetup.cs).
+        public static int Assist(Action<string> step)
+        {
+            try { Directory.CreateDirectory(Folder); SaveCover(); } catch (Exception ex) { Log.Error("capa da TV", ex); }
+            try
+            {
+                int code = TvSetup.Run(CoverFile, step);
+                if (code == Ok) SaveShortcut();
+                return code;
+            }
+            catch (Exception ex) { Log.Error("assistente da TV", ex); return Failed; }
+        }
+
         // Liga ou desliga a tela so da TV (ver TvScreen.cs).
         public static int PrepareScreen(bool on)
         {
@@ -263,7 +276,7 @@ namespace NoahPlay
         }
 
         // O Windows pede permissao. Devolve o codigo do Noah que rodou como administrador.
-        static int RunAsAdmin(string args)
+        internal static int RunAsAdmin(string args)
         {
             try
             {
@@ -335,6 +348,34 @@ namespace NoahPlay
             return Run(exe, args, out output);
         }
 
+        // instalacoes: demoram mais (exe pode ser caminho completo)
+        internal static int Run(string exe, string args, int timeout)
+        {
+            var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, exe), args);
+            psi.UseShellExecute = false;
+            psi.CreateNoWindow = true;
+            using (Process p = Process.Start(psi))
+                return p.WaitForExit(timeout) ? p.ExitCode : -1;
+        }
+
+        // tira o "Noah Play" da lista do Moonlight (desinstalacao)
+        internal static void RemoveApp(string root)
+        {
+            try
+            {
+                string file = Path.Combine(root, "config", "apps.json");
+                if (!File.Exists(file)) return;
+                Dictionary<string, object> data = Json.Obj(File.ReadAllText(file, Encoding.UTF8).TrimStart('\uFEFF'));
+                List<object> apps = data == null ? null : Json.GetList(data, "apps");
+                if (apps == null) return;
+                int removed = apps.RemoveAll(delegate(object o) { var d = o as Dictionary<string, object>; return d != null && Json.S(d, "name", "") == AppName; });
+                if (removed == 0) return;
+                data["apps"] = apps;
+                File.WriteAllText(file, Json.Stringify(data), new UTF8Encoding(false));
+            }
+            catch (Exception ex) { Log.Error("tirar o Noah do Moonlight", ex); }
+        }
+
         static int Run(string exe, string args, out string output)
         {
             output = "";
@@ -404,7 +445,7 @@ namespace NoahPlay
         }
 
         // acha o servico pelo programa que ele executa (o nome muda entre versoes)
-        static bool FindSunshine(out string service, out string root)
+        internal static bool FindSunshine(out string service, out string root)
         {
             service = ""; root = "";
             try

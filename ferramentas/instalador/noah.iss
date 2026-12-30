@@ -43,6 +43,10 @@ Name: "{autodesktop}\Noah Play"; Filename: "{app}\NoahPlay.exe"; WorkingDir: "{a
 [Run]
 Filename: "{app}\NoahPlay.exe"; Description: "{cm:LaunchProgram,Noah Play}"; Flags: nowait postinstall skipifsilent
 
+[UninstallRun]
+; desfaz o que o assistente da TV fez (o Windows pede permissao so se houve instalacao)
+Filename: "{app}\NoahPlay.exe"; Parameters: "--remover-tv"; Flags: waituntilterminated; RunOnceId: "tv"
+
 [UninstallDelete]
 ; arquivos que chegaram depois, pelas atualizacoes
 Type: filesandordirs; Name: "{app}\.atualizacao"

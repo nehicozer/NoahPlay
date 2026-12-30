@@ -23,6 +23,9 @@ namespace NoahPlay
             if (args != null && args.Length > 0 && args[0] == "--tv") { Tv.RunFromTv(); return 0; }
             if (args != null && args.Length > 3 && args[0] == "--configurar-sunshine") return Tv.Configure(args[1], args[2], args[3]);
             if (args != null && args.Length > 1 && args[0] == "--configurar-tela") return Tv.ConfigureScreen(args[1] == "ligar");
+            if (args != null && args.Length > 4 && args[0] == "--instalar-tv") return TvSetup.Install(args[1], args[2], args[3], args[4]);
+            if (args != null && args.Length > 0 && args[0] == "--remover-tv") return TvSetup.Remove(); // desinstalador
+            if (args != null && args.Length > 0 && args[0] == "--remover-tv-admin") return TvSetup.RemoveAsAdmin();
             if (args != null && args.Length > 0 && args[0] == "--scan")
             {
                 string outPath = args.Length > 1 ? args[1] : Path.Combine(Path.GetTempPath(), "noah-scan.txt");

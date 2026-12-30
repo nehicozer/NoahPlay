@@ -110,7 +110,17 @@ namespace NoahPlay
                 Match sink = Regex.Match(text, @"(?m)^\s*audio_sink\s*=\s*(.+?)\s*$");
                 if (!sink.Success) return null;
                 string wanted = sink.Groups[1].Value;
-                if (wanted.StartsWith("{0.0.0.")) return wanted;
+                return wanted.StartsWith("{0.0.0.") ? wanted : FindDevice(wanted);
+            }
+            catch (Exception ex) { Log.Error("saida de som da TV", ex); }
+            return null;
+        }
+
+        // id da saida de som ativa com este nome (do adaptador ou o completo do Windows), ou null
+        public static string FindDevice(string wanted)
+        {
+            try
+            {
                 using (var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
                 using (var all = hklm.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render"))
                     foreach (string guid in all.GetSubKeyNames())
