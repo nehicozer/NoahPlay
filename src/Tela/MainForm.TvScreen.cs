@@ -37,6 +37,31 @@ namespace NoahPlay
         readonly HashSet<IntPtr> offTaskbar = new HashSet<IntPtr>();
         NotifyIcon tvTray;
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string cls, string title);
+
+        readonly List<IntPtr> hiddenBars = new List<IntPtr>();
+
+        // Com "mostrar a barra em todos os monitores", o Windows poe uma barra na tela da TV, por cima
+        // do jogo que nao esta com o foco. Ela fica escondida enquanto a tela existe.
+        void SyncTvBar()
+        {
+            Screen tv = tvScreen;
+            if (tv == null)
+            {
+                foreach (IntPtr h in hiddenBars) ShowWindow(h, 8 /* mostrar sem ativar */);
+                hiddenBars.Clear();
+                return;
+            }
+            IntPtr bar = IntPtr.Zero;
+            while ((bar = FindWindowExW(IntPtr.Zero, bar, "Shell_SecondaryTrayWnd", null)) != IntPtr.Zero)
+            {
+                if (Screen.FromHandle(bar).DeviceName != tv.DeviceName) continue;
+                ShowWindow(bar, 0 /* esconder */);
+                if (!hiddenBars.Contains(bar)) hiddenBars.Add(bar);
+            }
+        }
+
         // Chamado enquanto o jogo roda. Nao usa a interface.
         void HideGameFromTaskbar(Game g, LaunchSession s)
         {
@@ -53,6 +78,7 @@ namespace NoahPlay
         // Repetido a cada volta, porque o Windows recoloca o botao quando a janela e ativada.
         void SyncTaskbar(List<IntPtr> games)
         {
+            SyncTvBar();
             var want = new List<IntPtr>(games);
             if (tvScreen != null) want.Add(Handle);
             if (want.Count == 0 && offTaskbar.Count == 0) return;
