@@ -51,6 +51,16 @@ namespace NoahPlay
         public bool Connected = false;
         public bool Available { get { return getState != null; } }
 
+        // Quais posicoes tem controle ligado (um bit por posicao). Nao mexe no estado da leitura.
+        public int Plugged()
+        {
+            if (getState == null) return 0;
+            int mask = 0;
+            XINPUT_STATE st;
+            for (uint i = 0; i < 4; i++) if (getState(i, out st) == 0) mask |= 1 << (int)i;
+            return mask;
+        }
+
         public Pad()
         {
             foreach (var name in new string[] { "xinput1_4.dll", "xinput1_3.dll", "xinput9_1_0.dll" })

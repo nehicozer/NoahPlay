@@ -131,6 +131,7 @@ namespace NoahPlay
             public IntPtr GameHwnd = IntPtr.Zero;
             public bool Presented;
             public TvMove Tv = new TvMove();         // ver KeepGameOnTv
+            public int TvPads = -1;                  // controles ligados na ultima volta
             public bool? StaysOnMonitor;
             public readonly LauncherTrack Launcher = new LauncherTrack();
             public DateTime GameGoneAt = DateTime.MinValue; // so a thread que acompanha a abertura mexe

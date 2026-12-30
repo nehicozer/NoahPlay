@@ -60,6 +60,9 @@ namespace NoahPlay
         {
             Screen tv = tvScreen;
             if (tv == null) { s.Tv = new TvMove(); return; }
+            // controle ligado ou desligado no meio pode jogar o jogo para o monitor: vale insistir de novo
+            int pads = pad.Plugged();
+            if (pads != s.TvPads) { if (s.TvPads >= 0) s.Tv = new TvMove(); s.TvPads = pads; }
             if (s.Tv.Settled) return;
             if (s.StaysOnMonitor == null) s.StaysOnMonitor = StaysOnMonitor(g);
             if (s.StaysOnMonitor == true) return;
