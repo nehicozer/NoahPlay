@@ -17,6 +17,38 @@ using System.Windows.Forms;
 
 namespace NoahPlay
 {
+    // Insistencia para o jogo ir para a TV. Carregando, ele pode ignorar ou desfazer a mudanca
+    // (Red Dead 2). Depois que fica la, ou passado o limite, o Noah nao briga com quem o trouxer
+    // de volta para o monitor.
+    class TvMove
+    {
+        public const int Seconds = 120;     // ate quando insiste, contado do primeiro pedido
+        public const int StaySeconds = 10;  // este tempo seguido na TV = ficou
+        public int Tries;
+        public bool Settled;
+        DateTime first, next, since;
+
+        public bool MayMove(DateTime now)
+        {
+            if (Settled || now < next) return false;
+            return Tries == 0 || (now - first).TotalSeconds <= Seconds;
+        }
+
+        // Uma volta do acompanhamento: onTv = todas as janelas do jogo estao na TV; moved = acabou de pedir.
+        public void Seen(DateTime now, bool onTv, bool moved)
+        {
+            if (moved)
+            {
+                if (Tries == 0) first = now;
+                Tries++;
+                next = now.AddSeconds(Math.Min(2 * Tries, 10)); // cada vez espera mais
+            }
+            if (!onTv) { since = DateTime.MinValue; return; }
+            if (since == DateTime.MinValue) since = now;
+            else if ((now - since).TotalSeconds >= StaySeconds) Settled = true;
+        }
+    }
+
     public static class TvScreen
     {
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

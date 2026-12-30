@@ -130,7 +130,7 @@ namespace NoahPlay
             public double[] StageAt = new double[5];
             public IntPtr GameHwnd = IntPtr.Zero;
             public bool Presented;
-            public int TvMoves;                      // ver KeepGameOnTv
+            public TvMove Tv = new TvMove();         // ver KeepGameOnTv
             public bool? StaysOnMonitor;
             public readonly LauncherTrack Launcher = new LauncherTrack();
             public DateTime GameGoneAt = DateTime.MinValue; // so a thread que acompanha a abertura mexe

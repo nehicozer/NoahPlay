@@ -13,8 +13,6 @@ namespace NoahPlay
     {
         [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hWnd);
 
-        const int TvMoveTries = 3; // se o jogo volta sozinho para o monitor, nao fica brigando com ele
-
         // Tela da TV em que o Noah esta, ou null. Lido tambem pela thread que acompanha o jogo.
         volatile Screen tvScreen;
 
@@ -61,17 +59,21 @@ namespace NoahPlay
         void KeepGameOnTv(Game g, LaunchSession s)
         {
             Screen tv = tvScreen;
-            if (tv == null) { s.TvMoves = 0; return; }
-            if (s.TvMoves >= TvMoveTries) return;
+            if (tv == null) { s.Tv = new TvMove(); return; }
+            if (s.Tv.Settled) return;
             if (s.StaysOnMonitor == null) s.StaysOnMonitor = StaysOnMonitor(g);
             if (s.StaysOnMonitor == true) return;
+            DateTime now = DateTime.UtcNow;
+            bool onTv = false, away = false, moved = false, may = s.Tv.MayMove(now);
             foreach (WinInfo w in TopLevelWindows())
             {
                 if (!w.Visible || w.Iconic || w.Width < 320 || w.Height < 240 || !IsSessionGameAlive(g, s, w.Pid)) continue;
-                if (IsHungAppWindow(w.Hwnd) || !MoveToTv(w.Hwnd, tv)) continue;
-                s.TvMoves++;
-                if (s.Diag != null) s.Diag.LogLine("janela do jogo levada para a tela da TV (" + s.TvMoves + ")");
+                if (Screen.FromHandle(w.Hwnd).DeviceName == tv.DeviceName) { onTv = true; continue; }
+                away = true; // so a proxima volta diz se o pedido pegou
+                if (may && !IsHungAppWindow(w.Hwnd)) moved |= MoveToTv(w.Hwnd, tv);
             }
+            if (moved && s.Diag != null) s.Diag.LogLine("janela do jogo levada para a tela da TV (tentativa " + (s.Tv.Tries + 1) + ")");
+            s.Tv.Seen(now, onTv && !away, moved);
         }
 
         // false = ja estava la
