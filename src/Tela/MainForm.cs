@@ -1106,20 +1106,42 @@ namespace NoahPlay
             }
             closeRequested = game;
             chooseOther = true;
+            Log.WriteLine("[Fechar] " + (force ? "forcando: " : "pedindo ao jogo para fechar: ") + game.Title);
             CloseAssist();
-            closingGame = true;
-            TopMost = true;
-            Activate();
-            SfxGameClosed();
+            if (force)
+            {
+                closingGame = true;
+                TopMost = true;
+                Activate();
+                SfxGameClosed();
+            }
+            else
+            {
+                // muitos jogos perguntam "deseja sair?": o Noah nao pode ficar por cima da pergunta
+                closingGame = false;
+                LeaveTop();
+                GoBehind();
+                if (tvScreen == null) ReturnToCurrentGame(); // na tela so da TV nao puxa o foco de quem usa o PC
+            }
             Invalidate();
             var check = new System.Windows.Forms.Timer();
-            check.Interval = 8000;
+            check.Interval = force ? 8000 : 30000;
             check.Tick += delegate
             {
                 check.Stop();
                 check.Dispose();
                 if (launching != game) return;
-                if (GameWindows().Count > 0) { closingGame = false; LeaveTop(); pendingGame = null; closeRequested = null; chooseOther = false; if (assist == null) OpenAssistant(); Toast("O jogo não fechou. Saia pelo menu do jogo."); }
+                if (GameWindows().Count > 0)
+                {
+                    if (force) { closingGame = false; LeaveTop(); pendingGame = null; if (assist == null) OpenAssistant(); Toast("O jogo não fechou. Saia pelo menu do jogo."); }
+                    else
+                    {
+                        // o jogo esta perguntando se e para sair: a resposta e da pessoa. Se ela demorar
+                        // ou disser nao, a troca de jogo fica sem efeito; um novo X forca o fechamento.
+                        Log.WriteLine("[Fechar] o jogo continua aberto apos o pedido: " + game.Title);
+                        pendingGame = null; chooseOther = false;
+                    }
+                }
                 else
                 {
                     // o jogo sumiu, mas o processo nao era acompanhado: volta para a biblioteca
