@@ -959,6 +959,8 @@ namespace NoahPlay
                     int stage;
                     lock (session) stage = session.Stage;
                     if (stage >= 3) Ui(delegate { TryHandoff(session, g); });
+                    // jogo so na TV: leva a janela assim que ela aparece, para nao cobrir o monitor enquanto carrega
+                    if (stage >= 2) try { KeepGameOnTv(g, session); } catch { }
                     Thread.Sleep(180);
                 }
                 if (session.Cancelled) return;
