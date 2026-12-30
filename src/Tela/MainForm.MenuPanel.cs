@@ -183,11 +183,11 @@ namespace NoahPlay
                         Value = s.Bounds.Width + " × " + s.Bounds.Height, Help = screens.Length > 1 ? "Onde o Noah aparece. A escolha fica guardada." : "O Noah já está na única tela ligada a este PC.",
                         Press = delegate { MoveToScreen(s); } });
                 }
-                list.Add(new Row { Label = "Jogar na TV", Value = sunshineOn ? "Sunshine ligado" : "Preparar", Help = "Prepara o Sunshine e o aviso no Fire TV. É só uma vez; o Windows vai pedir permissão.",
+                list.Add(new Row { Label = "Jogar na TV", Value = sunshineOn ? "Sunshine ligado" : "Preparar", Help = "Instala o que faltar no PC e o aviso no Fire TV. Pode refazer quando quiser; o Windows pede permissão.",
                     Press = delegate { Sfx("confirmar"); PrepareTv(); } });
                 list.Add(new Row { Label = "Jogo só na TV", On = delegate { return TvScreen.Enabled; }, Help = TvScreen.Installed
                     ? "O jogo aparece só na TV e o monitor fica livre. Jogos com antitrapaça abrem no monitor."
-                    : "Precisa de uma tela virtual instalada no Windows (Virtual Display Driver).",
+                    : "O Noah instala a tela virtual que falta; o Windows vai pedir permissão.",
                     Press = ToggleTvScreen });
                 list.Add(new Row { Label = "Abrir ao ligar o controle", Help = "Quando um controle liga no Fire TV, o Noah abre na TV. Dá para cancelar em 5 segundos.",
                     On = delegate { return config.TvPadStart; }, Press = delegate { config.TvPadStart = !config.TvPadStart; config.Save(); Tv.UpdateFireTv(config.TvPadStart); Sfx("confirmar"); } });

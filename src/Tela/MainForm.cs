@@ -195,13 +195,19 @@ namespace NoahPlay
             preparingTv = true;
             LeaveTop(); // a pergunta do Windows precisa aparecer na frente
             Toast("Preparando a TV. Se o Windows perguntar, escolha Sim.");
+            toastUntil = time + 60f;
             Invalidate();
             Thread t = new Thread(delegate()
             {
                 int result = Tv.Failed, fire = FireTv.Failed;
                 try
                 {
-                    result = Tv.Prepare();
+                    if (TvSetup.Needed)
+                    {
+                        result = Tv.Assist(delegate(string step) { TvStep(step, 120f); });
+                        if (result == Tv.Ok) TvScreen.Remember(true);
+                    }
+                    else result = Tv.Prepare();
                     if (result == Tv.Ok)
                     {
                         TvStep("Sunshine pronto. Procurando o Fire TV na rede...", 10f);
@@ -217,6 +223,9 @@ namespace NoahPlay
                     Toast(result == Tv.Ok ? FireTvText(fire) :
                         result == Tv.NotInstalled ? "Não encontrei o Sunshine instalado neste PC." :
                         result == Tv.Cancelled ? "Permissão negada: a TV não foi configurada." :
+                        result == TvSetup.NoDownload ? "Não consegui baixar o que falta. Confira a internet e aperte F7 de novo." :
+                        result == TvSetup.NoSunshine ? "O Sunshine não instalou. Aperte F7 de novo ou veja o log.txt." :
+                        result == TvSetup.NoDriver || result == TvScreen.NoScreen ? "A tela virtual não ficou pronta. Reinicie o PC e aperte F7." :
                         "Não consegui configurar a TV. Veja o log.txt.");
                     toastUntil = time + 8f;
                     Invalidate();

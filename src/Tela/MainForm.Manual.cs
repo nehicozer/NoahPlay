@@ -34,10 +34,10 @@ namespace NoahPlay
                 "Durante o jogo, Start + Y (no teclado, Ctrl+Shift+Y) abre o menu rápido.",
                 "Start (ou H) mostra todos os botões e teclas." },
             new string[] { "Jogar na TV (opcional)",
-                "1. Instale o Sunshine no PC (grátis) e o app Moonlight na TV. PC e TV na mesma rede.",
+                "1. Na TV, instale o app Moonlight. PC e TV na mesma rede.",
                 "2. Para o Fire TV: ligue a Depuração ADB em Minha Fire TV > Opções do desenvolvedor.",
-                "3. No Noah, aperte F7. Na TV, marque \"Sempre permitir\" e OK.",
-                "4. Na primeira vez, escolha este PC no Moonlight, digite o PIN no Sunshine e abra Noah Play." },
+                "3. No Noah, aperte Y (ou F7). O Noah instala o que faltar no PC: clique em Sim quando o Windows perguntar. Na TV, marque \"Sempre permitir\" e OK.",
+                "4. Na primeira vez, escolha este PC no Moonlight, digite o PIN no Sunshine (https://localhost:47990) e abra Noah Play." },
             new string[] { "Pronto",
                 "Este manual fica em Configurações > Geral > Como usar o Noah.",
                 "Achou um problema ou tem uma ideia? Aperte F9 ou use Feedback no menu.",
@@ -60,8 +60,11 @@ namespace NoahPlay
             Invalidate();
         }
 
+        bool ManualOnTvPage { get { return manualPage >= 0 && manualPage < ManualPages.Length && ManualPages[manualPage][0].StartsWith("Jogar na TV"); } }
+
         void ManualButton(Pad.Btn b)
         {
+            if (b == Pad.Btn.Y && ManualOnTvPage) { CloseManual(); PrepareTv(); return; }
             if (b == Pad.Btn.B || b == Pad.Btn.Back || b == Pad.Btn.Start) { CloseManual(); return; }
             if (b == Pad.Btn.A || b == Pad.Btn.Right || b == Pad.Btn.RB)
             {
@@ -74,6 +77,8 @@ namespace NoahPlay
         KeyHint[] ManualHints()
         {
             bool last = manualPage == ManualPages.Length - 1;
+            if (ManualOnTvPage)
+                return new KeyHint[] { new KeyHint("Y", "R", "Configurar a TV agora"), new KeyHint("A", "Enter", "Próximo"), new KeyHint("B", "Esc", "Fechar") };
             return new KeyHint[] { new KeyHint("A", "Enter", last ? "Começar" : "Próximo"), new KeyHint("LB RB", "Q E", "Página"), new KeyHint("B", "Esc", "Fechar") };
         }
 
