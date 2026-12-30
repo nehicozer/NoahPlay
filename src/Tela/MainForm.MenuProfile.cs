@@ -39,6 +39,11 @@ namespace NoahPlay
 
         // ================= fotos =================
 
+        // fotos provisorias da primeira versao: a atualizacao so acrescenta arquivos, entao elas
+        // continuam na pasta de quem ja tinha o Noah e precisam ficar de fora da lista
+        static readonly string[] OldPhotos = { "01-astronauta.jpg", "02-raposa.jpg", "03-robo.jpg", "04-ninja.jpg", "05-gato.jpg",
+            "06-cavaleiro.jpg", "07-fantasma.jpg", "08-dragao.jpg", "09-piloto.jpg", "10-maga.jpg", "11-panda.jpg" };
+
         static string PhotoFolder { get { return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "catalogo", "perfil"); } }
 
         List<string> Photos()
@@ -50,7 +55,8 @@ namespace NoahPlay
                 foreach (string file in Directory.GetFiles(PhotoFolder))
                 {
                     string ext = Path.GetExtension(file).ToLowerInvariant();
-                    if (ext == ".jpg" || ext == ".jpeg" || ext == ".png") list.Add(Path.GetFileName(file));
+                    string name = Path.GetFileName(file);
+                    if ((ext == ".jpg" || ext == ".jpeg" || ext == ".png") && Array.IndexOf(OldPhotos, name.ToLowerInvariant()) < 0) list.Add(name);
                 }
             }
             catch { }

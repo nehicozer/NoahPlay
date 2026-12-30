@@ -32,7 +32,7 @@ async function assinar(pc: string, tipo: "plus" | "teste", ate: number) {
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ erro: "metodo" }, 405);
-  let pedido: { acao?: string; chave?: string; pc?: string };
+  let pedido: { acao?: string; chave?: string; pc?: string; email?: string };
   try { pedido = await req.json(); } catch { return json({ erro: "pedido" }, 400); }
   const acao = String(pedido.acao ?? "");
 
@@ -53,6 +53,25 @@ Deno.serve(async (req) => {
     const fim = new Date(t!.inicio).getTime() + TESTE;
     if (fim <= agora) return json({ erro: "teste_acabou" });
     return json({ token: await assinar(pc, "teste", fim) });
+  }
+
+  // Sem a chave em maos: o e-mail da compra ativa uma chave que ainda nao foi usada
+  // (ou que ja era deste computador). Mudar de computador continua pedindo a chave.
+  if (acao === "email") {
+    const email = String(pedido.email ?? "").trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+$/.test(email) || email.length > 80) return json({ erro: "email_nao_achado" });
+    const { data: todas, error } = await db.from("licencas").select("*").eq("email", email);
+    if (error) return json({ erro: "servidor" }, 500);
+    const valem = (todas ?? []).filter((x) => x.estado !== "reembolsada" && (!x.vale_ate || new Date(x.vale_ate).getTime() + TOLERANCIA > agora));
+    if (!valem.length) return json({ erro: "email_nao_achado" });
+    const l = valem.find((x) => x.ultimo_pc === pc) ?? valem.find((x) => !x.ultimo_pc);
+    if (!l) return json({ erro: "email_usado" });
+    let muda = db.from("licencas").update({ pc, ultimo_pc: pc }).eq("chave", l.chave);
+    muda = l.ultimo_pc ? muda.eq("ultimo_pc", pc) : muda.is("ultimo_pc", null); // ninguem passa na frente
+    const { data: ok } = await muda.select("chave");
+    if (!ok?.length) return json({ erro: "servidor" }, 409);
+    const fim = l.vale_ate ? new Date(l.vale_ate).getTime() + TOLERANCIA : agora + SEM_NET;
+    return json({ chave: l.chave, token: await assinar(pc, "plus", Math.min(agora + SEM_NET, fim)) });
   }
 
   const chave = String(pedido.chave ?? "").toUpperCase().replace(/[^A-Z0-9-]/g, "");

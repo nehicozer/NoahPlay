@@ -52,8 +52,16 @@ namespace NoahPlay
                 list.Add(new Row { Label = "Assinar o Noah Plus", Value = "Abrir o site", Help = "A chave chega no e-mail que você usar na compra.",
                     Press = delegate { Sfx("confirmar"); LeaveTop(); try { Process.Start(Licenca.PaginaDeCompra); } catch (Exception ex) { Log.Error("abrir a pagina de compra", ex); } } });
             if (Licenca.Chave.Length == 0 || !plus)
-                list.Add(new Row { Label = "Digitar minha chave", Value = "Escrever", Help = "Cole a chave que chegou no seu e-mail.",
+                list.Add(new Row { Label = "Ativar minha assinatura", Value = "Ativar", Help = "Escreva o e-mail da compra ou cole a sua chave.",
                     Press = delegate { Sfx("confirmar"); AskKey(); } });
+            if (Licenca.Chave.Length > 0)
+                list.Add(new Row { Label = "Copiar minha chave", Value = "Copiar", Help = "Guarde a chave: ela é pedida para usar o Plus em outro computador.",
+                    Press = delegate
+                    {
+                        Sfx("confirmar");
+                        try { Clipboard.SetText(Licenca.Chave); Toast("Chave copiada: " + Licenca.Chave); toastUntil = time + 12f; }
+                        catch (Exception ex) { Log.Error("copiar a chave", ex); }
+                    } });
             if (Licenca.Chave.Length > 0)
                 list.Add(new Row { Label = "Tirar a chave deste PC", Value = "Tirar", Help = "Use antes de trocar ou formatar o computador. A chave só muda de PC uma vez a cada 30 dias.",
                     Press = delegate
@@ -85,6 +93,8 @@ namespace NoahPlay
                     result == "em_uso" ? "Essa chave está em outro PC. Para usar aqui, escolha \"Mudar a chave para este PC\"." :
                     result == "troca_cedo" ? "Essa chave mudou de PC há pouco. Dá para mudar de novo em " + days + (days == 1 ? " dia." : " dias.") :
                     result == "chave_errada" ? "Essa chave não existe. Confira o e-mail da compra." :
+                    result == "email_nao_achado" ? "Não achei uma assinatura ativa nesse e-mail. Se acabou de pagar, espere alguns minutos." :
+                    result == "email_usado" ? "Essa assinatura já está em outro PC. Para usar aqui, cole a chave dela." :
                     result == "vencida" ? "Essa assinatura não está mais ativa." :
                     result == "teste_acabou" ? "O teste de 7 dias já foi usado neste PC." :
                     result == "sem_internet" ? "Não consegui falar com o servidor. Confira a internet e tente de novo." :
@@ -119,11 +129,10 @@ namespace NoahPlay
                 box.Font = new Font("Segoe UI", 12f);
                 box.AutoScaleMode = AutoScaleMode.Dpi;
                 box.ClientSize = new Size(460, 150);
-                label.Text = "Cole a sua chave (Ctrl+V):";
+                label.Text = "E-mail da compra, ou a sua chave:";
                 label.SetBounds(20, 16, 420, 28);
                 input.SetBounds(20, 50, 420, 32);
-                input.MaxLength = 40;
-                input.CharacterCasing = CharacterCasing.Upper;
+                input.MaxLength = 80;
                 ok.Text = "Ativar"; ok.DialogResult = DialogResult.OK; ok.SetBounds(220, 100, 105, 34);
                 cancel.Text = "Cancelar"; cancel.DialogResult = DialogResult.Cancel; cancel.SetBounds(335, 100, 105, 34);
                 box.Controls.AddRange(new Control[] { label, input, ok, cancel });
@@ -133,8 +142,10 @@ namespace NoahPlay
                 ShowCursorNow();
                 try { if (box.ShowDialog(this) != DialogResult.OK) return; }
                 finally { pickingFile = false; }
-                typed = Licenca.Limpar(input.Text);
+                typed = input.Text.Trim();
             }
+            if (typed.Contains("@")) { PlusBusy(); Licenca.AtivarPorEmail(typed, PlusDone); return; }
+            typed = Licenca.Limpar(typed);
             if (typed.Length == 0) return;
             keyTried = typed;
             PlusBusy();

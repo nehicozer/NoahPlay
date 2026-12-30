@@ -131,6 +131,7 @@ namespace NoahPlay
 
         public static void Ativar(string nova, Action<string, int> done) { Pedir("ativar", Limpar(nova), done); }
         public static void Trocar(string nova, Action<string, int> done) { Pedir("trocar", Limpar(nova), done); }
+        public static void AtivarPorEmail(string email, Action<string, int> done) { Pedir("email", email.Trim(), done); }
         public static void Testar(Action<string, int> done) { Pedir("teste", "", done); }
         public static void Soltar(Action<string, int> done) { Pedir("soltar", chave, done); }
 
@@ -190,7 +191,7 @@ namespace NoahPlay
             var pedido = new Dictionary<string, object>();
             pedido["acao"] = acao;
             pedido["pc"] = Computador();
-            if (qual.Length > 0) pedido["chave"] = qual;
+            if (qual.Length > 0) pedido[acao == "email" ? "email" : "chave"] = qual;
             byte[] corpo = Encoding.UTF8.GetBytes(Json.Stringify(pedido));
             Dictionary<string, object> r;
             try
@@ -229,7 +230,8 @@ namespace NoahPlay
                 }
                 if (acao == "soltar") { chave = token = tipo = ""; ate = 0; Guardar(); return "ok"; }
                 if (!Aceitar(Json.S(r, "token", ""))) return "servidor";
-                if (qual.Length > 0) chave = qual;
+                if (acao == "email") chave = Json.S(r, "chave", "");
+                else if (qual.Length > 0) chave = qual;
                 Guardar();
                 return "ok";
             }

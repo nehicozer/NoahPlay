@@ -157,6 +157,7 @@ namespace NoahPlay
                 foreach (var g in cached) ApplyConfigToGame(g);
                 RebuildCategories(string.IsNullOrEmpty(config.LastSelected) ? null : config.LastSelected);
                 PreloadArt(cached);
+                CheckControllerSupport(cached);
             }
             RefreshLibrary();
         }
@@ -172,8 +173,10 @@ namespace NoahPlay
             Sounds.Play("abertura");
             Feedback.SendWaitingLater();
             // aberto de novo (atalho ou TV): mostra esta janela, sem passar por cima de um jogo aberto
-            Tv.OnShowRequest(delegate { Ui(delegate { if (launching == null) RestoreMain(); }); });
+            Tv.OnShowRequest(delegate { Ui(delegate { if (launching == null) RestoreMain(); }); },
+                delegate { Ui(delegate { ShowOnTv(); }); });
             Licenca.ConferirSempre(delegate { Ui(delegate { if (launching == null) PlusChanged(); }); });
+            UpdateTvScreen();
             if (Licenca.Plus) Tv.OnAppOpened(sunshineOn, config.TvPadStart, delegate(bool ok)
             {
                 Ui(delegate
@@ -262,7 +265,10 @@ namespace NoahPlay
         {
             base.OnDeactivate(e);
             ShowCursorNow();
-            Sounds.Front = false;
+            // na tela so da TV o Noah continua a vista enquanto a pessoa usa outro programa no monitor
+            bool stillSeen = tvScreen != null && launching == null;
+            Sounds.Front = stillSeen;
+            if (stillSeen) return;
             // o jogo assumiu a tela: o som do Noah some para nao tocar por cima dele
             if (launching != null && launchPresented) Sounds.FadeOut(200);
             // Alt+Tab ou tecla Windows: a pessoa quer outro programa, que ficaria escondido atras do Noah
@@ -272,6 +278,7 @@ namespace NoahPlay
         protected override void OnActivated(EventArgs e)
         {
             base.OnActivated(e);
+            if (tvScreen != null) { List<IntPtr> off = new List<IntPtr>(offTaskbar); off.Remove(Handle); SyncTaskbar(off); }
             Sounds.Front = true;
             if (gaveWay && launching == null && !preparingTv && !updateRunning) TopMost = true;
             gaveWay = false;
@@ -289,6 +296,8 @@ namespace NoahPlay
         {
             base.OnFormClosing(e);
             if (e.Cancel) return; // atualizacao no meio: a tela continua viva ate terminar
+            RestoreGameAudio();
+            RestoreTaskbar();
             Session.Closed(CloseRequest(e.CloseReason));
             config.LastCategory = category;
             config.LastSelected = Current != null ? Current.Id : "";
@@ -344,7 +353,7 @@ namespace NoahPlay
             if (focus && !inGame) return true;
             // com jogo aberto, so com o foco e a vista; sem o foco, so por cima de tudo
             // (o Windows nem sempre da o foco a quem abre pela TV)
-            if (!focus && (inGame || !TopMost)) return false;
+            if (!focus && (inGame || (!TopMost && tvScreen == null))) return false;
             Rectangle b = Bounds;
             return IsOurWindow(WindowFromPoint(new POINT { X = b.X + b.Width / 2, Y = b.Y + b.Height / 2 }));
         }
@@ -562,6 +571,7 @@ namespace NoahPlay
             sceneArtEpoch++;
             RebuildCategories(keepId);
             Invalidate();
+            CheckControllerSupport(list);
         }
 
         static int SourceRank(string s)
@@ -581,12 +591,16 @@ namespace NoahPlay
         void RebuildCategories(string preferredId)
         {
             var srcSet = new HashSet<string>();
-            foreach (var g in allGames) srcSet.Add(g.Source);
+            bool mouse = false;
+            foreach (var g in allGames)
+                if (IsMouseOnly(g)) mouse = true;
+                else srcSet.Add(g.Source);
             categories.Clear();
             categories.Add("Todos");
             categories.Add("Favoritos");
             string[] order = { "Steam", "Riot", "Xbox", "Epic", "GOG", "Ubisoft", "PC" };
             foreach (var s in order) if (srcSet.Contains(s)) categories.Add(s);
+            if (mouse) categories.Add(MouseTab);
             if (!categories.Contains(category)) category = "Todos";
             RebuildView(preferredId);
         }
@@ -609,8 +623,7 @@ namespace NoahPlay
             viewGames.Clear();
             foreach (var g in allGames)
             {
-                if (category == "Favoritos") { if (g.Favorite) viewGames.Add(g); }
-                else if (category == "Todos" || g.Source == category) viewGames.Add(g);
+                if (InCategory(g, category)) viewGames.Add(g);
             }
             SortView();
             selected = 0;
@@ -908,6 +921,9 @@ namespace NoahPlay
 
         AssistForm assist;
         Game closeRequested;
+        DateTime closeRequestedAt;
+        // forcar so vale logo depois do pedido: horas depois, um X volta a apenas pedir
+        bool CanForce(Game g) { return g != null && closeRequested == g && (DateTime.UtcNow - closeRequestedAt).TotalMinutes < 2; }
         bool chooseOther = false;
         IntPtr gameWindow = IntPtr.Zero;
         string assistNote = "";
@@ -989,14 +1005,39 @@ namespace NoahPlay
         {
             if (assist != null) { ReturnToCurrentGame(); return; }
             RememberGameWindow();
-            assistNote = closeRequested != null && closeRequested == launching
+            assistNote = CanForce(launching)
                 ? "O jogo ainda não fechou. X de novo força o fechamento (perde o que não salvou)." : "";
             showHelp = false;
             exitConfirm = false;
             assist = new AssistForm(this);
             assist.Show();
-            assist.Activate();
-            SetForegroundWindow(assist.Handle);
+            FocusAssistant();
+        }
+
+        // Sem o foco o teclado vai para o jogo, e a barra so obedecia o controle. Na TV, se a pessoa
+        // esta usando outro programa no monitor, o foco continua com ele.
+        void FocusAssistant()
+        {
+            IntPtr front = GetForegroundWindow();
+            if (tvScreen == null || IsOurWindow(front) || front == gameWindow || GameWindows().Contains(front))
+                ForceForegroundWindow(assist.Handle);
+        }
+
+        // Ctrl+Shift+Y abre o menu rapido pelo teclado, de dentro do jogo (o Start + Y do teclado).
+        // So fica registrado com jogo aberto. E o atalho do proprio Windows: nada entra no jogo.
+        const int AssistHotKey = 0x4E59;
+        bool assistHotKey;
+        [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, int modifiers, int key);
+        [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
+
+        void SyncHotKey()
+        {
+            bool want = launching != null;
+            if (want == assistHotKey) return;
+            assistHotKey = want;
+            if (!want) UnregisterHotKey(Handle, AssistHotKey);
+            else if (!RegisterHotKey(Handle, AssistHotKey, 0x0002 /* Ctrl */ | 0x0004 /* Shift */ | 0x4000 /* sem repetir */, (int)Keys.Y))
+                Log.WriteLine("menu rapido: Ctrl+Shift+Y ja esta em uso por outro programa");
         }
 
         void CloseAssist()
@@ -1076,7 +1117,7 @@ namespace NoahPlay
                 return;
             }
             var windows = GameWindows();
-            bool force = closeRequested == game;
+            bool force = pendingGame == null && CanForce(game); // trocar de jogo (A) nunca forca
             bool sent = false;
             foreach (IntPtr h in windows)
             {
@@ -1101,21 +1142,45 @@ namespace NoahPlay
                 return;
             }
             closeRequested = game;
+            closeRequestedAt = DateTime.UtcNow;
             chooseOther = true;
+            Log.WriteLine("[Fechar] " + (force ? "forcando: " : "pedindo ao jogo para fechar: ") + game.Title);
             CloseAssist();
-            closingGame = true;
-            TopMost = true;
-            Activate();
-            SfxGameClosed();
+            RestoreGameAudio();
+            if (force)
+            {
+                closingGame = true;
+                TopMost = true;
+                Activate();
+                SfxGameClosed();
+            }
+            else
+            {
+                // muitos jogos perguntam "deseja sair?": o Noah nao pode ficar por cima da pergunta
+                closingGame = false;
+                LeaveTop();
+                GoBehind();
+                if (tvScreen == null) ReturnToCurrentGame(); // na tela so da TV nao puxa o foco de quem usa o PC
+            }
             Invalidate();
             var check = new System.Windows.Forms.Timer();
-            check.Interval = 8000;
+            check.Interval = force ? 8000 : 30000;
             check.Tick += delegate
             {
                 check.Stop();
                 check.Dispose();
                 if (launching != game) return;
-                if (GameWindows().Count > 0) { closingGame = false; LeaveTop(); pendingGame = null; closeRequested = null; chooseOther = false; if (assist == null) OpenAssistant(); Toast("O jogo não fechou. Saia pelo menu do jogo."); }
+                if (GameWindows().Count > 0)
+                {
+                    if (force) { closingGame = false; LeaveTop(); pendingGame = null; if (assist == null) OpenAssistant(); Toast("O jogo não fechou. Saia pelo menu do jogo."); }
+                    else
+                    {
+                        // o jogo esta perguntando se e para sair: a resposta e da pessoa. Se ela demorar
+                        // ou disser nao, a troca de jogo fica sem efeito; um novo X forca o fechamento.
+                        Log.WriteLine("[Fechar] o jogo continua aberto apos o pedido: " + game.Title);
+                        pendingGame = null; chooseOther = false;
+                    }
+                }
                 else
                 {
                     // o jogo sumiu, mas o processo nao era acompanhado: volta para a biblioteca
@@ -1189,7 +1254,7 @@ namespace NoahPlay
                 case Pad.Btn.LB: CycleCategory(-1); break;
                 case Pad.Btn.RB: CycleCategory(1); break;
                 case Pad.Btn.Start: sunshineOn = DetectSunshine(); manualPage = -1; showHelp = true; Sfx("confirmar"); break;
-                case Pad.Btn.Back: BackToHome(); break;
+                case Pad.Btn.Back: ToggleMouseOnly(); break;
             }
             Invalidate();
         }
@@ -1197,6 +1262,7 @@ namespace NoahPlay
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
+            if (RealKey(e.KeyCode)) UsedKeyboard(true);
             if (UpdateKey(e.KeyCode)) { e.Handled = true; e.SuppressKeyPress = true; return; }
             if (splashActive) { SkipSplash(); e.Handled = true; e.SuppressKeyPress = true; return; }
             if (InSplashGuard()) { e.Handled = true; e.SuppressKeyPress = true; return; }
@@ -1251,6 +1317,7 @@ namespace NoahPlay
                 case Keys.Escape: b = Pad.Btn.B; break;
                 case Keys.Back: b = Pad.Btn.Back; break;
                 case Keys.F: b = Pad.Btn.X; break;
+                case Keys.T: b = Pad.Btn.Back; break;
                 case Keys.R: b = Pad.Btn.Y; break;
                 case Keys.Q: case Keys.PageUp: b = Pad.Btn.LB; break;
                 case Keys.E: case Keys.PageDown: b = Pad.Btn.RB; break;
@@ -1401,6 +1468,7 @@ namespace NoahPlay
                 if (pad.Connected != padWasConnected)
                 {
                     padWasConnected = pad.Connected;
+                    UsedKeyboard(false);
                     Battery.Watch(padWasConnected);
                     if (padWasConnected) Toast("Controle conectado");
                     Invalidate();
@@ -1412,6 +1480,7 @@ namespace NoahPlay
                 }
                 if (edges.Count > 0)
                 {
+                    UsedKeyboard(false);
                     bool ours = PadIsOurs();
                     if (!ours && !edges.Contains(Pad.Btn.Assistant)) return; // Start + Y vale sempre
                     foreach (var b in edges) if (ours || b == Pad.Btn.Assistant) HandleButton(b);
@@ -1435,6 +1504,7 @@ namespace NoahPlay
             if (dt <= 0f) dt = 0.033f;
             if (dt > 0.25f) dt = 0.25f;
             time += dt;
+            SyncHotKey();
 
             if (splashActive)
             {

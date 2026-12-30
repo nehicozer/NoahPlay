@@ -187,6 +187,10 @@ namespace NoahPlay
                 }
                 list.Add(new Row { Label = "Jogar na TV", Value = !Licenca.Plus ? "Plus" : sunshineOn ? "Sunshine ligado" : "Preparar", Help = "Prepara o Sunshine e o aviso no Fire TV. É só uma vez; o Windows vai pedir permissão.",
                     Press = delegate { Sfx("confirmar"); PrepareTv(); } });
+                list.Add(new Row { Label = "Jogo só na TV", On = delegate { return TvScreen.Enabled; }, Help = TvScreen.Installed
+                    ? "O jogo aparece só na TV e o monitor fica livre. Jogos com antitrapaça abrem no monitor."
+                    : "Precisa de uma tela virtual instalada no Windows (Virtual Display Driver).",
+                    Press = ToggleTvScreen });
                 list.Add(new Row { Label = "Abrir ao ligar o controle", Help = "Quando um controle liga no Fire TV, o Noah abre na TV. Dá para cancelar em 5 segundos.",
                     On = delegate { return config.TvPadStart && Licenca.Plus; }, Press = delegate { if (!Licenca.Plus) { OfferPlus("Abrir o Noah pelo controle"); return; } config.TvPadStart = !config.TvPadStart; config.Save(); Tv.UpdateFireTv(config.TvPadStart); Sfx("confirmar"); } });
             }
@@ -459,7 +463,7 @@ namespace NoahPlay
             float u = U;
             DrawPanelTitle(g, "Configurações");
 
-            bool onPad = pad.Connected;
+            bool onPad = PadHints;
             float ty = TabRect(0).Y + TabRect(0).Height / 2f;
             string left = onPad ? "LB" : "Q", right = onPad ? "RB" : "E";
             DrawButton(g, left, onPad, PanelPad * u, ty, ButtonWidth(g, left, onPad, u), u);
