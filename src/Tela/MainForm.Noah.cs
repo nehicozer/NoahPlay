@@ -43,6 +43,7 @@ namespace NoahPlay
                 }
             }
             catch { }
+            if (!Licenca.Plus) skinMode = 1; // gratis: so a Noah Verde; a escolha continua guardada
             ApplySkin(skinMode == 0 ? RandomSkin() : skinMode - 1);
         }
 

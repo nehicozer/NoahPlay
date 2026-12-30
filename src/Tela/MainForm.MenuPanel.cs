@@ -14,8 +14,8 @@ namespace NoahPlay
 {
     public partial class MainForm
     {
-        const int TabGeneral = 0, TabSound = 1, TabLook = 2, TabScreen = 3;
-        static readonly string[] TabNames = { "Geral", "Som", "Aparência", "Tela e TV" };
+        const int TabGeneral = 0, TabSound = 1, TabLook = 2, TabScreen = 3, TabPlus = 4;
+        static readonly string[] TabNames = { "Geral", "Som", "Aparência", "Tela e TV", "Plus" };
 
         HomeView homeView = HomeView.Menu;
         HomeView panelShown = HomeView.Settings;  // o que o painel mostra enquanto fecha
@@ -169,9 +169,11 @@ namespace NoahPlay
                     var row = new Row { Pick = true, Chosen = skinMode == mode, Press = delegate { SetSkin(mode); } };
                     if (mode == 0) { row.Label = "Surpresa"; row.Help = "Uma aparência diferente a cada vez que o Noah abre."; row.Swatch = Color.FromArgb(255, 124, 165); row.Swatch2 = Color.FromArgb(70, 220, 255); }
                     else { row.Label = SkinNames[mode - 1]; row.Help = "Muda a cor e o fundo de todas as telas."; row.Swatch = Skins[mode - 1].Primary; row.Swatch2 = Skins[mode - 1].Secondary; }
+                    if (mode != 1 && !Licenca.Plus) { row.Value = "Plus"; row.Help = "Esta aparência faz parte do Noah Plus."; }
                     list.Add(row);
                 }
             }
+            else if (settingsTab == TabPlus) PlusRows(list);
             else
             {
                 Screen[] screens = Screen.AllScreens;
@@ -183,10 +185,10 @@ namespace NoahPlay
                         Value = s.Bounds.Width + " × " + s.Bounds.Height, Help = screens.Length > 1 ? "Onde o Noah aparece. A escolha fica guardada." : "O Noah já está na única tela ligada a este PC.",
                         Press = delegate { MoveToScreen(s); } });
                 }
-                list.Add(new Row { Label = "Jogar na TV", Value = sunshineOn ? "Sunshine ligado" : "Preparar", Help = "Prepara o Sunshine e o aviso no Fire TV. É só uma vez; o Windows vai pedir permissão.",
+                list.Add(new Row { Label = "Jogar na TV", Value = !Licenca.Plus ? "Plus" : sunshineOn ? "Sunshine ligado" : "Preparar", Help = "Prepara o Sunshine e o aviso no Fire TV. É só uma vez; o Windows vai pedir permissão.",
                     Press = delegate { Sfx("confirmar"); PrepareTv(); } });
                 list.Add(new Row { Label = "Abrir ao ligar o controle", Help = "Quando um controle liga no Fire TV, o Noah abre na TV. Dá para cancelar em 5 segundos.",
-                    On = delegate { return config.TvPadStart; }, Press = delegate { config.TvPadStart = !config.TvPadStart; config.Save(); Tv.UpdateFireTv(config.TvPadStart); Sfx("confirmar"); } });
+                    On = delegate { return config.TvPadStart && Licenca.Plus; }, Press = delegate { if (!Licenca.Plus) { OfferPlus("Abrir o Noah pelo controle"); return; } config.TvPadStart = !config.TvPadStart; config.Save(); Tv.UpdateFireTv(config.TvPadStart); Sfx("confirmar"); } });
             }
             return list;
         }
@@ -198,7 +200,7 @@ namespace NoahPlay
             return "Sons\t" + (config.SoundOn ? "Ligados, volume " + config.SoundVolume + "%" : "Desligados") +
                 "\nAparência\t" + (skinMode == 0 ? "Surpresa" : SkinNames[Math.Min(skinMode, SkinNames.Length) - 1]) +
                 "\nTela\t" + b.Width + " × " + b.Height +
-                "\nTV\t" + (sunshineOn ? "Pronta para o Moonlight" : "Sunshine desligado");
+                "\nTV\t" + (!Licenca.Plus ? "Noah Plus" : sunshineOn ? "Pronta para o Moonlight" : "Sunshine desligado");
         }
 
         void SetVolume(int volume)
@@ -213,6 +215,7 @@ namespace NoahPlay
 
         void SetSkin(int mode)
         {
+            if (mode != 1 && !Licenca.Plus) { OfferPlus("Essa aparência"); return; }
             skinMode = mode;
             try
             {

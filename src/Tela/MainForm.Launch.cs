@@ -741,6 +741,7 @@ namespace NoahPlay
         void StartGame(Game g)
         {
             if (g == null || launching != null) return;
+            if (Tv.OpenedFromTv && !Licenca.Plus) { OfferPlus("Jogar na TV"); return; }
             Sfx("abrir");
             updateGamePlayed = true;
             LaunchSession session = BuildLaunchSession(g);

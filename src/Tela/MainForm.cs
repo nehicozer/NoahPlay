@@ -92,6 +92,7 @@ namespace NoahPlay
         public MainForm()
         {
             AutoScaleMode = AutoScaleMode.None;
+            Licenca.Carregar();
             LoadSkin();
             config = AppConfig.Load();
             Sounds.Enabled = config.SoundOn;
@@ -172,7 +173,8 @@ namespace NoahPlay
             Feedback.SendWaitingLater();
             // aberto de novo (atalho ou TV): mostra esta janela, sem passar por cima de um jogo aberto
             Tv.OnShowRequest(delegate { Ui(delegate { if (launching == null) RestoreMain(); }); });
-            Tv.OnAppOpened(sunshineOn, config.TvPadStart, delegate(bool ok)
+            Licenca.ConferirSempre(delegate { Ui(delegate { if (launching == null) PlusChanged(); }); });
+            if (Licenca.Plus) Tv.OnAppOpened(sunshineOn, config.TvPadStart, delegate(bool ok)
             {
                 Ui(delegate
                 {
@@ -189,6 +191,7 @@ namespace NoahPlay
         void PrepareTv()
         {
             if (preparingTv) return;
+            if (!Licenca.Plus) { OfferPlus("Jogar na TV"); return; }
             preparingTv = true;
             LeaveTop(); // a pergunta do Windows precisa aparecer na frente
             Toast("Preparando a TV. Se o Windows perguntar, escolha Sim.");

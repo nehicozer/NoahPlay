@@ -138,6 +138,16 @@ interface própria, com capas, sons e suporte a controle.
   enviar; ler é só pelo painel do dono. A chave em `Feedback.cs` é a pública. **Nunca** coloque no
   código a chave secreta (`sb_secret` ou `service_role`).
 
+## Noah Plus
+
+Grátis: biblioteca, controle, menu, perfil e a aparência Noah Verde. Plus: jogar na TV e as outras aparências, com 7 dias de teste. A aba fica em Configurações > Plus.
+
+- Uma chave vale em um computador por vez. Mudar de computador: no máximo uma vez a cada 30 dias.
+- Sem internet, o Plus continua por até 15 dias.
+- Servidor: `servidor/002_licencas.sql` e as funções em `servidor/funcoes` (`licenca` e `kiwify`).
+- Na função `kiwify`, os segredos `KIWIFY_TOKEN` (token do webhook) e `GMAIL_SENHA_APP` (senha de app do e-mail que manda a chave) ficam no painel do Supabase, nunca no código. O endereço do webhook é `https://garlvwwrwldncczipamu.supabase.co/functions/v1/kiwify`.
+- O link de compra é `PaginaDeCompra`, em `src/Nucleo/Licenca.cs`.
+
 ## Compilar
 
 `compilar.bat` usa o `csc.exe` que já vem no .NET Framework 4.x do Windows
