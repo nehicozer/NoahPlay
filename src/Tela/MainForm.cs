@@ -1003,8 +1003,33 @@ namespace NoahPlay
             exitConfirm = false;
             assist = new AssistForm(this);
             assist.Show();
-            assist.Activate();
-            SetForegroundWindow(assist.Handle);
+            FocusAssistant();
+        }
+
+        // Sem o foco o teclado vai para o jogo, e a barra so obedecia o controle. Na TV, se a pessoa
+        // esta usando outro programa no monitor, o foco continua com ele.
+        void FocusAssistant()
+        {
+            IntPtr front = GetForegroundWindow();
+            if (tvScreen == null || IsOurWindow(front) || front == gameWindow || GameWindows().Contains(front))
+                ForceForegroundWindow(assist.Handle);
+        }
+
+        // Ctrl+Shift+Y abre o menu rapido pelo teclado, de dentro do jogo (o Start + Y do teclado).
+        // So fica registrado com jogo aberto. E o atalho do proprio Windows: nada entra no jogo.
+        const int AssistHotKey = 0x4E59;
+        bool assistHotKey;
+        [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, int modifiers, int key);
+        [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
+
+        void SyncHotKey()
+        {
+            bool want = launching != null;
+            if (want == assistHotKey) return;
+            assistHotKey = want;
+            if (!want) UnregisterHotKey(Handle, AssistHotKey);
+            else if (!RegisterHotKey(Handle, AssistHotKey, 0x0002 /* Ctrl */ | 0x0004 /* Shift */ | 0x4000 /* sem repetir */, (int)Keys.Y))
+                Log.WriteLine("menu rapido: Ctrl+Shift+Y ja esta em uso por outro programa");
         }
 
         void CloseAssist()
@@ -1467,6 +1492,7 @@ namespace NoahPlay
             if (dt <= 0f) dt = 0.033f;
             if (dt > 0.25f) dt = 0.25f;
             time += dt;
+            SyncHotKey();
 
             if (splashActive)
             {

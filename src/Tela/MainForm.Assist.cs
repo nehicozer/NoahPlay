@@ -253,9 +253,9 @@ namespace NoahPlay
                     case Keys.Left: case Keys.A: Navigate(Pad.Btn.Left); break;
                     case Keys.Right: case Keys.D: Navigate(Pad.Btn.Right); break;
                     case Keys.Enter: case Keys.Space: Navigate(Pad.Btn.A); break;
-                    case Keys.X: Navigate(Pad.Btn.X); break;
+                    case Keys.X: case Keys.Delete: Navigate(Pad.Btn.X); break;
                     case Keys.Y: Navigate(Pad.Btn.Y); break;
-                    case Keys.Escape: case Keys.F2: Navigate(Pad.Btn.B); break;
+                    case Keys.Escape: case Keys.F2: case Keys.Back: Navigate(Pad.Btn.B); break;
                     case Keys.PageUp: Navigate(Pad.Btn.LB); break;
                     case Keys.PageDown: Navigate(Pad.Btn.RB); break;
                 }

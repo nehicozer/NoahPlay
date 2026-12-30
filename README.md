@@ -92,7 +92,7 @@ interface própria, com capas, sons e suporte a controle.
 ## Controle
 
 - Os botões só valem para o Noah quando é ele que está na tela. Com um jogo ou outro programa
-  na frente, só **Start + Y** (menu rápido) funciona.
+  na frente, só **Start + Y** ou **Ctrl+Shift+Y** (menu rápido) funciona.
 
 ## Se algo der errado
 

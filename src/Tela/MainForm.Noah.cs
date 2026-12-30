@@ -111,6 +111,12 @@ namespace NoahPlay
             }
             if (message == 0x0112 /* WM_SYSCOMMAND */ && ((long)m.WParam & 0xFFF0) == 0xF060 /* SC_CLOSE */) closeCommand = true;
             base.WndProc(ref m);
+            if (message == 0x0312 /* WM_HOTKEY */ && (int)m.WParam == AssistHotKey && launching != null)
+            {
+                HandleButton(Pad.Btn.Assistant);
+                if (assist != null) ForceForegroundWindow(assist.Handle); // quem apertou esta no teclado
+                Invalidate();
+            }
             if ((message == 0x007E || message == 0x02E0) && IsHandleCreated && !IsDisposed)
             {
                 try

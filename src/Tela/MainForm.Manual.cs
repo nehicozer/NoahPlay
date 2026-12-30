@@ -30,7 +30,7 @@ namespace NoahPlay
             new string[] { "Controle e teclado",
                 "Ligue o controle pelo cabo ou por Bluetooth antes ou depois de abrir o Noah.",
                 "A abre o jogo, B volta, X marca favorito, LB e RB trocam de aba.",
-                "Durante o jogo, Start + Y abre o menu rápido.",
+                "Durante o jogo, Start + Y (no teclado, Ctrl+Shift+Y) abre o menu rápido.",
                 "Start (ou H) mostra todos os botões e teclas." },
             new string[] { "Jogar na TV (opcional)",
                 "1. Instale o Sunshine no PC (grátis) e o app Moonlight na TV. PC e TV na mesma rede.",
