@@ -391,6 +391,7 @@ namespace NoahPlay
             // aqui e nao no KeyDown: o campo de texto e as setas nao chegam nele
             protected override bool ProcessCmdKey(ref Message msg, Keys data)
             {
+                if (RealKey(data)) owner.UsedKeyboard(true);
                 if (step == Step.Typing)
                 {
                     if (data == Keys.Escape || data == Keys.Tab) { StopTyping(); return true; }

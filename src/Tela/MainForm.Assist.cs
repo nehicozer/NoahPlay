@@ -248,6 +248,7 @@ namespace NoahPlay
             {
                 e.Handled = true;
                 if (closingAt >= 0) return;
+                if (RealKey(e.KeyCode)) owner.UsedKeyboard(true);
                 switch (e.KeyCode)
                 {
                     case Keys.Left: case Keys.A: Navigate(Pad.Btn.Left); break;
@@ -367,10 +368,10 @@ namespace NoahPlay
             void BuildBackdrop()
             {
                 string note = owner.assistNote ?? "";
-                if (backdrop != null && note == drawnNote && drawnPad == owner.pad.Connected) return;
+                if (backdrop != null && note == drawnNote && drawnPad == owner.PadHints) return;
                 if (backdrop == null) backdrop = new Canvas(Width, Height);
                 drawnNote = note;
-                drawnPad = owner.pad.Connected;
+                drawnPad = owner.PadHints;
                 float u = scale, right = panel.Width / u - Side;
                 float old = owner.uOverride;
                 owner.uOverride = scale;
@@ -427,10 +428,8 @@ namespace NoahPlay
                         x = panel.X + Side * u;
                         foreach (KeyHint hint in hints) x = owner.DrawKeyHint(g, hint, x, panel.Y + (HintsY + 14f) * u, u);
 
-                        // com o controle ligado o rodape mostra os botoes dele: os do teclado ficam aqui
-                        string keys = owner.pad.Connected
-                            ? "Teclado: Enter, X, setas, Esc  \u00b7  Ctrl+Shift+Y abre este menu"
-                            : "Ctrl+Shift+Y abre este menu";
+                        // o atalho que abre a barra, do aparelho em uso
+                        string keys = (owner.PadHints ? "Start + Y" : "Ctrl+Shift+Y") + " abre este menu";
                         DrawFooterText(g, keys, owner.FooterFont(14.5f * u), FooterColor,
                             Area(right - 480f, 9f, 480f, 27f), StringAlignment.Far);
 

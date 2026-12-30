@@ -1254,6 +1254,7 @@ namespace NoahPlay
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
+            if (RealKey(e.KeyCode)) UsedKeyboard(true);
             if (UpdateKey(e.KeyCode)) { e.Handled = true; e.SuppressKeyPress = true; return; }
             if (splashActive) { SkipSplash(); e.Handled = true; e.SuppressKeyPress = true; return; }
             if (InSplashGuard()) { e.Handled = true; e.SuppressKeyPress = true; return; }
@@ -1458,6 +1459,7 @@ namespace NoahPlay
                 if (pad.Connected != padWasConnected)
                 {
                     padWasConnected = pad.Connected;
+                    UsedKeyboard(false);
                     Battery.Watch(padWasConnected);
                     if (padWasConnected) Toast("Controle conectado");
                     Invalidate();
@@ -1469,6 +1471,7 @@ namespace NoahPlay
                 }
                 if (edges.Count > 0)
                 {
+                    UsedKeyboard(false);
                     bool ours = PadIsOurs();
                     if (!ours && !edges.Contains(Pad.Btn.Assistant)) return; // Start + Y vale sempre
                     foreach (var b in edges) if (ours || b == Pad.Btn.Assistant) HandleButton(b);

@@ -460,7 +460,7 @@ namespace NoahPlay
             float u = U;
             DrawPanelTitle(g, "Configurações");
 
-            bool onPad = pad.Connected;
+            bool onPad = PadHints;
             float ty = TabRect(0).Y + TabRect(0).Height / 2f;
             string left = onPad ? "LB" : "Q", right = onPad ? "RB" : "E";
             DrawButton(g, left, onPad, PanelPad * u, ty, ButtonWidth(g, left, onPad, u), u);

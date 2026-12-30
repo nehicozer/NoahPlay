@@ -113,6 +113,7 @@ namespace NoahPlay
             base.WndProc(ref m);
             if (message == 0x0312 /* WM_HOTKEY */ && (int)m.WParam == AssistHotKey && launching != null)
             {
+                UsedKeyboard(true);
                 HandleButton(Pad.Btn.Assistant);
                 if (assist != null) ForceForegroundWindow(assist.Handle); // quem apertou esta no teclado
                 Invalidate();
