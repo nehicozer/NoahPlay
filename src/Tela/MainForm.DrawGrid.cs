@@ -368,6 +368,7 @@ namespace NoahPlay
                 hints = new KeyHint[] {
                     new KeyHint("A", "Enter", "Jogar"),
                     new KeyHint("X", "F", "Favorito"),
+                    new KeyHint("Select", "T", Current != null && IsMouseOnly(Current) ? "É de controle" : "É de mouse"),
                     new KeyHint("Y", "R", "Atualizar"),
                     new KeyHint("LB RB", "Q E", "Categoria"),
                     new KeyHint("Start", "H", "Ajuda e TV"),
