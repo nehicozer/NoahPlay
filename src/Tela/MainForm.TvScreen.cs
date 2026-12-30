@@ -122,7 +122,7 @@ namespace NoahPlay
                 foreach (IntPtr h in want) { taskbar.DeleteTab(h); offTaskbar.Add(h); }
             }
             catch (Exception ex) { Log.Error("barra de tarefas", ex); }
-            ShowTvTray(games.Count > 0);
+            ShowTvTray(games.Count > 0 || tvScreen != null); // Noah na TV tambem precisa do "Trazer para o monitor"
         }
 
         void ShowTvTray(bool show)
@@ -167,8 +167,14 @@ namespace NoahPlay
         void RestoreTaskbar()
         {
             tvScreen = null;
+            RouteOwnAudio(false);
             SyncTaskbar(new List<IntPtr>());
             if (tvTray != null) { tvTray.Dispose(); tvTray = null; }
+        }
+
+        void RouteOwnAudio(bool toTv)
+        {
+            if (AppAudio.Route(System.Diagnostics.Process.GetCurrentProcess().Id, TvAudio(), toTv)) Sounds.Reopen();
         }
 
         void UpdateTvScreen()
@@ -176,7 +182,7 @@ namespace NoahPlay
             Screen tv = TvScreen.Find();
             tvScreen = !broughtBack && tv != null && tv.DeviceName == Screen.FromControl(this).DeviceName ? tv : null;
             if (tvScreen == null) tvAudioKnown = false; // a configuracao do Sunshine pode mudar entre transmissoes
-            if (TvScreen.Enabled) AppAudio.Route(System.Diagnostics.Process.GetCurrentProcess().Id, TvAudio(), tvScreen != null);
+            if (TvScreen.Enabled) RouteOwnAudio(tvScreen != null);
             if (launching == null) SyncTaskbar(new List<IntPtr>()); // com jogo aberto, quem cuida e o acompanhamento
         }
 

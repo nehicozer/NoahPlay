@@ -71,16 +71,16 @@ namespace NoahPlay
 
         // toTv: manda o programa para a saida da TV. Senao, se ainda esta nela, volta ao padrao
         // (o Windows guarda a escolha, e sem a TV o jogo ficaria mudo). Outra escolha da pessoa fica.
-        public static void Route(int pid, string device, bool toTv)
+        public static bool Route(int pid, string device, bool toTv) // true = trocou agora
         {
-            if (device == null || pid <= 0 || !Ready()) return;
+            if (device == null || pid <= 0 || !Ready()) return false;
             try
             {
                 bool there = string.Equals(Get((uint)pid), device, StringComparison.OrdinalIgnoreCase);
-                if (there == toTv) return;
+                if (there == toTv) return false;
                 int times;
                 refused.TryGetValue(pid, out times);
-                if (toTv && times >= 30 && unchecked(Environment.TickCount - lastTry[pid]) < 5000) return;
+                if (toTv && times >= 30 && unchecked(Environment.TickCount - lastTry[pid]) < 5000) return false;
                 IntPtr h = IntPtr.Zero;
                 if (toTv)
                 {
@@ -95,8 +95,9 @@ namespace NoahPlay
                     Log.WriteLine("[TV] som do processo " + pid + (toTv ? " para a saida da TV" : " de volta ao padrao") + ": " + hr + "/" + hr2);
                 if (ok) refused.Remove(pid);
                 else { refused[pid] = times + 1; lastTry[pid] = Environment.TickCount; }
+                return ok;
             }
-            catch (Exception ex) { Log.Error("som da TV", ex); }
+            catch (Exception ex) { Log.Error("som da TV", ex); return false; }
         }
 
         // Saida que o Sunshine captura, se ele esta com o audio gerenciado externamente; senao null.
