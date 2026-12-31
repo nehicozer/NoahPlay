@@ -29,7 +29,7 @@ namespace NoahPlay
         public const int Ready = 0, NotFound = 1, Denied = 2, NoMoonlight = 3, Failed = 4;
 
         const int Port = 5555, ScanWaitMs = 1500;
-        const int ApkVersion = 2; // o versionCode dos dois AndroidManifest.xml
+        const int ApkVersion = 3; // o versionCode dos dois AndroidManifest.xml
         const string Package = "com.noahplay.tv", PadPackage = "com.noahplay.tv.controle", RemoteApk = "/data/local/tmp/noah-tv.apk";
         static readonly object sync = new object();
 
@@ -91,6 +91,8 @@ namespace NoahPlay
         internal static string SaveCommand(string pcId, string appId, string ip, string mac)
         {
             string command = "am broadcast -f 32 -n " + Package + "/.Guardar" + Target(pcId, appId) + " --es ip " + ip;
+            // o nome aparece na TV quando ha mais de um PC em casa
+            command += " --es nome '" + Regex.Replace(Environment.MachineName, @"[^\w .-]", "") + "'";
             return mac == "" ? command : command + " --es mac " + mac;
         }
 
