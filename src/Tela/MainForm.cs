@@ -1393,6 +1393,7 @@ namespace NoahPlay
                 exitConfirm = false; Invalidate();
                 return;
             }
+            if (ManualOpen && e.Button == MouseButtons.Left && manualSunshineRect.Contains(e.Location)) { OpenSunshineSite(); return; }
             if (ManualOpen) { ManualButton(e.Button == MouseButtons.Left ? Pad.Btn.A : Pad.Btn.Left); return; }
             if (showHelp) { showHelp = false; Invalidate(); return; }
             if (HomeOn) { HomeMouseDown(e); return; }
