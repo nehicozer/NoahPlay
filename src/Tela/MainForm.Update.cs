@@ -109,7 +109,7 @@ namespace NoahPlay
             wait.Tick += delegate
             {
                 if (splashActive || InSplashGuard() || launching != null || (showHelp && !ManualOpen) || exitConfirm || preparingTv ||
-                    feedback != null || assist != null || NickEditing || !Focused) return;
+                    feedback != null || assist != null || pinForm != null || NickEditing || !Focused) return;
                 if (go()) wait.Dispose();
             };
             wait.Start();

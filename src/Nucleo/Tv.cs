@@ -297,6 +297,28 @@ namespace NoahPlay
             }
         }
 
+        // O Sunshine ja tinha uma senha: troca pela do Noah (pede permissao do Windows).
+        public static int ResetLogin(string password)
+        {
+            try { return RunAsAdmin("--senha-sunshine " + password); }
+            catch (Exception ex) { Log.Error("senha do Sunshine", ex); return Failed; }
+        }
+
+        public static int ResetLoginAsAdmin(string password)
+        {
+            string service, root;
+            if (!FindSunshine(out service, out root)) return NotInstalled;
+            try
+            {
+                Run("net.exe", "stop \"" + service + "\"");
+                int code = Run(Path.Combine(root, "sunshine.exe"), "--creds " + SunshineApi.User + " " + password, 60000);
+                int started = Run("net.exe", "start \"" + service + "\"");
+                Log.WriteLine("[TV] senha nova no Sunshine: " + code + ", servico iniciado=" + (started == 0));
+                return code == 0 && started == 0 ? Ok : Failed;
+            }
+            catch (Exception ex) { Log.Error("senha do Sunshine", ex); return Failed; }
+        }
+
         // parte com permissao de administrador
         public static int Configure(string program, string cover, string user)
         {

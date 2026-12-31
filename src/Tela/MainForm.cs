@@ -178,6 +178,7 @@ namespace NoahPlay
                 delegate { Ui(delegate { ShowOnTv(); }); });
             Licenca.ConferirSempre(delegate { Ui(delegate { if (launching == null) PlusChanged(); }); });
             UpdateTvScreen();
+            StartPinWatch();
             if (Licenca.Plus) Tv.OnAppOpened(sunshineOn, config.TvPadStart, delegate(bool ok)
             {
                 Ui(delegate
@@ -219,6 +220,8 @@ namespace NoahPlay
                     }
                 }
                 catch (Exception ex) { Log.Error("preparar a TV", ex); }
+                // com o acesso criado, o Noah pede o PIN sozinho quando o Moonlight parear
+                SunshineApi.State access = result == Tv.Ok ? SunshineApi.Connect() : SunshineApi.State.Offline;
                 Ui(delegate
                 {
                     preparingTv = false;
@@ -233,6 +236,7 @@ namespace NoahPlay
                         "Não consegui configurar a TV. Veja o log.txt.");
                     toastUntil = time + 8f;
                     Invalidate();
+                    if (access == SunshineApi.State.Locked) OpenPin();
                 });
             });
             t.IsBackground = true;
@@ -293,6 +297,7 @@ namespace NoahPlay
             if (gaveWay && launching == null && !preparingTv && !updateRunning) TopMost = true;
             gaveWay = false;
             if (feedback != null) { feedback.Activate(); return; }
+            if (pinForm != null) { pinForm.Activate(); return; }
             // ignora o "mouse parado": so troca a selecao quando o mouse se mexer de verdade
             lastMousePos = Cursor.Position;
             mousePosInit = true;
@@ -358,7 +363,7 @@ namespace NoahPlay
         bool PadIsOurs()
         {
             if (pickingFile) return false;
-            if (assist != null || feedback != null) return true;
+            if (assist != null || feedback != null || pinForm != null) return true;
             bool focus = IsOurWindow(GetForegroundWindow()), inGame = launching != null && launchPresented && !closingGame;
             if (focus && !inGame) return true;
             // com jogo aberto, so com o foco e a vista; sem o foco, so por cima de tudo
@@ -1208,6 +1213,7 @@ namespace NoahPlay
         {
             lastInputMs = frameClock.Elapsed.TotalMilliseconds;
             if (feedback != null) { feedback.Navigate(b); return; }
+            if (pinForm != null) { pinForm.Navigate(b); return; }
             if (assist != null)
             {
                 assist.Navigate(b);

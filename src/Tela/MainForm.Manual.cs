@@ -37,7 +37,7 @@ namespace NoahPlay
                 "1. Na TV, instale o app Moonlight. PC e TV na mesma rede.",
                 "2. Para o Fire TV: ligue a Depuração ADB em Minha Fire TV > Opções do desenvolvedor.",
                 "3. No Noah, aperte Y (ou F7). O Noah instala o que faltar no PC: clique em Sim quando o Windows perguntar. Na TV, marque \"Sempre permitir\" e OK.",
-                "4. Na primeira vez, escolha este PC no Moonlight, digite o PIN no Sunshine (https://localhost:47990) e abra Noah Play.",
+                "4. Na primeira vez, escolha este PC no Moonlight: o Noah abre a tela para digitar o PIN. Depois abra Noah Play.",
                 "Teste 7 dias de graça em Configurações > Plus." },
             new string[] { "Pronto",
                 "Este manual fica em Configurações > Geral > Como usar o Noah.",

@@ -187,6 +187,8 @@ namespace NoahPlay
                 }
                 list.Add(new Row { Label = "Jogar na TV", Value = !Licenca.Plus ? "Plus" : sunshineOn ? "Sunshine ligado" : "Preparar", Help = "Instala o que faltar no PC e o aviso no Fire TV. Pode refazer quando quiser; o Windows pede permissão.",
                     Press = delegate { Sfx("confirmar"); PrepareTv(); } });
+                list.Add(new Row { Label = "PIN da TV", Value = !Licenca.Plus ? "Plus" : "Digitar", Help = "Para parear o Moonlight: digite o número que a TV mostrar. O Noah também abre esta tela sozinho.",
+                    Press = delegate { Sfx("confirmar"); OpenPin(); } });
                 list.Add(new Row { Label = "Jogo só na TV", On = delegate { return TvScreen.Enabled; }, Help = TvScreen.Installed
                     ? "O jogo aparece só na TV e o monitor fica livre. Jogos com antitrapaça abrem no monitor."
                     : "O Noah instala a tela virtual que falta; o Windows vai pedir permissão.",
