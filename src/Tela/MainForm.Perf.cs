@@ -39,7 +39,7 @@ namespace NoahPlay
 
         void TrimWhenAway(bool backgroundGame, double nowMs)
         {
-            bool away = assist == null && feedback == null && pinForm == null && !splashActive && !Focused &&
+            bool away = assist == null && feedback == null && tvForm == null && !splashActive && !Focused &&
                 (backgroundGame || WindowState == FormWindowState.Minimized || (!TopMost && launching == null && !HomeOnScreen));
             if (!away) { awaySinceMs = -1; trimmed = false; return; }
             if (awaySinceMs < 0) awaySinceMs = nowMs;

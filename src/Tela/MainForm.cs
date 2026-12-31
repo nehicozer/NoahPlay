@@ -190,80 +190,6 @@ namespace NoahPlay
             });
         }
 
-        bool preparingTv;
-
-        // F7: deixa o Sunshine pronto para a TV (o Windows pede permissao)
-        void PrepareTv()
-        {
-            if (preparingTv) return;
-            if (!Licenca.Plus) { OfferPlus("Jogar na TV"); return; }
-            preparingTv = true;
-            LeaveTop(); // a pergunta do Windows precisa aparecer na frente
-            Toast("Preparando a TV. Se o Windows perguntar, escolha Sim.");
-            toastUntil = time + 60f;
-            Invalidate();
-            Thread t = new Thread(delegate()
-            {
-                int result = Tv.Failed, fire = FireTv.Failed;
-                try
-                {
-                    if (TvSetup.Needed)
-                    {
-                        result = Tv.Assist(delegate(string step) { TvStep(step, 120f); });
-                        if (result == Tv.Ok) TvScreen.Remember(true);
-                    }
-                    else result = Tv.Prepare();
-                    if (result == Tv.Ok)
-                    {
-                        TvStep("Sunshine pronto. Procurando o Fire TV na rede...", 10f);
-                        fire = Tv.SetupFireTv(config.TvPadStart, delegate { TvStep("Olhe para a TV: marque \"Sempre permitir\" e aperte OK.", 60f); });
-                    }
-                }
-                catch (Exception ex) { Log.Error("preparar a TV", ex); }
-                // com o acesso criado, o Noah pede o PIN sozinho quando o Moonlight parear
-                SunshineApi.State access = result == Tv.Ok ? SunshineApi.Connect() : SunshineApi.State.Offline;
-                Ui(delegate
-                {
-                    preparingTv = false;
-                    if (launching == null) RestoreMain();
-                    sunshineOn = DetectSunshine();
-                    Toast(result == Tv.Ok ? FireTvText(fire) :
-                        result == Tv.NotInstalled ? "Não encontrei o Sunshine instalado neste PC." :
-                        result == Tv.Cancelled ? "Permissão negada: a TV não foi configurada." :
-                        result == TvSetup.NoDownload ? "Não consegui baixar o que falta. Confira a internet e aperte F7 de novo." :
-                        result == TvSetup.NoSunshine ? "O Sunshine não instalou. Aperte F7 de novo ou veja o log.txt." :
-                        result == TvSetup.NoDriver || result == TvScreen.NoScreen ? "A tela virtual não ficou pronta. Reinicie o PC e aperte F7." :
-                        "Não consegui configurar a TV. Veja o log.txt.");
-                    toastUntil = time + 8f;
-                    Invalidate();
-                    if (access == SunshineApi.State.Locked) OpenPin();
-                });
-            });
-            t.IsBackground = true;
-            t.Start();
-        }
-
-        // recado no meio do preparo, com a janela do Noah de volta na frente
-        void TvStep(string text, float seconds)
-        {
-            Ui(delegate
-            {
-                if (launching == null) RestoreMain();
-                Toast(text);
-                toastUntil = time + seconds;
-                Invalidate();
-            });
-        }
-
-        static string FireTvText(int result)
-        {
-            return result == FireTv.Ready ? "TV pronta! Agora é só abrir o Noah Play na tela inicial dela." :
-                result == FireTv.Denied ? "Sunshine pronto. Faltou permitir este PC na TV: aperte F7 de novo." :
-                result == FireTv.NoMoonlight ? "Sunshine pronto. Falta instalar o Moonlight no Fire TV." :
-                result == FireTv.NotFound ? "Sunshine pronto. Para o aviso na TV, ligue a Depuração ADB no Fire TV e aperte F7." :
-                "Sunshine pronto, mas o aviso da TV não foi instalado. Veja o log.txt.";
-        }
-
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
@@ -297,7 +223,7 @@ namespace NoahPlay
             if (gaveWay && launching == null && !preparingTv && !updateRunning) TopMost = true;
             gaveWay = false;
             if (feedback != null) { feedback.Activate(); return; }
-            if (pinForm != null) { pinForm.Activate(); return; }
+            if (tvForm != null) { tvForm.Activate(); return; }
             // ignora o "mouse parado": so troca a selecao quando o mouse se mexer de verdade
             lastMousePos = Cursor.Position;
             mousePosInit = true;
@@ -363,7 +289,7 @@ namespace NoahPlay
         bool PadIsOurs()
         {
             if (pickingFile) return false;
-            if (assist != null || feedback != null || pinForm != null) return true;
+            if (assist != null || feedback != null || tvForm != null) return true;
             bool focus = IsOurWindow(GetForegroundWindow()), inGame = launching != null && launchPresented && !closingGame;
             if (focus && !inGame) return true;
             // com jogo aberto, so com o foco e a vista; sem o foco, so por cima de tudo
@@ -1213,7 +1139,7 @@ namespace NoahPlay
         {
             lastInputMs = frameClock.Elapsed.TotalMilliseconds;
             if (feedback != null) { feedback.Navigate(b); return; }
-            if (pinForm != null) { pinForm.Navigate(b); return; }
+            if (tvForm != null) { tvForm.Navigate(b); return; }
             if (assist != null)
             {
                 assist.Navigate(b);
