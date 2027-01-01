@@ -23,7 +23,7 @@ namespace NoahPlay
             ItemSettings = "config", ItemFeedback = "feedback", ItemExit = "sair";
         const float EnterSeconds = 0.95f, GlideSeconds = 0.6f, LeaveSeconds = 0.42f, PanelSeconds = 0.3f, StageSeconds = 0.34f;
         const float DriftSpeed = 24f;      // capas do fundo: pontos por segundo
-        const float RestAfter = 30f;       // sem uso por este tempo, o menu descansa
+        static readonly float RestAfter = WeakPc ? 12f : 30f; // sem uso por este tempo, o menu descansa
         const float WallStart = 0.405f;    // onde comecam as capas, na largura da tela
 
         // ---------- estado ----------
@@ -356,7 +356,7 @@ namespace NoahPlay
             if (covered) { if (news) base.Invalidate(); return; }
             // dois pedacos separados: o texto no meio deles nao precisa ser refeito
             // e, em PC mais fraco, um de cada vez, para o menu nunca pesar
-            bool walls = wallSpeed > 0f || news, turns = walls && idleCost > 9.0;
+            bool walls = wallSpeed > 0f || news, turns = walls && (WeakPc || idleCost > 9.0);
             homeTurn = !homeTurn;
             double began = frameClock.Elapsed.TotalMilliseconds;
             if (walls && (!turns || homeTurn)) { base.Invalidate(WallRect()); Update(); }

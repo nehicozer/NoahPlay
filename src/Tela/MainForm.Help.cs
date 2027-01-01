@@ -72,7 +72,7 @@ namespace NoahPlay
                 new string[] { "Setas / D-pad", "Andar pelos jogos" },
                 new string[] { "LB / RB / Q E", "Trocar de categoria" },
                 new string[] { "Start / H", "Abrir ou fechar esta ajuda" },
-                new string[] { "Start + Y / F2", "Menu rápido durante o jogo" },
+                new string[] { "Start + Y / Ctrl+Shift+Y", "Menu rápido durante o jogo" },
                 new string[] { "M", Sounds.Enabled ? "Sons: ligados" : "Sons: desligados" },
                 new string[] { "+ / - ", "Volume dos sons: " + Sounds.Volume + "%" },
                 new string[] { "F3 / Y na ajuda", "Escolher skin" },

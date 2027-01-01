@@ -345,8 +345,19 @@ namespace NoahPlay
             float y = l.Hints.Y - 48f * u;
             float x = (W - w) / 2f;
             var r = new RectangleF(x, y, w, h);
+            // neon em volta, piscando devagar, para o aviso nao passar despercebido
+            float pulse = 0.5f + 0.5f * (float)Math.Sin(elapsed * 5f);
+            Color neon = Mix(Accent1, Accent2, 0.5f - 0.5f * (float)Math.Cos(elapsed * 2.5f));
+            float[] spread = { 7f, 4.5f, 2f };
+            int[] glow = { 34, 62, 110 };
+            for (int k = 0; k < spread.Length; k++)
+            {
+                float o = spread[k] * u;
+                var ring = RectangleF.Inflate(r, o, o);
+                StrokeRound(g, ring, ring.Height / 2f, A(neon, (int)(glow[k] * (0.25f + 0.75f * pulse) * alpha)), Math.Max(1f, 3.2f * u));
+            }
             FillRound(g, r, h / 2f, Color.FromArgb((int)(238 * alpha), 16, 19, 46));
-            StrokeRound(g, r, h / 2f, A(Accent1, (int)(120 * alpha)), Math.Max(1f, 1.2f * u));
+            StrokeRound(g, r, h / 2f, A(neon, (int)((140 + 115 * pulse) * alpha)), Math.Max(1.5f, 2f * u));
             using (var b = new SolidBrush(A(Accent1, (int)(255 * alpha)))) g.FillEllipse(b, r.X + 18f * u, r.Y + h / 2f - 4f * u, 8f * u, 8f * u);
             DrawText(g, toastText, font, A(Color.FromArgb(245, 247, 255), (int)(255 * alpha)),
                 new RectangleF(r.X + 34f * u, r.Y, tw + 6f * u, h), StringAlignment.Near, StringAlignment.Center, true);

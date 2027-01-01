@@ -31,18 +31,31 @@ namespace NoahPlay
                 "Ligue o controle pelo cabo ou por Bluetooth antes ou depois de abrir o Noah.",
                 "A abre o jogo, B volta, X marca favorito, LB e RB trocam de aba.",
                 "Jogo só de mouse e teclado fica numa aba própria. Caiu no lado errado? Aperte Select (ou T).",
-                "Durante o jogo, Start + Y abre o menu rápido.",
+                "Durante o jogo, Start + Y (no teclado, Ctrl+Shift+Y) abre o menu rápido.",
                 "Start (ou H) mostra todos os botões e teclas." },
-            new string[] { "Jogar na TV (opcional)",
-                "1. Instale o Sunshine no PC (grátis) e o app Moonlight na TV. PC e TV na mesma rede.",
-                "2. Para o Fire TV: ligue a Depuração ADB em Minha Fire TV > Opções do desenvolvedor.",
-                "3. No Noah, aperte F7. Na TV, marque \"Sempre permitir\" e OK.",
-                "4. Na primeira vez, escolha este PC no Moonlight, digite o PIN no Sunshine e abra Noah Play." },
+            new string[] { "Jogar na TV (Noah Plus)",
+                "Aperte Y (ou F7): o assistente guia você do começo ao fim, com o PC e a TV na mesma rede.",
+                "O Noah instala o que falta no PC e, no Fire TV, o Moonlight e o atalho do Noah.",
+                "Você só clica em Sim no Windows, liga a Depuração ADB na TV e digita aqui o número que ela mostrar.",
+                "Teste 7 dias de graça em Configurações > Plus." },
             new string[] { "Pronto",
                 "Este manual fica em Configurações > Geral > Como usar o Noah.",
                 "Achou um problema ou tem uma ideia? Aperte F9 ou use Feedback no menu.",
                 "Bom jogo!" }
         };
+
+        // o Sunshine e quem manda o jogo para a TV; quem quiser instala pelo site oficial
+        const string SunshineSite = "https://sunshine.lizardbyte.dev/";
+        RectangleF manualSunshineRect;
+
+        void OpenSunshineSite()
+        {
+            Sfx("confirmar");
+            LeaveTop(); // o navegador precisa aparecer na frente
+            try { System.Diagnostics.Process.Start(SunshineSite); }
+            catch (Exception ex) { Log.Error("abrir o site do Sunshine", ex); Toast("Não consegui abrir o navegador. O site é sunshine.lizardbyte.dev"); }
+            Invalidate();
+        }
 
         void OpenManual()
         {
@@ -60,8 +73,12 @@ namespace NoahPlay
             Invalidate();
         }
 
+        bool ManualOnTvPage { get { return manualPage >= 0 && manualPage < ManualPages.Length && ManualPages[manualPage][0].StartsWith("Jogar na TV"); } }
+
         void ManualButton(Pad.Btn b)
         {
+            if (b == Pad.Btn.Y && ManualOnTvPage) { CloseManual(); PrepareTv(); return; }
+            if (b == Pad.Btn.X && ManualOnTvPage) { OpenSunshineSite(); return; }
             if (b == Pad.Btn.B || b == Pad.Btn.Back || b == Pad.Btn.Start) { CloseManual(); return; }
             if (b == Pad.Btn.A || b == Pad.Btn.Right || b == Pad.Btn.RB)
             {
@@ -74,6 +91,8 @@ namespace NoahPlay
         KeyHint[] ManualHints()
         {
             bool last = manualPage == ManualPages.Length - 1;
+            if (ManualOnTvPage)
+                return new KeyHint[] { new KeyHint("X", "F", "Baixar o Sunshine"), new KeyHint("Y", "R", "Configurar a TV agora"), new KeyHint("A", "Enter", "Próximo"), new KeyHint("B", "Esc", "Fechar") };
             return new KeyHint[] { new KeyHint("A", "Enter", last ? "Começar" : "Próximo"), new KeyHint("LB RB", "Q E", "Página"), new KeyHint("B", "Esc", "Fechar") };
         }
 
@@ -98,6 +117,20 @@ namespace NoahPlay
                     g.DrawString(page[i], body, brush, area);
                     y += g.MeasureString(page[i], body, (int)width).Height + 26f * u;
                 }
+
+            manualSunshineRect = RectangleF.Empty;
+            if (ManualOnTvPage)
+            {
+                // botao para clicar (ou X / F): abre o site oficial na hora
+                string label = "Baixar o Sunshine no site oficial";
+                Font bold = F("Segoe UI", 20f * u, FontStyle.Bold);
+                float bw = g.MeasureString(label, bold).Width + 60f * u, bh = 52f * u;
+                manualSunshineRect = new RectangleF(x, p.Bottom - 130f * u, bw, bh);
+                DrawPanelBox(g, manualSunshineRect, 14f * u, Accent1);
+                DrawText(g, label, bold, Accent1, manualSunshineRect, StringAlignment.Center, StringAlignment.Center, true);
+                var side = new RectangleF(manualSunshineRect.Right + 24f * u, manualSunshineRect.Y, p.Right - manualSunshineRect.Right - 70f * u, bh);
+                DrawText(g, "Baixe para Windows, instale e volte aqui.", F("Segoe UI", 17f * u, FontStyle.Regular), TextMain, side, StringAlignment.Near, StringAlignment.Center, true);
+            }
 
             float dot = 12f * u, gap = 14f * u;
             float dx = p.X + (p.Width - ManualPages.Length * dot - (ManualPages.Length - 1) * gap) / 2f;

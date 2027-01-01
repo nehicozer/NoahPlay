@@ -78,6 +78,12 @@ interface própria, com capas, sons e suporte a controle.
 - O aviso não aparece com a TV dormindo, durante uma transmissão ou quando o Noah é aberto
   pela própria TV. Fire TV com Vega OS (como o Stick 4K Select) não aceita os aplicativos.
 - Fechar o Noah encerra a transmissão. Abrir de novo com ele aberto só traz a janela.
+- **Jogo só na TV** (Configurações > Tela): o Sunshine transmite uma tela virtual, o Noah e os jogos vão
+  para ela e o monitor do PC fica livre. Precisa do [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver)
+  instalado. A tela liga ao começar a transmissão e desliga ao terminar.
+- Nesse modo, Riot, CS2 e jogos com antitrapaça abrem no monitor: o Noah não mexe na janela deles.
+- O Windows continua com um só teclado, mouse, som e janela ativa. Ao clicar em outro programa no PC,
+  há jogos que pausam ou param de aceitar o controle.
 - **F4** escolhe o monitor, a TV ou o projetor conectado.
 - Com Alt+Tab ou a tecla Windows, o Noah sai da frente para os outros programas.
 - O Noah adapta a interface à tela sem alterar a resolução do Windows ou os
@@ -86,7 +92,7 @@ interface própria, com capas, sons e suporte a controle.
 ## Controle
 
 - Os botões só valem para o Noah quando é ele que está na tela. Com um jogo ou outro programa
-  na frente, só **Start + Y** (menu rápido) funciona.
+  na frente, só **Start + Y** ou **Ctrl+Shift+Y** (menu rápido) funciona.
 
 ## Se algo der errado
 
@@ -137,6 +143,17 @@ interface própria, com capas, sons e suporte a controle.
 - O servidor é um projeto do Supabase criado com `servidor/001_feedback.sql`. O app só consegue
   enviar; ler é só pelo painel do dono. A chave em `Feedback.cs` é a pública. **Nunca** coloque no
   código a chave secreta (`sb_secret` ou `service_role`).
+
+## Noah Plus
+
+Grátis: biblioteca, controle, menu, perfil e a aparência Noah Verde. Plus: jogar na TV e as outras aparências, com 7 dias de teste. A aba fica em Configurações > Plus.
+
+- A pessoa ativa com o e-mail da compra (só na primeira vez) ou com a chave; assim a venda funciona mesmo sem o envio por e-mail.
+- Uma chave vale em um computador por vez. Mudar de computador: no máximo uma vez a cada 30 dias.
+- Sem internet, o Plus continua por até 15 dias.
+- Servidor: `servidor/002_licencas.sql` e as funções em `servidor/funcoes` (`licenca` e `kiwify`).
+- Na função `kiwify`, os segredos `KIWIFY_TOKEN` (token do webhook) e `GMAIL_SENHA_APP` (senha de app do e-mail que manda a chave) ficam no painel do Supabase, nunca no código. O endereço do webhook é `https://garlvwwrwldncczipamu.supabase.co/functions/v1/kiwify`.
+- O link de compra é `PaginaDeCompra`, em `src/Nucleo/Licenca.cs`.
 
 ## Compilar
 

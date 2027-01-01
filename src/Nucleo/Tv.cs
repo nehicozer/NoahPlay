@@ -30,7 +30,7 @@ namespace NoahPlay
     {
         public const int Ok = 0, NotInstalled = 2, Failed = 3, Cancelled = 4;
         const string AppName = "Noah Play";
-        const string OpenName = @"Local\NoahPlay.Aberto", ShowName = @"Local\NoahPlay.Mostrar";
+        const string OpenName = @"Local\NoahPlay.Aberto", ShowName = @"Local\NoahPlay.Mostrar", ShowTvName = @"Local\NoahPlay.MostrarNaTv";
 
         [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int processId);
 
@@ -40,12 +40,12 @@ namespace NoahPlay
         static string ShortcutFile { get { return Path.Combine(Folder, "tv-atalho.txt"); } } // programa que o Sunshine chama
         static string CoverFile { get { return Path.Combine(Folder, "tv-capa.png"); } }
         static string AppIdFile { get { return Path.Combine(Folder, "tv-jogo.txt"); } }
-        static string Self { get { return Assembly.GetExecutingAssembly().Location; } }
+        internal static string Self { get { return Assembly.GetExecutingAssembly().Location; } }
 
         // ================= uma janela so =================
 
         static Mutex open;
-        static EventWaitHandle show;
+        static EventWaitHandle show, showTv;
 
         // Devolve false se o Noah ja esta aberto (e pede para ele vir para a frente).
         public static bool ClaimSingleInstance()
@@ -56,7 +56,7 @@ namespace NoahPlay
             if (created || Updater.Restarted) return true;
             open.Close();
             open = null;
-            ShowRunning();
+            ShowRunning(ShowName);
             return false;
         }
 
@@ -65,6 +65,7 @@ namespace NoahPlay
         public static void ReleaseInstance()
         {
             if (show != null) { show.Close(); show = null; }
+            if (showTv != null) { showTv.Close(); showTv = null; }
             if (open != null) { open.Close(); open = null; }
         }
 
@@ -74,23 +75,26 @@ namespace NoahPlay
             catch (WaitHandleCannotBeOpenedException) { return false; }
         }
 
-        static void ShowRunning()
+        static bool ShowRunning(string name)
         {
             try
             {
                 AllowSetForegroundWindow(-1);
-                using (var e = EventWaitHandle.OpenExisting(ShowName)) e.Set();
+                using (var e = EventWaitHandle.OpenExisting(name)) e.Set();
+                return true;
             }
-            catch { }
+            catch { return false; }
         }
 
-        // chamado pela janela principal: executa a acao quando outro Noah pedir para mostrar
-        public static void OnShowRequest(Action action)
+        // chamado pela janela principal: executa a acao quando outro Noah (ou a TV) pedir para mostrar
+        public static void OnShowRequest(Action action, Action fromTv)
         {
             try
             {
                 show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowName);
                 ThreadPool.RegisterWaitForSingleObject(show, delegate { action(); }, null, -1, false);
+                showTv = new EventWaitHandle(false, EventResetMode.AutoReset, ShowTvName);
+                ThreadPool.RegisterWaitForSingleObject(showTv, delegate { fromTv(); }, null, -1, false);
             }
             catch (Exception ex) { Log.Error("pedido de mostrar a janela", ex); }
         }
@@ -102,7 +106,8 @@ namespace NoahPlay
         public static void RunFromTv()
         {
             SaveAppId();
-            if (IsOpen()) ShowRunning();
+            TvScreen.WaitReady();
+            if (IsOpen()) { if (!ShowRunning(ShowTvName)) ShowRunning(ShowName); } // sem o segundo: Noah de antes desta versao
             else
             {
                 var psi = new ProcessStartInfo(Self, FromTvArg);
@@ -158,7 +163,7 @@ namespace NoahPlay
         static string AppId() { return File.Exists(AppIdFile) ? File.ReadAllText(AppIdFile).Trim() : ""; }
 
         // F7, depois do Sunshine pronto
-        public static int SetupFireTv(bool padStart, Action asking) { return FireTv.Setup(PcId(), AppId(), padStart, asking); }
+        public static int SetupFireTv(bool padStart, Action asking, Action<string> step) { return FireTv.Setup(PcId(), AppId(), padStart, asking, step); }
 
         // Mudou um ajuste da TV: leva para ela agora. Desligada, recebe na proxima vez que o Noah abrir.
         public static void UpdateFireTv(bool padStart)
@@ -225,13 +230,62 @@ namespace NoahPlay
             try { Directory.CreateDirectory(Folder); SaveCover(); } catch (Exception ex) { Log.Error("capa da TV", ex); }
             try
             {
-                var psi = new ProcessStartInfo(Self, "--configurar-sunshine \"" + Self + "\" \"" + CoverFile + "\" " + WindowsIdentity.GetCurrent().User.Value);
+                int code = RunAsAdmin("--configurar-sunshine \"" + Self + "\" \"" + CoverFile + "\" " + WindowsIdentity.GetCurrent().User.Value);
+                if (code == Ok) SaveShortcut();
+                return code;
+            }
+            catch (Exception ex) { Log.Error("preparar a TV", ex); return Failed; }
+        }
+
+        // Assistente: instala o que faltar, configura e liga a tela so da TV (ver TvSetup.cs).
+        public static int Assist(Action<string> step)
+        {
+            try { Directory.CreateDirectory(Folder); SaveCover(); } catch (Exception ex) { Log.Error("capa da TV", ex); }
+            try
+            {
+                int code = TvSetup.Run(CoverFile, step);
+                if (code == Ok) SaveShortcut();
+                return code;
+            }
+            catch (Exception ex) { Log.Error("assistente da TV", ex); return Failed; }
+        }
+
+        // Liga ou desliga a tela so da TV (ver TvScreen.cs).
+        public static int PrepareScreen(bool on)
+        {
+            string service, root;
+            if (!FindSunshine(out service, out root)) return NotInstalled;
+            return RunAsAdmin("--configurar-tela " + (on ? "ligar" : "desligar"));
+        }
+
+        public static int ConfigureScreen(bool on)
+        {
+            string service, root;
+            if (!FindSunshine(out service, out root)) return NotInstalled;
+            try
+            {
+                int result = TvScreen.Configure(on, root, delegate
+                {
+                    Run("net.exe", "stop \"" + service + "\"");
+                    return Run("net.exe", "start \"" + service + "\"") == 0;
+                });
+                Log.WriteLine("[TV] tela so da TV: " + (on ? "ligar" : "desligar") + " = " + result);
+                return result;
+            }
+            catch (Exception ex) { Log.Error("configurar a tela da TV", ex); return Failed; }
+        }
+
+        // O Windows pede permissao. Devolve o codigo do Noah que rodou como administrador.
+        internal static int RunAsAdmin(string args)
+        {
+            try
+            {
+                var psi = new ProcessStartInfo(Self, args);
                 psi.Verb = "runas";
                 psi.UseShellExecute = true;
                 using (Process p = Process.Start(psi))
                 {
                     p.WaitForExit();
-                    if (p.ExitCode == Ok) SaveShortcut();
                     return p.ExitCode;
                 }
             }
@@ -241,6 +295,28 @@ namespace NoahPlay
                 Log.Error("preparar a TV", ex);
                 return Failed;
             }
+        }
+
+        // O Sunshine ja tinha uma senha: troca pela do Noah (pede permissao do Windows).
+        public static int ResetLogin(string password)
+        {
+            try { return RunAsAdmin("--senha-sunshine " + password); }
+            catch (Exception ex) { Log.Error("senha do Sunshine", ex); return Failed; }
+        }
+
+        public static int ResetLoginAsAdmin(string password)
+        {
+            string service, root;
+            if (!FindSunshine(out service, out root)) return NotInstalled;
+            try
+            {
+                Run("net.exe", "stop \"" + service + "\"");
+                int code = Run(Path.Combine(root, "sunshine.exe"), "--creds " + SunshineApi.User + " " + password, 60000);
+                int started = Run("net.exe", "start \"" + service + "\"");
+                Log.WriteLine("[TV] senha nova no Sunshine: " + code + ", servico iniciado=" + (started == 0));
+                return code == 0 && started == 0 ? Ok : Failed;
+            }
+            catch (Exception ex) { Log.Error("senha do Sunshine", ex); return Failed; }
         }
 
         // parte com permissao de administrador
@@ -292,6 +368,34 @@ namespace NoahPlay
         {
             string output;
             return Run(exe, args, out output);
+        }
+
+        // instalacoes: demoram mais (exe pode ser caminho completo)
+        internal static int Run(string exe, string args, int timeout)
+        {
+            var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, exe), args);
+            psi.UseShellExecute = false;
+            psi.CreateNoWindow = true;
+            using (Process p = Process.Start(psi))
+                return p.WaitForExit(timeout) ? p.ExitCode : -1;
+        }
+
+        // tira o "Noah Play" da lista do Moonlight (desinstalacao)
+        internal static void RemoveApp(string root)
+        {
+            try
+            {
+                string file = Path.Combine(root, "config", "apps.json");
+                if (!File.Exists(file)) return;
+                Dictionary<string, object> data = Json.Obj(File.ReadAllText(file, Encoding.UTF8).TrimStart('\uFEFF'));
+                List<object> apps = data == null ? null : Json.GetList(data, "apps");
+                if (apps == null) return;
+                int removed = apps.RemoveAll(delegate(object o) { var d = o as Dictionary<string, object>; return d != null && Json.S(d, "name", "") == AppName; });
+                if (removed == 0) return;
+                data["apps"] = apps;
+                File.WriteAllText(file, Json.Stringify(data), new UTF8Encoding(false));
+            }
+            catch (Exception ex) { Log.Error("tirar o Noah do Moonlight", ex); }
         }
 
         static int Run(string exe, string args, out string output)
@@ -355,8 +459,15 @@ namespace NoahPlay
             return Json.Stringify(data);
         }
 
+        // saida de som que o Sunshine manda para a TV, ou null (ver AppAudio)
+        public static string StreamAudioDevice()
+        {
+            string service, root;
+            return FindSunshine(out service, out root) ? AppAudio.StreamDevice(root) : null;
+        }
+
         // acha o servico pelo programa que ele executa (o nome muda entre versoes)
-        static bool FindSunshine(out string service, out string root)
+        internal static bool FindSunshine(out string service, out string root)
         {
             service = ""; root = "";
             try

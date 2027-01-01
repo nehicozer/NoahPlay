@@ -130,6 +130,9 @@ namespace NoahPlay
             public double[] StageAt = new double[5];
             public IntPtr GameHwnd = IntPtr.Zero;
             public bool Presented;
+            public TvMove Tv = new TvMove();         // ver KeepGameOnTv
+            public int TvPads = -1;                  // controles ligados na ultima volta
+            public bool? StaysOnMonitor;
             public readonly LauncherTrack Launcher = new LauncherTrack();
             public DateTime GameGoneAt = DateTime.MinValue; // so a thread que acompanha a abertura mexe
         }
@@ -720,7 +723,7 @@ namespace NoahPlay
                                 Invalidate();
                             });
                         gone = DateTime.MinValue;
-                        try { FitGameWindow(g, session, ref frameTries); } catch { }
+                        try { KeepGameOnTv(g, session); RouteGameAudio(g, session); HideGameFromTaskbar(g, session); FitGameWindow(g, session, ref frameTries); } catch { }
                         Thread.Sleep(1500);
                     }
                 }
@@ -741,6 +744,7 @@ namespace NoahPlay
         void StartGame(Game g)
         {
             if (g == null || launching != null) return;
+            if ((Tv.OpenedFromTv || tvScreen != null) && !Licenca.Plus) { OfferPlus("Jogar na TV"); return; }
             Sfx("abrir");
             updateGamePlayed = true;
             LaunchSession session = BuildLaunchSession(g);
@@ -808,6 +812,7 @@ namespace NoahPlay
                 return;
             }
             session.Diag.LogLine("LaunchProcess concluido");
+            if (tvScreen != null && StaysOnMonitor(g)) { Toast(g.Title + " abre no monitor do PC, não na TV."); toastUntil = time + 10f; }
             StartWatch(g, session);
             long now = NowUnix();
             int pc;
@@ -955,6 +960,8 @@ namespace NoahPlay
                     int stage;
                     lock (session) stage = session.Stage;
                     if (stage >= 3) Ui(delegate { TryHandoff(session, g); });
+                    // jogo so na TV: leva a janela assim que ela aparece, para nao cobrir o monitor enquanto carrega
+                    if (stage >= 2) try { KeepGameOnTv(g, session); RouteGameAudio(g, session); } catch { }
                     Thread.Sleep(180);
                 }
                 if (session.Cancelled) return;
@@ -1339,6 +1346,7 @@ namespace NoahPlay
             if (IsDisposed) return;
             Log.WriteLine("[Launch] jogo encerrado/nao encontrado; voltando a biblioteca: " + (launching != null ? launching.Title : "?"));
             launching = null;
+            SyncTaskbar(new List<IntPtr>());
             launchReady = false;
             handoffWaiting = false;
             closingGame = false;
@@ -1357,7 +1365,8 @@ namespace NoahPlay
             Activate();
             BringToFront();
             // o foco costuma cair na janela que estava atras do jogo; forca o Noah Play para frente
-            try { ForceForegroundWindow(Handle); } catch { }
+            // (na tela so da TV nao: quem usa o PC perderia o que esta digitando)
+            if (tvScreen == null) try { ForceForegroundWindow(Handle); } catch { }
             lastMousePos = Cursor.Position;
             mousePosInit = true;
             Invalidate();

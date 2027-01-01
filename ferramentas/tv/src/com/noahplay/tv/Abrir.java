@@ -7,12 +7,14 @@
 package com.noahplay.tv;
 
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.PowerManager;
 import android.view.View;
 import android.view.WindowManager;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class Abrir extends Cartao {
     static final int CONTAGEM = 5;
@@ -72,10 +74,43 @@ public class Abrir extends Cartao {
         }, 1000);
     }
 
+    // Um PC so: vai direto. Mais de um: se so um estiver ligado, vai nele; senao pergunta.
     private void procurar() {
-        SharedPreferences g = Moonlight.guardado(this);
-        final String ip = g.getString("ip", null), mac = g.getString("mac", null);
-        if (ip == null) { ir(); return; } // o Moonlight procura do jeito dele
+        final List<Moonlight.Computador> lista = Moonlight.computadores(this);
+        if (lista.isEmpty()) { ir(null); return; } // o Moonlight procura do jeito dele
+        if (lista.size() == 1) { chamar(lista.get(0)); return; }
+        final int esta = ++tentativa;
+        botoes.removeAllViews();
+        escrever("Noah Play", "Procurando os computadores...");
+        new Thread() {
+            @Override public void run() {
+                final List<Moonlight.Computador> ligados = new ArrayList<Moonlight.Computador>();
+                for (Moonlight.Computador x : lista)
+                    if (x.ip != null && Rede.responde(x.ip, Rede.SUNSHINE, 800)) ligados.add(x);
+                avisar(esta, new Runnable() {
+                    @Override public void run() {
+                        if (ligados.size() == 1) chamar(ligados.get(0));
+                        else escolher(lista);
+                    }
+                });
+            }
+        }.start();
+    }
+
+    private void escolher(List<Moonlight.Computador> lista) {
+        botoes.removeAllViews();
+        escrever("Qual computador?", "Escolha onde quer jogar.");
+        for (final Moonlight.Computador x : lista) {
+            String nome = x.nome != null ? x.nome : "PC " + x.ip.substring(x.ip.lastIndexOf('.') + 1);
+            botao(nome, new View.OnClickListener() {
+                @Override public void onClick(View v) { chamar(x); }
+            });
+        }
+    }
+
+    private void chamar(final Moonlight.Computador pc) {
+        final String ip = pc.ip, mac = pc.mac;
+        if (ip == null) { ir(pc); return; }
         final int esta = ++tentativa;
         botoes.removeAllViews();
         escrever("Noah Play", "Chamando o PC...");
@@ -96,7 +131,7 @@ public class Abrir extends Cartao {
                 }
                 final boolean pronto = achou;
                 avisar(esta, new Runnable() {
-                    @Override public void run() { if (pronto) ir(); else semPc(); }
+                    @Override public void run() { if (pronto) ir(pc); else semPc(pc); }
                 });
             }
         }.start();
@@ -108,10 +143,9 @@ public class Abrir extends Cartao {
         });
     }
 
-    private void ir() {
-        SharedPreferences g = Moonlight.guardado(this);
+    private void ir(Moonlight.Computador pc) {
         try {
-            startActivity(Moonlight.abrir(this, g.getString("pc", null), g.getString("jogo", null)));
+            startActivity(Moonlight.abrir(this, pc == null ? null : pc.pc, pc == null ? null : pc.jogo));
             finish();
         } catch (RuntimeException semMoonlight) {
             botoes.removeAllViews();
@@ -120,14 +154,14 @@ public class Abrir extends Cartao {
         }
     }
 
-    private void semPc() {
+    private void semPc(final Moonlight.Computador pc) {
         botoes.removeAllViews();
         escrever("O PC não respondeu", "Veja se ele está ligado e na mesma rede da TV.");
         botao("Tentar de novo", new View.OnClickListener() {
             @Override public void onClick(View v) { procurar(); }
         });
         botao("Abrir o Moonlight", new View.OnClickListener() {
-            @Override public void onClick(View v) { ir(); }
+            @Override public void onClick(View v) { ir(pc); }
         });
     }
 

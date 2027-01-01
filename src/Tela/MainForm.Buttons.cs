@@ -7,6 +7,7 @@
 //  A, B, X e Y nas cores de sempre, o resto na cor da skin.
 // ============================================================
 using System;
+using System.Windows.Forms;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -82,7 +83,27 @@ namespace NoahPlay
 
         // ================= fileiras =================
 
-        bool ShowsPad(KeyHint hint) { return hint.Pad != null && pad.Connected; }
+        // As dicas seguem o ultimo aparelho usado: controle ou teclado.
+        bool keyboardLast;
+
+        bool PadHints { get { return pad.Connected && !keyboardLast; } }
+
+        void UsedKeyboard(bool keyboard)
+        {
+            if (keyboardLast == keyboard) return;
+            keyboardLast = keyboard;
+            Invalidate();
+            if (assist != null) assist.Wake();
+        }
+
+        // Ctrl, Shift, Alt e Windows sozinhas nao contam
+        static bool RealKey(Keys k)
+        {
+            k &= Keys.KeyCode;
+            return k != Keys.ControlKey && k != Keys.ShiftKey && k != Keys.Menu && k != Keys.LWin && k != Keys.RWin;
+        }
+
+        bool ShowsPad(KeyHint hint) { return hint.Pad != null && PadHints; }
 
         string[] HintButtons(KeyHint hint) { return (ShowsPad(hint) ? hint.Pad : hint.Keys).Split(' '); }
 

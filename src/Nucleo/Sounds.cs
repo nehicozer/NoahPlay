@@ -159,7 +159,7 @@ namespace NoahPlay
             finally { tvTimer.Change(TvCheckMs, Timeout.Infinite); }
         }
 
-        private static bool StreamingToTv()
+        public static bool StreamingToTv()
         {
             bool audio = false, video = false;
             foreach (IPEndPoint e in IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners())
@@ -332,11 +332,16 @@ namespace NoahPlay
         }
 
         private static bool deviceFailed;
+        private static volatile int outputChange;
+
+        // A saida do programa mudou (TV ou monitor): o som ja aberto so muda reabrindo.
+        public static void Reopen() { outputChange++; Wake.Set(); }
 
         private static void RunDevice()
         {
             deviceFailed = true;
             bool tv = tvOn;
+            int change = outputChange;
             int blockCount = tv ? TvBlocks : PcBlocks, gaps = 0;
             LowCut cut = tv ? new LowCut(TvLowCut) : null;
             WaveFormat format = new WaveFormat();
@@ -370,7 +375,7 @@ namespace NoahPlay
                     while (true)
                     {
                         // comecou ou terminou uma transmissao: reabre com o ajuste certo
-                        if (tv != tvOn) { deviceFailed = false; Wake.Set(); return; }
+                        if (tv != tvOn || change != outputChange) { deviceFailed = false; Wake.Set(); return; }
                         if (tv && queued == blockCount && AllDone(headers, flagsAt)) gaps++;
                         // os blocos terminam na mesma ordem em que foram enviados
                         while (queued < blockCount || (Marshal.ReadInt32(headers[next], flagsAt) & WHDR_DONE) != 0)

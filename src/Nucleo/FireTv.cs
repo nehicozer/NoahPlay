@@ -29,7 +29,7 @@ namespace NoahPlay
         public const int Ready = 0, NotFound = 1, Denied = 2, NoMoonlight = 3, Failed = 4;
 
         const int Port = 5555, ScanWaitMs = 1500;
-        const int ApkVersion = 2; // o versionCode dos dois AndroidManifest.xml
+        const int ApkVersion = 3; // o versionCode dos dois AndroidManifest.xml
         const string Package = "com.noahplay.tv", PadPackage = "com.noahplay.tv.controle", RemoteApk = "/data/local/tmp/noah-tv.apk";
         static readonly object sync = new object();
 
@@ -38,26 +38,101 @@ namespace NoahPlay
 
         // ================= F7: ligar este PC a TV =================
 
-        // asking = chamado quando a TV esta mostrando a pergunta de autorizacao
-        public static int Setup(string pcId, string appId, bool padStart, Action asking)
+        // Moonlight oficial (github.com/moonlight-stream), em versao fixa e conferida
+        const string MoonlightUrl = "https://github.com/moonlight-stream/moonlight-android/releases/download/v12.2/app-nonRoot-release.apk",
+            MoonlightSha256 = "a871f6190365386ef3ac5722a016d4da015ee1555631ec257f6e5dc3f4a45fe0";
+
+        // asking = chamado quando a TV esta mostrando a pergunta de autorizacao; step = o que esta sendo feito
+        public static int Setup(string pcId, string appId, bool padStart, Action asking, Action<string> step)
         {
             bool denied = false, noMoonlight = false;
-            foreach (string ip in Candidates())
+            var bare = new List<string>(); // TVs autorizadas ainda sem o Moonlight
+            List<string> found = Candidates();
+            foreach (string ip in found)
             {
                 try
                 {
                     using (Adb tv = Adb.Connect(ip, Port, LoadKey(true), asking))
                     {
                         if (tv == null) { denied = true; continue; }
-                        if (tv.Shell("pm path com.limelight").IndexOf("package:", StringComparison.Ordinal) < 0) { noMoonlight = true; continue; }
-                        if (!Prepare(tv, pcId, appId, padStart)) return Failed;
-                        File.WriteAllText(AddressFile, ip);
-                        return Ready;
+                        if (!HasMoonlight(tv))
+                        {
+                            // so TV: um celular com a depuracao ligada nao recebe nada
+                            if (tv.Shell("pm list features").IndexOf("android.software.leanback", StringComparison.Ordinal) >= 0) bare.Add(ip);
+                            continue;
+                        }
+                        return Finish(tv, ip, pcId, appId, padStart, step);
                     }
                 }
                 catch (Exception ex) { Log.Error("ligar a TV", ex); }
             }
+            foreach (string ip in bare)
+            {
+                try
+                {
+                    using (Adb tv = Adb.Connect(ip, Port, LoadKey(true), null))
+                    {
+                        if (tv == null) continue;
+                        noMoonlight = true;
+                        if (!InstallMoonlight(tv, step)) continue;
+                        return Finish(tv, ip, pcId, appId, padStart, step);
+                    }
+                }
+                catch (Exception ex) { Log.Error("instalar o Moonlight na TV", ex); noMoonlight = true; }
+            }
             return noMoonlight ? NoMoonlight : denied ? Denied : NotFound;
+        }
+
+        static bool HasMoonlight(Adb tv) { return tv.Shell("pm path com.limelight").IndexOf("package:", StringComparison.Ordinal) >= 0; }
+
+        static int Finish(Adb tv, string ip, string pcId, string appId, bool padStart, Action<string> step)
+        {
+            step("Instalando o atalho do Noah na TV...");
+            if (!Prepare(tv, pcId, appId, padStart)) return Failed;
+            File.WriteAllText(AddressFile, ip);
+            return Ready;
+        }
+
+        static bool InstallMoonlight(Adb tv, Action<string> step)
+        {
+            string file = Path.Combine(Tv.Folder, "moonlight.apk");
+            try
+            {
+                step("Baixando o Moonlight...");
+                Directory.CreateDirectory(Tv.Folder);
+                ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2
+                using (var web = new WebClient())
+                {
+                    web.Headers[HttpRequestHeader.UserAgent] = "NoahPlay";
+                    web.DownloadFile(MoonlightUrl, file);
+                }
+                byte[] apk = File.ReadAllBytes(file);
+                using (var sha = SHA256.Create())
+                    if (BitConverter.ToString(sha.ComputeHash(apk)).Replace("-", "").ToLowerInvariant() != MoonlightSha256)
+                    {
+                        Log.WriteLine("[TV] o Moonlight baixado nao e o esperado; nao foi instalado");
+                        return false;
+                    }
+                step("Instalando o Moonlight na TV. Leva um minuto ou dois...");
+                return InstallApk(tv, "com.limelight", apk);
+            }
+            finally { try { File.Delete(file); } catch { } }
+        }
+
+        // abre o Moonlight na TV, para a pessoa so escolher o PC
+        public static void OpenMoonlight()
+        {
+            try { lock (sync) Reach(delegate(string ip, RSACryptoServiceProvider key)
+            {
+                if (!IsOpen(ip)) return false;
+                using (Adb tv = Adb.Connect(ip, Port, key, null))
+                {
+                    if (tv == null) return false;
+                    tv.Shell("am start -n com.limelight/.PcView");
+                    return true;
+                }
+            }); }
+            catch (Exception ex) { Log.Error("abrir o Moonlight na TV", ex); }
         }
 
         // Deixa a TV em dia: aplicativos na versao certa e o endereco deste PC guardado neles.
@@ -91,6 +166,8 @@ namespace NoahPlay
         internal static string SaveCommand(string pcId, string appId, string ip, string mac)
         {
             string command = "am broadcast -f 32 -n " + Package + "/.Guardar" + Target(pcId, appId) + " --es ip " + ip;
+            // o nome aparece na TV quando ha mais de um PC em casa
+            command += " --es nome '" + Regex.Replace(Environment.MachineName, @"[^\w .-]", "") + "'";
             return mac == "" ? command : command + " --es mac " + mac;
         }
 
@@ -112,6 +189,12 @@ namespace NoahPlay
             byte[] apk;
             using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource))
             using (var m = new MemoryStream()) { s.CopyTo(m); apk = m.ToArray(); }
+            return InstallApk(tv, package, apk);
+        }
+
+        static bool InstallApk(Adb tv, string package, byte[] apk)
+        {
+            tv.Patient(); // o Fire TV demora a instalar um arquivo grande
             tv.Push(apk, RemoteApk);
             string result = tv.Shell("pm install -r " + RemoteApk);
             if (result.IndexOf("INSTALL_FAILED_UPDATE_INCOMPATIBLE", StringComparison.Ordinal) >= 0)
@@ -306,6 +389,8 @@ namespace NoahPlay
         }
 
         public void Dispose() { tcp.Close(); }
+
+        public void Patient() { net.ReadTimeout = 180000; }
 
         // endereco deste PC na rede da TV
         public string LocalAddress { get { return ((IPEndPoint)tcp.Client.LocalEndPoint).Address.MapToIPv4().ToString(); } }

@@ -249,14 +249,15 @@ namespace NoahPlay
             {
                 e.Handled = true;
                 if (closingAt >= 0) return;
+                if (RealKey(e.KeyCode)) owner.UsedKeyboard(true);
                 switch (e.KeyCode)
                 {
                     case Keys.Left: case Keys.A: Navigate(Pad.Btn.Left); break;
                     case Keys.Right: case Keys.D: Navigate(Pad.Btn.Right); break;
                     case Keys.Enter: case Keys.Space: Navigate(Pad.Btn.A); break;
-                    case Keys.X: Navigate(Pad.Btn.X); break;
+                    case Keys.X: case Keys.Delete: Navigate(Pad.Btn.X); break;
                     case Keys.Y: Navigate(Pad.Btn.Y); break;
-                    case Keys.Escape: case Keys.F2: Navigate(Pad.Btn.B); break;
+                    case Keys.Escape: case Keys.F2: case Keys.Back: Navigate(Pad.Btn.B); break;
                     case Keys.PageUp: Navigate(Pad.Btn.LB); break;
                     case Keys.PageDown: Navigate(Pad.Btn.RB); break;
                 }
@@ -368,10 +369,10 @@ namespace NoahPlay
             void BuildBackdrop()
             {
                 string note = owner.assistNote ?? "";
-                if (backdrop != null && note == drawnNote && drawnPad == owner.pad.Connected) return;
+                if (backdrop != null && note == drawnNote && drawnPad == owner.PadHints) return;
                 if (backdrop == null) backdrop = new Canvas(Width, Height);
                 drawnNote = note;
-                drawnPad = owner.pad.Connected;
+                drawnPad = owner.PadHints;
                 float u = scale, right = panel.Width / u - Side;
                 float old = owner.uOverride;
                 owner.uOverride = scale;
@@ -427,6 +428,11 @@ namespace NoahPlay
                         hints.Add(new KeyHint("B", "Esc", "Voltar"));
                         x = panel.X + Side * u;
                         foreach (KeyHint hint in hints) x = owner.DrawKeyHint(g, hint, x, panel.Y + (HintsY + 14f) * u, u);
+
+                        // o atalho que abre a barra, do aparelho em uso
+                        string keys = (owner.PadHints ? "Start + Y" : "Ctrl+Shift+Y") + " abre este menu";
+                        DrawFooterText(g, keys, owner.FooterFont(14.5f * u), FooterColor,
+                            Area(right - 480f, 9f, 480f, 27f), StringAlignment.Far);
 
                         // aviso a direita: discreto, ou em destaque quando algo deu errado
                         bool warn = note.Length > 0;

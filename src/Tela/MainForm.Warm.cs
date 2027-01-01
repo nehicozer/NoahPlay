@@ -13,7 +13,18 @@ namespace NoahPlay
     {
         const double WarmQuietMs = 250;             // espera depois do ultimo comando
         const double WarmSliceMs = 6;               // tempo por vez, para nao travar a animacao
-        const long WarmBudget = 160L * 1024 * 1024; // memoria usada para adiantar
+        // PC mais fraco (8 GB de memoria ou menos, ou 4 nucleos ou menos): o Noah guarda menos
+        // desenho pronto, anima com menos quadros e descansa antes
+        static readonly bool WeakPc = LowMemoryPc() || Environment.ProcessorCount <= 4;
+        static readonly long WarmBudget = (WeakPc ? 64L : 160L) * 1024 * 1024;
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool GetPhysicallyInstalledSystemMemory(out long kilobytes);
+
+        static bool LowMemoryPc()
+        {
+            try { long kb; return GetPhysicallyInstalledSystemMemory(out kb) && kb <= 8L * 1024 * 1024; }
+            catch { return false; }
+        }
 
         double lastInputMs = -100000;
         string warmDone = "";
@@ -21,7 +32,7 @@ namespace NoahPlay
 
         void WarmCards()
         {
-            if (launching != null || assist != null || feedback != null || viewGames.Count == 0) return;
+            if (trimmed || launching != null || assist != null || feedback != null || viewGames.Count == 0) return;
             // no menu inicial, so depois da entrada e sem atrapalhar a saida
             if (HomeOnScreen && (homeLeaveAt >= 0f || homeOther != null || time - homeAt < EnterSeconds + 0.5f || panelT > 0f)) return;
             if (scrollY != scrollTarget) return;
